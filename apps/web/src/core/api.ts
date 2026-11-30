@@ -1,6 +1,7 @@
 // The calls to the API (docs/architettura.md): the requests, the errors, and the calls of the core and of each module live in
 // their own api.ts (split from api/client.ts in G7). Every request carries the season chosen (X-Season).
 import { chosenSeasonId } from "./seasonChoice";
+import { changeIdsOf, noteSave } from "./undo";
 
 /** An error answer of the API: carries the HTTP status so screens can react to a 409. */
 export class ApiError extends Error {
@@ -32,7 +33,7 @@ export function errorMessage(payload: unknown, fallback: string): string {
   return typeof body?.error === "string" ? body.error : fallback;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, options: { noteSaves?: boolean } = {}): Promise<T> {
   // every request is about the season chosen; without one, the server takes today's
   const season = chosenSeasonId();
   const response = await fetch(`/api${path}`, {
@@ -43,6 +44,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // a write that saved something says the numbers of its saves: Ctrl+Z on this page can undo them (core/undo.ts), whatever page it is
+  if (response.ok && options.noteSaves !== false && typeof window !== "undefined") noteSave(window.location.pathname, changeIdsOf(response.headers.get("X-Change-Ids")));
   if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
@@ -57,6 +60,9 @@ export const post = <T>(path: string, body: unknown) => request<T>("POST", path,
 export const patch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
 export const put = <T>(path: string, body: unknown) => request<T>("PUT", path, body);
 export const del = (path: string) => request<void>("DELETE", path);
+
+/** A POST whose saves Ctrl+Z does not take as the page's own: the undo and the redo, which keep their numbers themselves. */
+export const postAside = <T>(path: string, body: unknown) => request<T>("POST", path, body, { noteSaves: false });
 
 /** The plain JSON calls, for the modules that keep their own list of endpoints (api/registry.ts). */
 export const http = { get, post, patch, put, del };

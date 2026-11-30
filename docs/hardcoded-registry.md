@@ -21,6 +21,7 @@ Verifica rapida che il registro sia completo: `grep -rn "HARDCODED" apps package
 | 14 | Per quanto tempo il sito tiene ciò che è scritto in un modulo non salvato: **24 ore** | `draftRules` (`apps/web/src/core/drafts.ts`) ↔ un'impostazione del sito | 24 ore, nel browser di chi scrive (localStorage, chiave per utente; si cancella all'uscita) | un valore della pagina Settings; le bozze potrebbero stare anche sul server, per ritrovarle da un altro dispositivo ([stile-interfaccia.md](stile-interfaccia.md), punto 33) |
 | 17 | Le colonne della **vista compatta** del budget e il loro ordine: ITEM, BRAND, MODEL, QTY e OUTFLOW di EXPECTED, QTY e OUTFLOW di ACTUAL, STATE | `compactColumnIds` (`apps/web/src/modules/budget/compactColumns.tsx`) ↔ un'impostazione del sito o della persona | queste otto, per tutti | una scelta configurabile ([todo.md](todo.md)); cambia solo il corpo della funzione |
 | 18 | Quanto indietro e quanto grande un salvataggio che Ctrl+Z annulla: **24 ore**, al massimo **5.000** righe dello storico | `undoLimits` (`apps/api/src/platform/changes/changes.service.ts`) ↔ `POST /api/changes/undo` | 24 ore, 5.000 righe | un'impostazione di Settings › App ([accesso-e-storico.md](accesso-e-storico.md), §8.5) |
+| 19 | Quanti salvataggi di una pagina Ctrl+Z ricorda nel sito e per quanto: **100**, per **un giorno** | `undoRules` (`apps/web/src/core/undo.ts`) | 100 per pagina, 24 ore | un'impostazione del sito ([accesso-e-storico.md](accesso-e-storico.md), §8.6) |
 
 ### Implementato (30 novembre 2026): la pagina iniziale
 

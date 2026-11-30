@@ -11,7 +11,7 @@ Sette richieste dell'utente:
 | C | **Cancellare un inflow** di CASH FLOW scegliendo da dove: EXPECTED, ACTUAL, registro di cassa | piccolo-medio — **fatta** (26 novembre 2026) |
 | D | **TO PAY** visibile a chi tiene il budget, e gli **ordini** (più righe comprate in un solo ordine) | medio-grande — **fatta** (27 novembre 2026, in tre tappe: server, sito, chiusura) |
 | E | **Non perdere quello che si sta scrivendo** quando si cambia pagina (bozze) | medio — **fatta** (26 novembre 2026, in due passi: E1 la base e i form più usati, E2 tutti gli altri) |
-| F | **Ctrl+Z** (annulla) e Ctrl+Shift+Z (rifai) | grande — **tappe 1 e 2 fatte** (30 novembre 2026: il numero di ogni salvataggio, annullare e rifare nel server); restano il sito (3) e la chiusura (4) |
+| F | **Ctrl+Z** (annulla) e Ctrl+Shift+Z (rifai) | grande — **tappe 1, 2 e 3 fatte** (30 novembre 2026: il numero di ogni salvataggio, annullare e rifare nel server, i tasti nel sito); resta la chiusura (4) |
 | G | **I moduli**: budget, tesoreria, inventario e anagrafiche spegnibili, che si parlano solo con «API come funzioni». Design a parte: [moduli-architettura.md](moduli-architettura.md) (ADR-2) | molto grande, a passi — **fatta**: G0–G8 (26–27 novembre 2026) |
 
 **Ordine consigliato: A → B → C → E → G → D → F.**
@@ -234,6 +234,11 @@ In `architecture.test.ts`: ogni file che contiene `<FormPanel` o `<form` deve us
 - un pezzo che torna senza la foto perde anche il segno di averla (`image_updated_at`);
 - i movimenti del registro rimessi passano dallo stesso controllo dei legami di una modifica a mano (`entryChanging`);
 - il messaggio nomina la riga com'è dopo l'annullamento e dice i campi come cambiano («item Brake discs → Brake pads»).
+
+**Tappa 3, fatta** ([accesso-e-storico.md](accesso-e-storico.md), §8.6; [stile-interfaccia.md](stile-interfaccia.md)): `core/undo.ts`, `request()` che legge l'intestazione, `platform/undoKeys.ts` nella Shell. Diverso dal §6.7, deciso facendola:
+- un **menù a tendina, una spunta e un pulsante non sono caselle** (il browser non ha un annullamento per loro): con il fuoco lì Ctrl+Z annulla il salvataggio; la chiave è la persona dentro il valore salvato (`owner`), non nel nome, perché `request()` non sa chi è entrato;
+- un annullamento **rifiutato** toglie quel salvataggio dalla lista (altrimenti ogni Ctrl+Z ripeterebbe lo stesso errore e i precedenti non si raggiungerebbero più);
+- una pressione alla volta; le chiamate di annullamento passano da `postAside`, che non le conta come salvataggi della pagina.
 
 ### 6.1 Cosa vede l'utente
 

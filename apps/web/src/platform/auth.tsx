@@ -5,6 +5,7 @@ import { ApiError } from "../core/api";
 import type { Me } from "./types";
 import { LoginPage } from "./LoginPage";
 import { dropAllDrafts } from "../core/drafts";
+import { forgetUndo } from "../core/undo";
 import { SessionProvider } from "../core/session";
 import { isReadOnlyHere, lockEditing } from "./permissions";
 import { SCREEN, useMaxWidth } from "../core/screen";
@@ -25,6 +26,7 @@ export function useMe(): Me {
 /** Forgets the signed-in person: the gate then shows the sign-in page. */
 export const forgetUser = (queryClient: QueryClient) => {
   dropAllDrafts(); // what was written and not saved does not stay in this browser after the logout
+  forgetUndo(); // nor what Ctrl+Z could undo
   queryClient.setQueryData(["me"], null);
 };
 

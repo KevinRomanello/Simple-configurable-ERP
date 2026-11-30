@@ -6,6 +6,7 @@ import { Outlet, useLocation } from "react-router";
 import { platformApi } from "./api";
 import { forgetUser, useMe } from "./auth";
 import { ignorePasswordManagers } from "../core/ignorePasswordManagers";
+import { useUndoKeys } from "./undoKeys";
 import { byOrder, MenuLink, seasonOfPage, useManifests, type MenuEntry, type MenuGroup } from "./manifest";
 import { ROLE_NAME } from "./permissions";
 import { useChosenSeasonId } from "./season";
@@ -131,6 +132,7 @@ export function Shell() {
   const me = useMe();
   // the fields of the working site are never a form for a password manager (the public forms of the registry are outside it)
   useEffect(() => ignorePasswordManagers(), []);
+  useUndoKeys(); // Ctrl+Z and Ctrl+Shift+Z on every page
   // a module that is turned off is not in the menu at all, and nothing is asked of it (Settings › App › Modules)
   const manifests = useManifests();
   const menuGroups = manifests.flatMap((manifest) => manifest.menuGroups ?? []).sort(byOrder);
