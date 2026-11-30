@@ -50,6 +50,14 @@ function labelOf(labels: Record<string, (row: AuditRow) => string>, table: strin
   return (labels[table] ?? ((r: AuditRow) => auditText(r, "name")))(row);
 }
 
+/** The name of a row as the History calls it, whatever is on (Ctrl+Z says it in its messages). */
+export function historyName(table: string, row: Json): string {
+  return labelOf(Object.assign({}, ...contracts.declared(auditLabels, ALL_ACTIVE)), table, row);
+}
+
+/** The fields that differ between two versions of a row (Ctrl+Z says them in its messages). */
+export const fieldChanges = changesOf;
+
 export interface HistoryQuery {
   table?: string;
   rowId?: number;

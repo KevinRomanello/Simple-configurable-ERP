@@ -11,7 +11,7 @@ Sette richieste dell'utente:
 | C | **Cancellare un inflow** di CASH FLOW scegliendo da dove: EXPECTED, ACTUAL, registro di cassa | piccolo-medio — **fatta** (26 novembre 2026) |
 | D | **TO PAY** visibile a chi tiene il budget, e gli **ordini** (più righe comprate in un solo ordine) | medio-grande — **fatta** (27 novembre 2026, in tre tappe: server, sito, chiusura) |
 | E | **Non perdere quello che si sta scrivendo** quando si cambia pagina (bozze) | medio — **fatta** (26 novembre 2026, in due passi: E1 la base e i form più usati, E2 tutti gli altri) |
-| F | **Ctrl+Z** (annulla) e Ctrl+Shift+Z (rifai) | grande — **tappa 1 fatta** (30 novembre 2026: il numero di ogni salvataggio); restano annullare nel server (2), il sito (3) e la chiusura (4) |
+| F | **Ctrl+Z** (annulla) e Ctrl+Shift+Z (rifai) | grande — **tappe 1 e 2 fatte** (30 novembre 2026: il numero di ogni salvataggio, annullare e rifare nel server); restano il sito (3) e la chiusura (4) |
 | G | **I moduli**: budget, tesoreria, inventario e anagrafiche spegnibili, che si parlano solo con «API come funzioni». Design a parte: [moduli-architettura.md](moduli-architettura.md) (ADR-2) | molto grande, a passi — **fatta**: G0–G8 (26–27 novembre 2026) |
 
 **Ordine consigliato: A → B → C → E → G → D → F.**
@@ -227,6 +227,13 @@ In `architecture.test.ts`: ogni file che contiene `<FormPanel` o `<form` deve us
 **Decisioni dell'utente sul piano:** annullare la cancellazione di un pezzo lo rimette con tutto ciò che è nello storico, ma **non le foto né i file delle schede dati** (non sono nello storico, e non si sa nemmeno se c'erano): il messaggio lo dice («pictures and data sheet files do not come back»).
 
 **Tappa 1, fatta** ([accesso-e-storico.md](accesso-e-storico.md), §8.4; [collaudo.md](collaudo.md)): sequenza, colonna e `audit_row()` (migrazione `0044`), il numero in `runWrite` nella stessa istruzione dell'attore, l'intestazione `X-Change-Ids`, le scritture che non si annullano. In più rispetto al §6.4: il numero c'è solo se la transazione ha cambiato qualcosa; i moduli pubblici e il legame dei ruoli non si annullano; l'import da NocoDB, che scrive con le funzioni normali del registro, gira dentro `withoutUndo`.
+
+**Tappa 2, fatta** ([accesso-e-storico.md](accesso-e-storico.md), §8.5; [collaudo.md](collaudo.md)): `POST /api/changes/undo` in `platform/changes/`, le regole di ogni proprietario nel suo contratto. Cosa è diverso dal §6.5–6.6, deciso facendola:
+- **l'ipotesi del §6.5 sull'ordine era sbagliata**: lo storico scrive la riga madre cancellata **prima** delle figlie cancellate a cascata, quindi al contrario le figlie tornerebbero prima della madre. Si è usato il rimedio che il §6.5 prevedeva: tutte le chiavi esterne `DEFERRABLE INITIALLY IMMEDIATE` (migrazione `0045`; per le altre scritture non cambia niente) e l'annullamento le rinvia al commit. Una chiave esterna nuova va resa rinviabile (una prova lo controlla);
+- le righe delle tabelle che non si annullano mai (`api_token`, `role_sync`, `item_datasheet`) dentro un salvataggio più grande **restano come sono** invece di rifiutare tutto: una persona cancellata torna senza le sue chiavi, un pezzo senza le sue schede dati, e il messaggio lo dice;
+- un pezzo che torna senza la foto perde anche il segno di averla (`image_updated_at`);
+- i movimenti del registro rimessi passano dallo stesso controllo dei legami di una modifica a mano (`entryChanging`);
+- il messaggio nomina la riga com'è dopo l'annullamento e dice i campi come cambiano («item Brake discs → Brake pads»).
 
 ### 6.1 Cosa vede l'utente
 

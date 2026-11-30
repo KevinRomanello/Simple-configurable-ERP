@@ -1,6 +1,8 @@
 import { ALL_ACTIVE, contracts, defineDeclaration, defineEvent, defineQuestion, type Active, type Db } from "../core/contracts";
+import { forbidden } from "../core/errors";
 import { activeStorage } from "./appmodules/appmodules.context";
-import type { Role } from "./auth/auth.service";
+import type { Tx } from "../core/tx";
+import type { Role, User } from "./auth/auth.service";
 
 // What the core asks the modules and tells them (docs/moduli-architettura.md, §5): the modules answer and listen from their own
 // `*.contract.ts`, and the core never reads their tables. This is the only file of `platform/` the modules import for it.
@@ -101,6 +103,53 @@ export const auditText = (row: AuditRow, key: string) => (typeof row[key] === "s
 
 /** Each owner says how to name the rows of its tables in the History: a function per table. */
 export const auditLabels = defineDeclaration<Record<string, (row: AuditRow) => string>>("auditLabels");
+
+// --- Ctrl+Z --------------------------------------------------------------------------------------
+
+/** A row of the History that Ctrl+Z puts back: the change the trigger wrote, with the row before and after it. */
+export interface UndoRow {
+  table: string;
+  rowId: number;
+  action: "insert" | "update" | "delete";
+  before: AuditRow | null;
+  after: AuditRow | null;
+}
+
+/**
+ * How an owner lets Ctrl+Z put back the rows of its tables (docs/accesso-e-storico.md, §8.5): the tables it puts back and the ones it
+ * keeps out, the check that refuses what the person could not do today (the rules of its own services: permissions, the season open),
+ * and what to do once the rows are back. Every table with a history is in the rule of exactly one owner (a test checks it).
+ */
+export interface UndoRule {
+  tables: string[];
+  /** Tables of the owner with a history that Ctrl+Z never puts back (a key of a service, a file). */
+  never?: string[];
+  /** Throws (403, 409…) when the person could not make today the change that putting these rows back is. `rows` are of the owner's tables. */
+  check: (tx: Tx, rows: UndoRow[], user: User) => Promise<void>;
+  /** After the rows are back, in the same transaction (the listeners of the registry); what it returns runs after the commit (its webhooks). */
+  after?: (tx: Tx, rows: UndoRow[], user: User) => Promise<(() => void) | void>;
+  /** What the message adds about these rows (what does not come back with them), or null. */
+  note?: (rows: UndoRow[]) => string | null;
+}
+
+/** Each owner says how Ctrl+Z puts back the rows of its tables; the core does not know the tables. */
+export const undoRules = defineDeclaration<UndoRule>("undoRules");
+
+/** A number in a column of a row of the History (an id), or null. */
+export const auditNumber = (row: AuditRow | null, key: string): number | null => (typeof row?.[key] === "number" ? (row[key] as number) : null);
+
+/** The numbers in a column (an id) of the rows of one table, before and after the change, each once. */
+export function undoIds(rows: UndoRow[], table: string, key = "id"): number[] {
+  const ids = rows.filter((r) => r.table === table).flatMap((r) => [auditNumber(r.before, key), auditNumber(r.after, key)]);
+  return [...new Set(ids.filter((id): id is number => id !== null))];
+}
+
+/** A check for the tables that only need a permission: refuses with `message` the person who does not have it today. */
+export const undoNeeds =
+  (permission: string, message: string) =>
+  async (_tx: Tx, _rows: UndoRow[], user: User): Promise<void> => {
+    if (!can(user, permission)) throw forbidden(message);
+  };
 
 // --- the boxes of a person ----------------------------------------------------------------------
 

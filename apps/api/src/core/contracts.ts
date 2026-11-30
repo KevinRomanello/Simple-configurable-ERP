@@ -128,6 +128,10 @@ export function createContracts() {
     declared<T>(kind: DeclarationDef<T>, active: Active): T[] {
       return (declarations.get(kind.name) ?? []).filter((d) => active.has(d.owner)).map((d) => d.value as T);
     },
+    /** Everything declared of a kind, on or off, with who declared it (Ctrl+Z asks whose a table is). */
+    declaredBy<T>(kind: DeclarationDef<T>): { owner: string; value: T }[] {
+      return (declarations.get(kind.name) ?? []).map((d) => ({ owner: d.owner, value: d.value as T }));
+    },
   };
 }
 

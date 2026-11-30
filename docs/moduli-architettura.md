@@ -518,6 +518,7 @@ Ogni passo lascia l'app funzionante, con tutte le prove verdi e i documenti aggi
   - `usedBy` (la domanda «chi usa questo?» per categorie, aliquote, unità, posti, stagioni) con `usageOf` e `totalUse`; di tipo `data` dal 27 novembre (§8.7): risponde anche chi è spento;
   - gli eventi `lookupRenamed` e `seasonCreated`, di manutenzione dei dati (arrivano anche ai moduli spenti);
   - la dichiarazione `auditLabels` (come lo storico nomina le righe);
+  - (fase F, 30 novembre 2026) la dichiarazione `undoRules`: le tabelle che Ctrl+Z rimette e quelle che non rimette mai, il controllo con le regole dei servizi e i seguiti ([accesso-e-storico.md](accesso-e-storico.md), §8.5);
   - `currentActive()` (chi è acceso: oggi tutti, riga 15 di [hardcoded-registry.md](hardcoded-registry.md)).
 - **I moduli rispondono dal loro `*.contract.ts`**: `budget.contract.ts` (righe e sponsor per categoria e aliquota, righe per stagione, la categoria rinominata nelle righe, il Team's fund e la copia di progetti e sponsor in una stagione nuova), `inventory.contract.ts` (pezzi, tipi, unità, posti, la rinomina), `treasury.contract.ts` (i nomi del registro nello storico). Si leggono all'avvio (`app.ts`), e il budget prima dell'inventario, così i messaggi restano «N budget lines and M items».
 - **Settings, stagioni e storico** non importano più nessuna tabella di budget o inventario: da 33 a 24 le eccezioni di tabella (restano le liste dell'inventario che Settings gestisce, fino a G5).

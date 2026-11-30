@@ -2,7 +2,8 @@ import { count, eq, inArray } from "drizzle-orm";
 import { contracts, type Db } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
 import { budgetLine, fund, lineFigures, project } from "../../db/schema/budget";
-import { auditLabels, auditText, lookupRenamed, moduleInfo, permissionRules, seasonCreated, usedBy, userFlags } from "../../platform/platform.public";
+import { auditLabels, auditText, lookupRenamed, moduleInfo, permissionRules, seasonCreated, undoRules, usedBy, userFlags } from "../../platform/platform.public";
+import { budgetUndo } from "./budget.undo";
 
 // What the budget answers to the core and hears from it (docs/moduli-architettura.md, §5): who uses a category or a rate, a renamed
 // category, a new season, the Sponsors box and who may change the budget's shared data, and the names the History gives its rows. It is
@@ -99,3 +100,6 @@ contracts.declare(moduleInfo, "budget", {
   label: "Budget",
   description: "The budget of the season: the lines of every area, the sponsors and their funds (CASH FROM), the suppliers, CASH FLOW, the Gantt, TOTAL and the analyses.",
 });
+
+// how Ctrl+Z puts back the rows of the budget (docs/accesso-e-storico.md, §8.5)
+contracts.declare(undoRules, "budget", budgetUndo);

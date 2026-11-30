@@ -1,5 +1,6 @@
 import { contracts } from "../../core/contracts";
-import { auditLabels, auditText, moduleInfo, permissionRules, userFlags } from "../../platform/platform.public";
+import { auditLabels, auditText, moduleInfo, permissionRules, undoRules, userFlags } from "../../platform/platform.public";
+import { treasuryUndo } from "./treasury.undo";
 
 // What the register of the team's money gives the core: the Treasury box of a person and the names the History gives its rows. It is read when the server starts (wiring.ts).
 
@@ -28,3 +29,6 @@ contracts.declare(moduleInfo, "treasury", {
   label: "Treasury",
   description: "The register of the team's money (Cassa, Banca, Paypal), its import from the Excel file of the treasury, and the financial statement.",
 });
+
+// how Ctrl+Z puts back the rows of the register (docs/accesso-e-storico.md, §8.5)
+contracts.declare(undoRules, "treasury", treasuryUndo);

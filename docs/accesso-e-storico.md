@@ -193,7 +193,44 @@ Per annullare con Ctrl+Z ([design-prossimi-lavori.md](design-prossimi-lavori.md)
   - fuori da `runWrite`, e quindi senza numero, ci sono già il login (l'account creato al primo accesso), la sincronizzazione dei ruoli quando cambia un record e le scritture fatte a mano o dagli strumenti.
 - **Permessi**: l'utente dell'API (`erp_app`) ha `USAGE` sulla sequenza (`db:roles`, `src/db/app-role.ts`); lo storico resta per lui solo da leggere.
 - **Prove**: `apps/api/src/core/changes.routes.test.ts` (il numero nella risposta e su ogni riga di un salvataggio, uno nuovo per ogni salvataggio; niente intestazione per una lettura, una scrittura rifiutata o una che non cambia niente; niente numero per chiave, foto, tabella da CSV e dentro `withoutUndo`).
-- **Il resto della fase F** (annullare, rifare, i tasti nel sito) è nelle tappe 2–4 del §6 di [design-prossimi-lavori.md](design-prossimi-lavori.md).
+- **Il resto della fase F** (i tasti nel sito, la chiusura) è nelle tappe 3–4 del §6 di [design-prossimi-lavori.md](design-prossimi-lavori.md).
+
+### 8.5 Annullare e rifare (fase F, tappa 2, 30 novembre 2026)
+
+**`POST /api/changes/undo`** `{ ids: [12] }` (i numeri di un salvataggio, cioè l'intestazione `X-Change-Ids` di una risposta; al più 100) rimette le righe di quel salvataggio com'erano e risponde `{ changeId, summary }`: `changeId` è il numero dell'annullamento, che è a sua volta un salvataggio (**rifare è annullare l'annullamento**, con la stessa chiamata), `summary` le frasi del messaggio («"Brake pads": item Brake discs → Brake pads», «"Cable" taken away», «"Drill" put back», e cosa non torna). Il codice è nel nucleo, `apps/api/src/platform/changes/`.
+
+**Come lo fa**, in una sola transazione della persona (`runWrite`):
+1. legge dallo storico le righe con quei numeri, in ordine. Se non ce n'è, o una è di un'altra persona → **404** (non si dice che esistono); se la prima ha più di **24 ore** → **409** «older than a day: change it by hand (the History shows what it was)»; più di **5.000** righe → **409** «too big to undo» (riga 18 di [hardcoded-registry.md](hardcoded-registry.md));
+2. trova il **proprietario** di ogni tabella: ogni modulo, ponte e il nucleo dichiara nel suo contratto le tabelle che Ctrl+Z rimette e quelle che non rimette mai (`undoRules`). Una tabella di un modulo spento (o di un ponte spento) → **404** con codice `module-off`. Le righe delle tabelle che non si rimettono mai (`api_token`, `role_sync`, `item_datasheet`) **restano come sono**: una persona cancellata torna senza le sue chiavi, un pezzo senza le sue schede dati, e il messaggio lo dice («"Manual" does not come back»); un salvataggio fatto solo di quelle → 409;
+3. il **controllo di ogni proprietario**, con le regole dei suoi servizi per la persona com'è **oggi** (§ sotto): permessi, area, stagione aperta. Un rifiuto è il suo errore (403, 409);
+4. **blocca** le righe toccate che ci sono ancora;
+5. **nessuno le ha cambiate dopo**: se lo storico ha una riga più recente per una di quelle righe (anche della stessa persona, da un'altra pagina) → **409** «"<nome>" was changed again afterwards by <persona>: change it by hand»;
+6. **le rimette percorrendo lo storico al contrario**: un inserimento si cancella, una modifica si riscrive dalla riga di prima, una cancellazione si reinserisce con lo stesso id. I valori si leggono direttamente dallo storico nel database (`jsonb_populate_record`), senza passare dal server: niente si arrotonda. La colonna `version` (righe del budget, record delle anagrafiche) non torna indietro ma **sale di uno**, così una pagina aperta altrove si accorge del cambio. Le **chiavi esterne si controllano al commit** (`SET CONSTRAINTS ALL DEFERRED`): lo storico scrive una riga cancellata a cascata **prima** delle sue figlie, quindi al contrario le figlie tornano prima della madre. Per questo la migrazione `0045` ha reso tutte le chiavi esterne `DEFERRABLE INITIALLY IMMEDIATE`: per ogni altra scrittura non cambia niente (si controllano subito, e le cascate agiscono subito comunque); **una chiave esterna nuova va resa rinviabile nella sua migrazione** (una prova lo controlla);
+7. **non ha toccato altro**: le righe dello storico dell'annullamento devono riguardare esattamente le righe del salvataggio. Se una cancellazione ne ha trascinate altre a cascata (una riga creata e poi pagata: cancellarla toglierebbe il legame del pagamento) → **409** «Undoing this would also change "<nome>": change it by hand», e tutto torna indietro;
+8. i **seguiti** dei proprietari: le anagrafiche fanno sentire il cambio ai loro ascoltatori (i ruoli presi dal registro) e, dopo il commit, chiamano i webhook dei record rimessi (un record che torna è un `create`, uno che sparisce un `delete`, gli altri `update`, con origine `undo`); la tesoreria dice ai ponti ogni movimento rimesso (`entryChanging`), e il ponte rifiuta se le righe del budget che paga non ci stanno più; l'inventario toglie la foto a un pezzo che torna senza.
+
+**Le regole dei proprietari** (le stesse dei servizi che scrivono quelle tabelle):
+
+| Proprietario | Tabelle | Chi può annullare |
+| --- | --- | --- |
+| nucleo | `category` | admin e User (come in Settings) |
+| nucleo | `vat_rate`, `setting`, `season`, `app_user`, `user_area`, `user_flag`, `app_module` | admin |
+| budget | `project`, `budget_line`, `line_figures`, `line_fund` | chi può cambiare l'area del progetto (`canWrite`), stagione aperta |
+| budget | `fund`, `fund_contract` | chi tiene gli sponsor (`canManageFunds`), stagione aperta |
+| budget | `team_inflow`, `bank_snapshot`, `supplier` | `canChangeInflows`, `canManageCash`, `canManageSuppliers`; stagione aperta per inflow e BANK |
+| tesoreria | `cash_entry`, `cash_opening`, `cash_category`, `cash_method` | `canManageCash` |
+| inventario | `inventory_item`, `stock_movement`, `component_part`, `item_param_value`, `item_type`, `item_type_param`, `category_field`, `unit`, `location` | `canManageInventory` |
+| anagrafiche | `reg_record`, `reg_link` | chi può modificare quel record (o la tabella, se il record non c'è più); rifiutato se il record tornerebbe con un file che non c'è più |
+| anagrafiche | `reg_table`, `reg_field`, `reg_view`, `reg_webhook` | chi gestisce la tabella; un admin se la tabella non c'è più |
+| anagrafiche | `reg_settings`, `reg_comment` | admin; il commento solo chi l'ha scritto |
+| ponte tesoreria×budget | `cash_entry_line`, `inflow_receipt`, `category_voce` | `canManageCash`, stagione aperta della riga |
+| ponte tesoreria×budget | `purchase_order`, `order_line` | chi può raggruppare ogni riga dell'ordine, stagione aperta |
+| ponte inventario×budget | `receipt_line`, `movement_project`, `item_make_project` | `canManageInventory` |
+| non si annullano | `api_token` (nucleo), `item_datasheet` (inventario), `role_sync` (ponte anagrafiche×accesso) | — |
+
+**Limiti noti.** Un salvataggio che ha toccato anche righe che la persona non potrebbe cambiare oggi si annulla solo tutto o niente: per esempio uno User che rinomina una categoria cambia anche le righe del budget di altre aree che la usano, e quell'annullamento lo può fare solo chi può cambiarle tutte; un record delle anagrafiche cambiato con i ruoli dal registro accesi cambia anche gli account, e annullarlo chiede l'admin. I vincoli fra righe che il database non conosce li controllano i seguiti dei proprietari (i movimenti del registro e le righe che pagano) o i servizi la prossima volta che si scrive.
+
+**Prove**: `apps/api/src/platform/changes/changes.routes.test.ts` (una cella del budget annullata e rifatta con `version` +1; una riga cancellata che torna con le sue cifre e i suoi fondi, con gli stessi id, e una nuova che sparisce; un pagamento del registro che torna con le righe che pagava; un ordine che sparisce; un pezzo che torna senza la sua scheda dati, e il messaggio che lo dice; un record delle anagrafiche; i rifiuti: cambiato dopo, una cascata, di un altro, più vecchio di un giorno, stagione chiusa, area tolta, spunta Treasury tolta, modulo spento; ogni tabella con lo storico ha la regola di un solo proprietario, il proprietario del suo file di schema; ogni chiave esterna è rinviabile).
 
 ## 9. Cosa è fatto e cosa aspetta
 

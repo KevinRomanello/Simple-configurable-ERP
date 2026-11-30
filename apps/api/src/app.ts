@@ -13,6 +13,7 @@ import { addAuthHook, authRoutes } from "./platform/auth/auth.routes";
 import { createGoogleClient, type GoogleClient } from "./platform/auth/google";
 import { areasRoutes } from "./platform/areas/areas.routes";
 import { auditRoutes } from "./platform/audit/audit.routes";
+import { changesRoutes } from "./platform/changes/changes.routes";
 import { budgetRoutes } from "./modules/budget/budget.routes";
 import { budgetLookupsRoutes } from "./modules/budget/lookups.routes";
 import { cashRoutes } from "./modules/treasury/cash.routes";
@@ -89,6 +90,7 @@ export function buildApp(options: AppOptions = {}) {
       await api.register(authRoutes, { config, google });
       await api.register(usersRoutes);
       await api.register(auditRoutes);
+      await api.register(changesRoutes);
       await api.register(lookupsRoutes);
       await api.register(seasonsRoutes);
       await api.register(areasRoutes);

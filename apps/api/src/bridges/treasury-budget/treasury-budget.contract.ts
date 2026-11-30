@@ -1,10 +1,11 @@
 import { totalOf } from "@erp/calc";
 import { contracts } from "../../core/contracts";
-import { auditLabels, auditText, bridgeInfo, permissionRules } from "../../platform/platform.public";
+import { auditLabels, auditText, bridgeInfo, permissionRules, undoRules } from "../../platform/platform.public";
 import { inflowDeleting, inflowReceipts, linePayments, outsideBudgetOf, registerBank, registerSponsorship } from "../../modules/budget/budget.public";
 import { entryChanging, entryLinks, registerBalanceAt, sponsorshipMoneyBetween } from "../../modules/treasury/treasury.public";
 import { assertCanDeleteInflow, assertLinksHold, linksOfEntries, paymentsOfLines, receiptsOf } from "./links.service";
 import { loadOutsideBudget } from "./outside-budget.service";
+import { treasuryBudgetUndo } from "./treasury-budget.undo";
 
 // What the bridge between the register and the budget does for both (docs/moduli-architettura.md, §5 and §8): it answers what the budget asks
 // of the register (the BANK, the inflows that arrived, the sponsorship money, what the payments paid, what is outside the budget), what the register
@@ -64,3 +65,6 @@ contracts.declare(bridgeInfo, OWNER, {
   needs: ["treasury", "budget"],
   hides: "TO PAY, the inflows received in the register, the payments tied to budget lines and ADMINISTRATION",
 });
+
+// how Ctrl+Z puts back the rows of the bridge (docs/accesso-e-storico.md, §8.5)
+contracts.declare(undoRules, OWNER, treasuryBudgetUndo);

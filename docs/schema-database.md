@@ -15,6 +15,8 @@ Esempio: `project ||--o{ budget_line` = un progetto ha zero o più voci, e una v
 
 ## 1. La mappa: sette gruppi e i ponti fra loro
 
+**Tutte le chiavi esterne sono `DEFERRABLE INITIALLY IMMEDIATE`** (migrazione `0045`, 30 novembre 2026): si controllano subito come prima, ma Ctrl+Z le rinvia al commit per rimettere le righe in qualunque ordine ([accesso-e-storico.md](accesso-e-storico.md), §8.5). **Una chiave esterna nuova va resa rinviabile nella sua migrazione** (`ALTER TABLE … ALTER CONSTRAINT … DEFERRABLE INITIALLY IMMEDIATE`): una prova dell'API lo controlla.
+
 Dentro un gruppo le tabelle sono unite da chiavi esterne (sezioni 2–6). **Fra i gruppi i ponti sono pochi**, ed è qui che si capisce cosa è collegato a cosa. Una linea tratteggiata è un collegamento **per nome** (un testo che deve coincidere con un elenco), non una chiave esterna (sezione 7).
 
 ```mermaid

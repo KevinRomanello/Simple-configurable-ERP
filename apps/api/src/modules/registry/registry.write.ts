@@ -69,7 +69,7 @@ interface Delivery {
 export interface Writer {
   tx: Tx;
   actor: User | null;
-  /** Where the change comes from, for the webhooks: "api", "form:<slug>", "import". */
+  /** Where the change comes from, for the webhooks: "api", "form:<slug>", "import", "undo" (Ctrl+Z). */
   source: string;
   touched: Set<number>;
   deliveries: Delivery[];
@@ -92,6 +92,36 @@ export async function registryWrite<T>(actor: User | null, source: string, fn: (
   const result = actor ? await runWrite(actor, run, { undoable }) : await db.transaction(run);
   for (const d of deliveries) void deliver(d);
   return result;
+}
+
+/** A record that Ctrl+Z put back: whether it was there before the save and after it, and how it was after (null: it was not). */
+export interface RecordPutBack {
+  id: number;
+  tableId: number;
+  existedBefore: boolean;
+  existedAfter: boolean;
+  previous: RecordRow | null;
+}
+
+/**
+ * What a write of the registry does after it, for Ctrl+Z (docs/accesso-e-storico.md, §8.5): the listeners hear that these tables changed
+ * (in the transaction), and the webhooks of the records put back are queued as an update, a record that comes back as a create and one
+ * that goes away as a delete. Returns what delivers them, to call after the commit.
+ */
+export async function afterUndo(tx: Tx, actor: User, tableIds: number[], records: RecordPutBack[]): Promise<() => void> {
+  for (const listener of listeners) await listener(tx, { tableIds });
+  const w: Writer = { tx, actor, source: "undo", touched: new Set(), deliveries: [] };
+  for (const tableId of new Set(records.map((r) => r.tableId))) {
+    const reg = openRegistry(await loadRegistry(tx, [tableId]));
+    if (!reg.table(tableId)) continue;
+    const items = records
+      .filter((r) => r.tableId === tableId && (r.existedBefore || r.existedAfter))
+      .map((r) => ({ id: r.id, before: r.previous, event: !r.existedBefore ? "delete" : !r.existedAfter ? "create" : "update" }));
+    if (items.length > 0) await queueWebhooks(w, tableId, reg, items);
+  }
+  return () => {
+    for (const d of w.deliveries) void deliver(d);
+  };
 }
 
 /** One writer at a time per table: the checks of unique values see every other change. */

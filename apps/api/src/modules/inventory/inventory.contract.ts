@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { contracts } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
 import { inventoryItem, itemType } from "../../db/schema/inventory";
-import { auditLabels, auditText, categoryCreated, lookupRenamed, moduleInfo, permissionRules, usedBy } from "../../platform/platform.public";
+import { auditLabels, auditText, categoryCreated, lookupRenamed, moduleInfo, permissionRules, undoRules, usedBy } from "../../platform/platform.public";
+import { inventoryUndo } from "./inventory.undo";
 import { startCategoryFields } from "./lists.service";
 
 // What the inventory answers to the core and hears from it (docs/moduli-architettura.md, §5): who uses a category, a renamed or a new
@@ -52,3 +53,6 @@ contracts.declare(moduleInfo, "inventory", {
   label: "Inventory",
   description: "The items on the shelves and where they are, their movements, the components with their bills of materials, and the statistics.",
 });
+
+// how Ctrl+Z puts back the rows of the inventory (docs/accesso-e-storico.md, §8.5)
+contracts.declare(undoRules, "inventory", inventoryUndo);

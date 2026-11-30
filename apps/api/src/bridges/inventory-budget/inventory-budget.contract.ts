@@ -1,5 +1,5 @@
 import { contracts } from "../../core/contracts";
-import { auditLabels, bridgeInfo } from "../../platform/platform.public";
+import { auditLabels, bridgeInfo, undoNeeds, undoRules } from "../../platform/platform.public";
 import { computedSeason, lineReceipts, projectsByIds } from "../../modules/budget/budget.public";
 import { buildNeedsProject, keepMakeProject, keepMovementProject, knownProjects, lineCarsOfReceipts, makeProjects, movementTies, statsBudget } from "../../modules/inventory/inventory.public";
 import { carsOfReceipts, keepMovementProjectIn, lineReceiptsOf, makeProjectsOf, setMakeProject, tiesOf } from "./ties.service";
@@ -40,4 +40,11 @@ contracts.declare(bridgeInfo, OWNER, {
   key: OWNER,
   needs: ["inventory", "budget"],
   hides: "PENDING, the arrivals of the budget's purchases and the projects in the inventory",
+});
+
+// how Ctrl+Z puts back the rows of the bridge (docs/accesso-e-storico.md, §8.5): who keeps the inventory, as for the arrivals and the
+// movements these rows belong to
+contracts.declare(undoRules, OWNER, {
+  tables: ["receipt_line", "movement_project", "item_make_project"],
+  check: undoNeeds("canManageInventory", "You cannot change the inventory"),
 });
