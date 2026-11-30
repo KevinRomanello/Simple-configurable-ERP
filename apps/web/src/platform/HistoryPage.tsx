@@ -107,16 +107,18 @@ export function HistoryPage() {
       <PageHeader
         title="History"
         description='Every change, newest first. Changes with no person (the first import, an account created at its first sign-in) show as "system".'
-        actions={
-          <Field label="Show" htmlFor="history-table">
-            <select id="history-table" className="input small" value={table} onChange={(e) => setTable(e.target.value)}>
-              <option value="">everything</option>
-              {Object.entries(TABLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-          </Field>
-        }
       />
       <Panel>
+        <div className="toolbar">
+          <div className="inline-form">
+            <Field label="Show" htmlFor="history-table">
+              <select id="history-table" className="input small" value={table} onChange={(e) => setTable(e.target.value)}>
+                <option value="">everything</option>
+                {Object.entries(TABLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </Field>
+          </div>
+        </div>
         <DataTable
           title="History"
           className="history"

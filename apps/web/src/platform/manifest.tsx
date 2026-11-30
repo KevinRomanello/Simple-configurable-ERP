@@ -3,8 +3,9 @@
 // that are on. A module the server says is off (Settings › App › Modules) is left out, and so is a bridge with one of its modules off.
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { QueryClient } from "@tanstack/react-query";
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
-import { NavLink } from "react-router";
+import { matchPath, NavLink } from "react-router";
 import type { Fill } from "../core/slots";
 import { useMe } from "./auth";
 import { moduleOn } from "./modules";
@@ -14,6 +15,12 @@ import type { Me } from "./types";
 export interface PageRoute {
   path: string;
   element: ReactNode;
+  /**
+   * How the page depends on the season, one for the whole site (docs/stagioni-anni-fiscali-e-macchine.md). "chosen": it shows that season,
+   * so the season is chosen in its header. "used": only something in it does (the lines a payment can be tied to, the projects a movement
+   * is for), so it only says so when the season is not today's. Without it, the season does not matter there.
+   */
+  season?: "chosen" | "used";
 }
 
 /** A group of the menu (Budget, Views, Treasury…). */
@@ -56,6 +63,36 @@ export interface SettingsSection {
   shows?: CoreList[];
 }
 
+/**
+ * A part of HOME, the first page of the site: a row of «To do» (a `HomeTodo`, nothing when there is nothing to do) or a section beside it.
+ * Each module and bridge brings its own, and says who sees it: whoever opens the site finds their own work.
+ */
+export interface HomePart {
+  key: string;
+  place: "todo" | "section";
+  /** Its place among the parts of the same kind. */
+  order: number;
+  /** Who sees it. Without it, everyone. */
+  shown?: (me: Me) => boolean;
+  element: ReactNode;
+}
+
+/** Something found by the quick search (Ctrl+K): its name, where it is, and its page. */
+export interface Found {
+  key: string;
+  label: string;
+  detail?: string;
+  to: string;
+}
+
+/** What a module looks through in the quick search, and how; it asks only when the person has typed something. */
+export interface Finder {
+  key: string;
+  title: string;
+  order: number;
+  find: (text: string, queryClient: QueryClient) => Promise<Found[]>;
+}
+
 export interface Manifest {
   key: string;
   /** For a bridge, the modules it joins: it is on only while all of them are (the server says so in GET /api/me). The platform needs none. */
@@ -68,8 +105,10 @@ export interface Manifest {
   settings?: SettingsSection[];
   /** What it puts in the slots of the pages of others (docs/moduli-architettura.md, §7.4): a bridge fills those of its two modules. */
   fills?: Fill[];
-  /** Its first page, when the site starts from it (`homeOf`): nothing when this person cannot see any of its pages. */
-  home?: (me: Me) => ReactNode;
+  /** What it puts on the first page of the site (HOME). */
+  home?: HomePart[];
+  /** What the quick search (Ctrl+K) looks through. */
+  finders?: Finder[];
 }
 
 /** Whether a manifest is on for this site, as the server says (GET /api/me): a module that is not off, a bridge that is on, the platform always. */
@@ -84,6 +123,11 @@ const Manifests = createContext<Manifest[]>([]);
 
 /** Hands every manifest of the site to the pages below it (App.tsx). */
 export const ManifestsProvider = Manifests.Provider;
+
+/** How the page at an address depends on the season (`PageRoute.season`), by the manifests that are on. */
+export function seasonOfPage(manifests: Manifest[], pathname: string): PageRoute["season"] {
+  return manifests.flatMap((m) => m.routes ?? []).find((route) => matchPath(`/${route.path}`, pathname))?.season;
+}
 
 /** The manifests that are on for this site. */
 export function useManifests(): Manifest[] {

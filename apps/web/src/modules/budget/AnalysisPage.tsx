@@ -90,7 +90,6 @@ export function AnalysisPage({ kind }: { kind: Kind }) {
           onChange={setBlockName}
           options={data.blocks.map((b) => ({ value: b.block, label: blockTitle(b.block) }))}
         />
-        <h2>{blockTitle(block.block)}</h2>
         <DataTable
           title={`${copy.title} (${blockTitle(block.block)})`}
           columns={columns}

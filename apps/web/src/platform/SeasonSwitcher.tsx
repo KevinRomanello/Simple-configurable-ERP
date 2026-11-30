@@ -1,20 +1,21 @@
 import { faCheck, faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChooseSeason, useChosenSeasonId, useSeason, useSeasons } from "./season";
 import { Button } from "../core/Button";
 
-// The season the whole site shows: chosen at the top of the menu, said again at the top of the page
-// when it is not the season of today. Not designed in Figma: built from the menu's own pieces.
+// The season, one for the whole site: chosen in the header of the pages that show it (`PageRoute.season`), said again at the top of the
+// page when it is not the season of today. Not designed in Figma: built from the pieces of the site.
 // docs/stagioni-anni-fiscali-e-macchine.md
 
-/** "Budget 2026-2027" under the name of the team; opens the list of the seasons, each with its car. */
+/** "Season 2026-2027" beside the title of a page; opens the list of the seasons, each with its car. Choosing one changes it on every page. */
 export function SeasonSwitcher() {
   const seasons = useSeasons().data;
   const season = useSeason();
   const chosen = useChosenSeasonId();
   const choose = useChooseSeason();
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
 
   // a season remembered by this browser that is no longer there (another database): back to today's
   useEffect(() => {
@@ -22,16 +23,22 @@ export function SeasonSwitcher() {
   }, [seasons, chosen, choose]);
   useEffect(() => {
     if (!open) return;
-    const close = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    const close = (event: KeyboardEvent | MouseEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !root.current?.contains(event.target as Node)) setOpen(false);
+    };
     document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
+    document.addEventListener("mousedown", close);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("mousedown", close);
+    };
   }, [open]);
 
-  if (!seasons || !season) return <span className="label-s muted">Budget</span>;
+  if (!seasons || !season) return null;
   return (
-    <div className="season-switcher">
+    <div ref={root} className="season-switcher">
       <button type="button" className="season-button" aria-expanded={open} aria-controls="season-list" onClick={() => setOpen(!open)}>
-        <span>Budget {season.name}</span>
+        <span>Season {season.name}</span>
         <FontAwesomeIcon icon={open ? faChevronUp : faChevronDown} />
       </button>
       {open && (
@@ -62,7 +69,7 @@ export function SeasonSwitcher() {
   );
 }
 
-/** The yellow strip at the top of every page while a season other than today's is shown, or one that is read-only. */
+/** The yellow strip at the top of the pages the season matters for, while it is not today's or it is read-only. */
 export function SeasonStrip() {
   const seasons = useSeasons().data;
   const season = useSeason();

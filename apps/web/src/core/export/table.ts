@@ -1,4 +1,4 @@
-import type { Column, GridApi } from "ag-grid-community";
+import type { GridApi, IRowNode } from "ag-grid-community";
 
 // What a table or a grid becomes before it is written into a file: rows of cells with the text
 // the person sees and, when the text is a number or a date, the real value (an Excel file must
@@ -159,49 +159,64 @@ export function tableFromDom(element: HTMLTableElement): Table {
   return dropEmptyColumns({ head, body });
 }
 
-const numericColumn = (column: Column) => {
-  const classes = column.getColDef().cellClass;
-  const list = Array.isArray(classes) ? classes : typeof classes === "string" ? [classes] : [];
+/** Whether the cells of a column of the grid are numbers, from its class. */
+export const isNumericClass = (cellClass: unknown) => {
+  const list = Array.isArray(cellClass) ? cellClass : typeof cellClass === "string" ? [cellClass] : [];
   return list.includes("num") || list.includes("calc");
 };
 
-/** A grid of the budget: its columns as displayed (EXPECTED and ACTUAL as groups), its rows and its subtotal. */
-export function tableFromGrid(api: GridApi): Table {
-  const columns = api.getAllDisplayedColumns().filter((c) => (c.getColDef().headerName ?? "") !== "");
-  const groupOf = (c: Column) => c.getParent()?.getColGroupDef()?.headerName ?? "";
+/** A column of a table made from its definition, not read from the page: its title, the group over it ("" for none) and the text of a row. */
+export interface ExportColumn<R> {
+  header: string;
+  group: string;
+  numeric: boolean;
+  text: (row: R) => string;
+}
 
-  // first row: the groups (and, spanning both rows, the columns that belong to none); second: the others
+/** A table from its columns: first row the groups (and, spanning both rows, the columns of none), second the others; then the rows and the totals. */
+export function tableOfColumns<R>(columns: ExportColumn<R>[], rows: R[], totals: R[]): Table {
   const top: Cell[] = [];
   const second: Cell[] = [];
   let index = 0;
   while (index < columns.length) {
-    const column = columns[index]!;
-    const group = groupOf(column);
+    const { header, group } = columns[index]!;
     if (group === "") {
-      top.push(makeCell(column.getColDef().headerName ?? "", { rowSpan: 2, bold: true, fill: "head" }));
+      top.push(makeCell(header, { rowSpan: 2, bold: true, fill: "head" }));
       index += 1;
       continue;
     }
     let end = index;
-    while (end < columns.length && groupOf(columns[end]!) === group) end += 1;
+    while (end < columns.length && columns[end]!.group === group) end += 1;
     top.push(makeCell(group, { colSpan: end - index, bold: true, fill: "head" }));
-    for (const c of columns.slice(index, end)) second.push(makeCell(c.getColDef().headerName ?? "", { bold: true, fill: "head" }));
+    for (const c of columns.slice(index, end)) second.push(makeCell(c.header, { bold: true, fill: "head" }));
     index = end;
   }
-
-  const rowOf = (rowNode: NonNullable<ReturnType<GridApi["getPinnedBottomRow"]>>, total: boolean): Cell[] =>
-    columns.map((column) => {
-      const value = api.getCellValue({ rowNode, colKey: column, useFormatter: true });
-      const numeric = numericColumn(column);
-      return makeCell(value == null ? "" : String(value).replace(NBSP, " "), {
+  const rowOf = (row: R, total: boolean): Cell[] =>
+    columns.map(({ numeric, text }) =>
+      makeCell(text(row).replace(NBSP, " "), {
         numeric,
         align: numeric ? "right" : undefined,
         bold: total || undefined,
         fill: total ? "total" : undefined,
-      });
-    });
-  const body: Cell[][] = [];
-  api.forEachNodeAfterFilterAndSort((node) => body.push(rowOf(node, false)));
-  for (let i = 0; i < api.getPinnedBottomRowCount(); i += 1) body.push(rowOf(api.getPinnedBottomRow(i)!, true));
+      }),
+    );
+  const body = [...rows.map((row) => rowOf(row, false)), ...totals.map((row) => rowOf(row, true))];
   return { head: second.length > 0 ? [top, second] : [top], body };
+}
+
+/** A grid of the budget: its columns as displayed (EXPECTED and ACTUAL as groups), its rows and its subtotal. */
+export function tableFromGrid(api: GridApi): Table {
+  const columns = api
+    .getAllDisplayedColumns()
+    .filter((c) => (c.getColDef().headerName ?? "") !== "")
+    .map((column): ExportColumn<IRowNode> => ({
+      header: column.getColDef().headerName ?? "",
+      group: column.getParent()?.getColGroupDef()?.headerName ?? "",
+      numeric: isNumericClass(column.getColDef().cellClass),
+      text: (rowNode) => String(api.getCellValue({ rowNode, colKey: column, useFormatter: true }) ?? ""),
+    }));
+  const rows: IRowNode[] = [];
+  api.forEachNodeAfterFilterAndSort((node) => rows.push(node));
+  const totals = Array.from({ length: api.getPinnedBottomRowCount() }, (_, i) => api.getPinnedBottomRow(i)!);
+  return tableOfColumns(columns, rows, totals);
 }

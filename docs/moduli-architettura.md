@@ -196,7 +196,7 @@ Un ponte **è acceso solo se lo sono tutti e due i suoi moduli**. Non ha un inte
   - per il budget, la prima area del menù;
   - spento tutto, Settings.
 
-  Oggi è scritta a mano: `/budget/mt-dmt`.
+  **Dal 30 novembre 2026** la pagina iniziale è **HOME**: non porta più alla prima pagina di un modulo, ma mostra le parti che ogni modulo e ponte acceso porta nel suo manifesto (`home`), a chi può usarle; con tutti i moduli spenti manda a Settings. Nei manifesti ci sono anche `finders` (cosa cerca la ricerca con Ctrl+K) e, in ogni pagina, `season` (se dipende dalla stagione): [stile-interfaccia.md](stile-interfaccia.md), «Il budget compatto, la stagione e la home».
 
 ---
 

@@ -49,10 +49,25 @@ export function EmptyRow({ colSpan, children }: { colSpan: number; children: Rea
   );
 }
 
+/** The rows that are still loading: their shape, in the place they will have. */
+function LoadingRow({ colSpan }: { colSpan: number }) {
+  return (
+    <tr data-export-skip="">
+      <td colSpan={colSpan}>
+        <span className="skeleton" role="status" aria-label="Loading">
+          <span className="skeleton-line" />
+          <span className="skeleton-line" />
+          <span className="skeleton-line" />
+        </span>
+      </td>
+    </tr>
+  );
+}
+
 /**
  * A table of the page as every page draws it: in its box (downloadable under `title`), headers that
  * sort the rows (the same in every table), the empty row while there is nothing to show, and the
- * total rows (`footer`) last. `rows` undefined means still loading: no "empty" line yet. On a phone
+ * total rows (`footer`) last. `rows` undefined means still loading: the shape of some rows, no "empty" line yet. On a phone
  * each row is a card (`phone="scroll"` keeps the table, scrolling sideways). With `reorder` the rows
  * (their `rowKey` must be a number) have a handle, in a first column, to drag them into another order.
  */
@@ -117,6 +132,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, rowClass, expand, e
               </Fragment>
             );
           })}
+          {rows === undefined && <LoadingRow colSpan={columns.length + (reorder ? 1 : 0)} />}
           {rows !== undefined && rows.length === 0 && empty && <EmptyRow colSpan={columns.length + (reorder ? 1 : 0)}>{empty}</EmptyRow>}
           {footer}
         </tbody>

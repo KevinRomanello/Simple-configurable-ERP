@@ -54,7 +54,7 @@ export function Peek({ label, title, leading, actions, side, onClose, children }
         </header>
         <div className="peek-body">
           <div className="peek-main">
-            <InAction.Provider value>{children}</InAction.Provider>
+            <InAction.Provider value={{ info: null }}>{children}</InAction.Provider>
           </div>
           {side && <aside className="peek-side">{side}</aside>}
         </div>

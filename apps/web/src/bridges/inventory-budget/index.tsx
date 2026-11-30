@@ -1,5 +1,6 @@
 import { faHourglassHalf } from "@fortawesome/free-solid-svg-icons";
 import { inventoryBudgetApi } from "./api";
+import { PurchasesToReceive } from "./HomeParts";
 import { PendingPage } from "./PendingPage";
 import { arrivals } from "../../modules/budget/public";
 import { purposeProjects } from "../../modules/inventory/public";
@@ -14,7 +15,8 @@ import { MenuLink, type Manifest } from "../../platform/manifest";
 export const inventoryBudgetManifest: Manifest = {
   key: "inventory-budget",
   needs: ["inventory", "budget"],
-  routes: [{ path: "inventory/pending", element: <PendingPage /> }],
+  routes: [{ path: "inventory/pending", season: "chosen", element: <PendingPage /> }],
   menu: [{ group: "inventory", order: 20, element: <MenuLink to="/inventory/pending" icon={faHourglassHalf}>PENDING</MenuLink> }],
   fills: [fill(purposeProjects, inventoryBudgetApi.inventoryProjects), fill(arrivals, true)],
+  home: [{ key: "to-receive", place: "todo", order: 40, element: <PurchasesToReceive /> }],
 };

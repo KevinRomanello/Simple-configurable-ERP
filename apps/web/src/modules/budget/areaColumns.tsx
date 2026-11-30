@@ -5,7 +5,8 @@ import type { FiguresPatch, LinePatch } from "./api";
 import type { CalcLine, Phase, PhaseCalc } from "../../core/calcTypes";
 import type { Fund } from "./types";
 import type { Season } from "../../platform/types";
-import { ArrivalPill, arrivalTitle } from "./ArrivalPill";
+import { ArrivalPill } from "./ArrivalPill";
+import { arrivalTitle } from "./arrivalTitle";
 import { SearchSelectEditor } from "../../core/SearchSelect";
 import { date, money, quantity } from "../../core/format";
 import { carLabel } from "../../platform/season";
@@ -67,37 +68,33 @@ const shortPhases = (line: CalcLine) => (["estimate", "actual"] as const).filter
 
 const SHORT_HINT = "Add another fund of the same group in ALSO FROM.";
 
-/** What the icons of the status column mean: shown at once when the pointer is over the cell. */
-function statusTip(row: Row | undefined, arrivals: boolean): string | undefined {
-  if (!isLine(row)) return undefined;
-  const tips: string[] = [];
-  if (isIncomplete(row)) tips.push(INCOMPLETE_TIP);
-  for (const phase of shortPhases(row)) {
-    tips.push(`${PHASE_LABEL[phase]}: the funds are ${money(row[phase].shortCents)} short. ${SHORT_HINT}`);
-  }
-  if (arrivals && row.arrival.status !== "planned") tips.push(arrivalTitle[row.arrival.status]);
-  if (missingMake(row).length > 0) tips.push(missingMakeText(missingMake(row)));
-  return tips.length > 0 ? tips.join("\n") : undefined;
-}
-
 interface StatusIcon {
   key: string;
   icon: IconDefinition;
   tone: "warning" | "error" | "success";
+  tip: string;
 }
 
 /** The icons of the status column of a line, in order: what is wrong with it first, then where its goods are, then the make and model. */
-function statusIcons(line: CalcLine, arrivals: boolean): StatusIcon[] {
+export function statusIcons(line: CalcLine, arrivals: boolean): StatusIcon[] {
   const status = arrivals ? line.arrival.status : "planned";
+  const arrived = arrivalTitle[status];
+  const short = shortPhases(line).map((phase) => `${PHASE_LABEL[phase]}: the funds are ${money(line[phase].shortCents)} short. ${SHORT_HINT}`);
   const icons: (StatusIcon | false)[] = [
-    isIncomplete(line) && { key: "incomplete", icon: faTriangleExclamation, tone: "warning" },
-    shortPhases(line).length > 0 && { key: "short", icon: faCoins, tone: "error" },
-    (status === "ordered" || status === "partial") && { key: "waiting", icon: faHourglassHalf, tone: "warning" },
-    status === "received" && { key: "arrived", icon: faCheck, tone: "success" },
-    status === "over" && { key: "over", icon: faTriangleExclamation, tone: "error" },
-    missingMake(line).length > 0 && { key: "make", icon: faTag, tone: "warning" },
+    isIncomplete(line) && { key: "incomplete", icon: faTriangleExclamation, tone: "warning", tip: INCOMPLETE_TIP },
+    short.length > 0 && { key: "short", icon: faCoins, tone: "error", tip: short.join("\n") },
+    (status === "ordered" || status === "partial") && { key: "waiting", icon: faHourglassHalf, tone: "warning", tip: arrived },
+    status === "received" && { key: "arrived", icon: faCheck, tone: "success", tip: arrived },
+    status === "over" && { key: "over", icon: faTriangleExclamation, tone: "error", tip: arrived },
+    missingMake(line).length > 0 && { key: "make", icon: faTag, tone: "warning", tip: missingMakeText(missingMake(line)) },
   ];
   return icons.filter((icon) => icon !== false);
+}
+
+/** What the icons of the status column mean: shown at once when the pointer is over the cell. */
+function statusTip(row: Row | undefined, arrivals: boolean): string | undefined {
+  const tips = isLine(row) ? statusIcons(row, arrivals).map((icon) => icon.tip) : [];
+  return tips.length > 0 ? tips.join("\n") : undefined;
 }
 
 /** The status column is as wide as three icons need (84 px); a line with a fourth makes it wider by what that icon takes. */
@@ -149,7 +146,7 @@ const choosesOwnRate = (lookups: GridLookups, fundIds: number[]) =>
   fundIds.length === 0 || fundIds.some((id) => lookups.fundById.get(id)?.kind === "team");
 
 /** What each fund of a line pays, and what is missing. */
-function fundTip(row: Row | undefined, phase: Phase, lookups: GridLookups): string | undefined {
+export function fundTip(row: Row | undefined, phase: Phase, lookups: GridLookups): string | undefined {
   if (!isLine(row)) return undefined;
   const { shares, shortCents, paidCents, teamFundCents, teamVatCents } = row[phase];
   if (shares.length === 0) return undefined;

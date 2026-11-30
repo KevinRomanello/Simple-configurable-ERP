@@ -1,26 +1,58 @@
-import type { ReactNode } from "react";
-import { Navigate } from "react-router";
+import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Fragment, type ReactNode } from "react";
+import { Link, Navigate } from "react-router";
+import { PageHeader, Panel } from "../core/ui";
 import { useMe } from "./auth";
-import { useManifests, type Manifest } from "./manifest";
+import { byOrder, useManifests, type HomePart, type Manifest } from "./manifest";
 import type { Me } from "./types";
 
-/**
- * The first page of the site (docs/moduli-architettura.md, §4.4 and §14, decision 5): the first page of the first module that is on, in the
- * order below (the budget's is its first area); with every module off, Settings. One day it can be each person's own choice
- * (docs/moduli-domande.md, road C): then only this body changes.
- */
-export function homeOf(manifests: Manifest[], me: Me): ReactNode {
-  // HARDCODED: the order of the modules the first page comes from (one day the choice of each person)
-  const order = ["budget", "inventory", "treasury", "registry"];
-  for (const key of order) {
-    const page = manifests.find((m) => m.key === key)?.home?.(me);
-    if (page) return page;
-  }
-  return <Navigate to="/settings" replace />;
+/** What this person sees on HOME: the parts of the modules and bridges that are on, in their order. */
+export function homeParts(manifests: Manifest[], me: Me, place: HomePart["place"]): HomePart[] {
+  return manifests.flatMap((m) => m.home ?? []).filter((part) => part.place === place && (part.shown?.(me) ?? true)).sort(byOrder);
 }
 
-/** The page at `/`: it sends the person to the first page of the site. */
+/**
+ * HOME, the first page of the site: what is waiting for whoever opens it, then the figures and the tools of their work. It has nothing of
+ * its own: each module and bridge brings its parts (docs/moduli-architettura.md, §7.2), so one that is off takes its own away. With every
+ * module off there is nothing to show, and the first page is Settings.
+ */
 export function HomePage() {
   const me = useMe();
-  return <>{homeOf(useManifests(), me)}</>;
+  const manifests = useManifests();
+  const todo = homeParts(manifests, me, "todo");
+  const sections = homeParts(manifests, me, "section");
+  if (todo.length + sections.length === 0) return <Navigate to="/settings" replace />;
+  const draw = (parts: HomePart[]) => parts.map((part) => <Fragment key={part.key}>{part.element}</Fragment>);
+  return (
+    <>
+      <PageHeader title="HOME" description="What is waiting for you, and the figures and tools of your work. It shows only what you can use." />
+      <div className="home">
+        {todo.length > 0 && (
+          <Panel title="To do">
+            <ul className="todo">{draw(todo)}</ul>
+            <p className="muted todo-none">Nothing is waiting for you.</p>
+          </Panel>
+        )}
+        {sections.length > 0 && <div className="stack">{draw(sections)}</div>}
+      </div>
+    </>
+  );
+}
+
+/** A row of «To do»: how many, of what, a detail, and the page where it is done. */
+export function HomeTodo({ count, label, detail, to }: { count: number; label: string; detail?: ReactNode; to: string }) {
+  if (count === 0) return null;
+  return (
+    <li>
+      <Link to={to} className="todo-row">
+        <strong className="todo-count">{count}</strong>
+        <span className="todo-text">
+          {label}
+          {detail && <span className="muted">{detail}</span>}
+        </span>
+        <FontAwesomeIcon icon={faChevronRight} />
+      </Link>
+    </li>
+  );
 }

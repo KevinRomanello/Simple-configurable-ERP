@@ -43,7 +43,10 @@ export function TableScroll({ children }: { children: ReactNode }) {
  * box around it scrolls sideways. The widths are kept in the browser, for this page and these headers. A header across
  * several columns has no handle, and on a phone, where each row is a card, nothing can be resized.
  */
-export function Table({ className, style, children, ...rest }: TableHTMLAttributes<HTMLTableElement>) {
+export function Table({ className, style, cols, children, ...rest }: TableHTMLAttributes<HTMLTableElement> & {
+  /** The width each column starts from, as CSS ("" for what is left), until the person drags one: for a table with a fixed layout. */
+  cols?: string[];
+}) {
   const table = useRef<HTMLTableElement>(null);
   const [widths, setWidths] = useState<number[] | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -107,10 +110,16 @@ export function Table({ className, style, children, ...rest }: TableHTMLAttribut
       onPointerUp={end}
       onPointerCancel={end}
     >
-      {sized && (
+      {sized ? (
         <colgroup>
           {widths.map((w, i) => <col key={i} style={{ width: w }} />)}
         </colgroup>
+      ) : (
+        cols && (
+          <colgroup>
+            {cols.map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}
+          </colgroup>
+        )
       )}
       {children}
     </table>

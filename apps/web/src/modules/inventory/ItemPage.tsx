@@ -189,24 +189,6 @@ export function ItemPage() {
         </DraftGuardContext.Provider>
       )}
 
-      {!editor.adding && (written.length > 0 || params.length > 0) && (
-        <dl className="facts">
-          {params.map((param) => (
-            <div key={`p${param.id}`} className="fact">
-              <dt className="label-s">{param.name}</dt>
-              <dd>{showValue(param, values[param.id])}</dd>
-            </div>
-          ))}
-          {written.map((field) => (
-            <div key={field} className={field === "safetyCodes" ? "fact danger" : "fact"}>
-              <dt className="label-s">{field === "safetyCodes" && <FontAwesomeIcon icon={faTriangleExclamation} />} {FIELD_LABELS[field]}</dt>
-              <dd>{item[field]}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-
-      <PriceSelector value={price} onChange={setPrice} date />
       <Cards>
         <Card caption="On the shelf">{quantity(detail.data.onHandMilli)} {item.unit}</Card>
         {item.origin === "bought" && <Card caption="Bought">{quantity(detail.data.boughtMilli)} {item.unit}</Card>}
@@ -220,26 +202,6 @@ export function ItemPage() {
           {detail.data.unitE4 === null ? "—" : money(Math.round((detail.data.onHandMilli * detail.data.unitE4) / 100_000))}
         </Card>
       </Cards>
-
-      {history.length > 0 && (
-        <LineChart
-          title={item.origin === "made" ? "Cost of each build" : "Price paid per purchase"}
-          data={history.map((p) => ({ label: date(p.on), e4: p.unitE4 }))}
-          height={200}
-        />
-      )}
-
-      {bom && (
-        <Panel title="Made of" actions={<Link to={`/inventory/components/${item.id}`} className="item-link">Open the bill of materials</Link>}>
-          <DataTable title="Made of" columns={PART_COLUMNS} rows={bom.lines} rowKey={(l) => l.partId} empty="No parts yet" />
-        </Panel>
-      )}
-
-      {detail.data.usedIn.length > 0 && (
-        <p className="muted">
-          Goes into: {detail.data.usedIn.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link to={`/inventory/components/${u.id}`} className="item-link">{u.name}</Link></span>)}
-        </p>
-      )}
 
       {/* rows that open a form under them: built from the common pieces rather than DataTable */}
       <Panel
@@ -299,6 +261,48 @@ export function ItemPage() {
             </tbody>
           </Table>
         </TableBox>
+      </Panel>
+
+      {!editor.adding && (written.length > 0 || params.length > 0 || detail.data.usedIn.length > 0) && (
+        <Panel title="What it is">
+          <dl className="facts">
+            {params.map((param) => (
+              <div key={`p${param.id}`} className="fact">
+                <dt className="label-s">{param.name}</dt>
+                <dd>{showValue(param, values[param.id])}</dd>
+              </div>
+            ))}
+            {written.map((field) => (
+              <div key={field} className={field === "safetyCodes" ? "fact danger" : "fact"}>
+                <dt className="label-s">{field === "safetyCodes" && <FontAwesomeIcon icon={faTriangleExclamation} />} {FIELD_LABELS[field]}</dt>
+                <dd>{item[field]}</dd>
+              </div>
+            ))}
+            {detail.data.usedIn.length > 0 && (
+              <div className="fact">
+                <dt className="label-s">Goes into</dt>
+                <dd>{detail.data.usedIn.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link to={`/inventory/components/${u.id}`} className="item-link">{u.name}</Link></span>)}</dd>
+              </div>
+            )}
+          </dl>
+        </Panel>
+      )}
+
+      {bom && (
+        <Panel title="Made of" actions={<Link to={`/inventory/components/${item.id}`} className="item-link">Open the bill of materials</Link>}>
+          <DataTable title="Made of" columns={PART_COLUMNS} rows={bom.lines} rowKey={(l) => l.partId} empty="No parts yet" />
+        </Panel>
+      )}
+
+      <Panel title={item.origin === "made" ? "Cost" : "Price"} help="Which price the figures at the top and this chart use: without VAT, with VAT or what the team pays; of the latest purchase or the average; on a day.">
+        <PriceSelector value={price} onChange={setPrice} date />
+        {history.length > 0 && (
+          <LineChart
+            title={item.origin === "made" ? "Cost of each build" : "Price paid per purchase"}
+            data={history.map((p) => ({ label: date(p.on), e4: p.unitE4 }))}
+            height={200}
+          />
+        )}
       </Panel>
 
       <Datasheets itemId={itemId} sheets={datasheets} canEdit={canEdit} />

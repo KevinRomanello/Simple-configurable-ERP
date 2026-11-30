@@ -24,6 +24,8 @@ interface CardProps {
 }
 
 function Card({ eyebrow, title, context, onClose, more, children }: CardProps) {
+  // where a box of the form puts its ⓘ: beside the title, which is the panel's
+  const [info, setInfo] = useState<HTMLElement | null>(null);
   return (
     <>
       <div className="ra-head">
@@ -32,6 +34,7 @@ function Card({ eyebrow, title, context, onClose, more, children }: CardProps) {
           <h3>
             <span className="ra-verb">{eyebrow} ·</span> {title}
           </h3>
+          <span ref={setInfo} className="ra-info" />
         </div>
         {more && <button type="button" className="ra-more" onClick={more}>More options</button>}
         <IconButton icon={faXmark} label="Close" onClick={onClose} />
@@ -47,7 +50,7 @@ function Card({ eyebrow, title, context, onClose, more, children }: CardProps) {
         </div>
       )}
       <div className="ra-body">
-        <InAction.Provider value>{children}</InAction.Provider>
+        <InAction.Provider value={{ info }}>{children}</InAction.Provider>
       </div>
     </>
   );

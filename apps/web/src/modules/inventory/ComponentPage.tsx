@@ -137,7 +137,6 @@ export function ComponentPage() {
         subtitle={<>{item.brand || item.model ? <>{[item.brand, item.model].filter(Boolean).join(" · ")} · </> : null}{item.purpose ?? "Made by the team"} · <Link to={`/inventory/items/${item.id}`} className="item-link">open the item</Link><HazardPills item={item} /></>}
       />
 
-      <PriceSelector value={price} onChange={setPrice} date />
       <Cards>
         {row && <Card caption="On the shelf">{quantity(row.onHandMilli)} {item.unit}</Card>}
         <Card caption="Can make" negative={bom.lines.length > 0 && canMakeMilli === 0} hint={limitedBy.length > 0 && <span className="hint">Limited by {limitedBy.join(", ")}</span>}>
@@ -150,28 +149,12 @@ export function ComponentPage() {
         <Card caption="Sum of the lines">{bom.totalCents === null ? "—" : money(bom.totalCents)}</Card>
       </Cards>
 
-      <LineChart
-        title="Cost of one, at the end of each month"
-        // the box over each month lists the parts with their price then, and what changed since the month before
-        data={series.map((p, i) => ({
-          label: monthOfDate(p.on),
-          e4: p.unitE4,
-          parts: p.parts.map((part) => ({
-            name: part.name,
-            quantityMilli: part.quantityMilli,
-            e4: part.unitE4,
-            before: series[i - 1]?.parts.find((x) => x.partId === part.partId)?.unitE4 ?? null,
-          })),
-        }))}
-      />
-
       {canEdit && lookups && bom.lines.length > 0 && (
-        <Panel>
-          <AddSection label="Make new" draftKey={`build:${item.id}`} form={(close) => <BuildForm item={item} lookups={lookups} onDone={close} />} />
-        </Panel>
+        <AddSection label="Make new" draftKey={`build:${item.id}`} form={(close) => <BuildForm item={item} lookups={lookups} onDone={close} />} />
       )}
 
       <Panel title="Made of">
+        <PriceSelector value={price} onChange={setPrice} date />
         <DataTable
           title="Made of"
           columns={columns}
@@ -181,6 +164,23 @@ export function ComponentPage() {
           footer={bom.totalCents !== null && <tr className="total"><td colSpan={4}>Total</td><td className="num">{money(bom.totalCents)}</td><td colSpan={2} /></tr>}
         />
         {canEdit && <AddSection label="Add part" draftKey={`new-part:${componentId}`} form={(close) => <AddPart componentId={componentId} candidates={candidates} onDone={close} />} />}
+      </Panel>
+
+      <Panel title="Cost over time">
+        <LineChart
+          title="Cost of one, at the end of each month"
+          // the box over each month lists the parts with their price then, and what changed since the month before
+          data={series.map((p, i) => ({
+            label: monthOfDate(p.on),
+            e4: p.unitE4,
+            parts: p.parts.map((part) => ({
+              name: part.name,
+              quantityMilli: part.quantityMilli,
+              e4: part.unitE4,
+              before: series[i - 1]?.parts.find((x) => x.partId === part.partId)?.unitE4 ?? null,
+            })),
+          }))}
+        />
       </Panel>
     </>
   );

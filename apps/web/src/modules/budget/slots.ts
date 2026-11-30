@@ -13,3 +13,9 @@ export const inflowActions = defineSlot<RowActionFill<Inflow>>("budget.cashflow.
  * budget shows no ARRIVED column, no arrival date of ACTUAL and no state of arrival (docs/moduli-architettura.md, §4.4).
  */
 export const arrivals = defineSlot<true>("budget.arrivals");
+
+/**
+ * Whether the site knows what has been paid of the purchases: the bridge to the treasury says so. Without it (the treasury off) a line
+ * says nothing about its payment.
+ */
+export const payments = defineSlot<true>("budget.payments");

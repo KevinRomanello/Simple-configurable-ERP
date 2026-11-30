@@ -46,7 +46,7 @@ export function PhaseFields({ idPrefix, phase, draft, lookups, onChange, fixedFu
         <Field label="Quantity" htmlFor={id("quantity")}>
           <input id={id("quantity")} className="input small" type="number" min="0" step="0.001" value={draft.quantity} onChange={(e) => onChange({ quantity: e.target.value })} />
         </Field>
-        <Field label={draft.priceMode === "gross" ? "Unit cost with VAT" : "Net unit cost"} htmlFor={id("cost")}>
+        <Field label={draft.priceMode === "gross" ? "Unit cost with VAT" : "Net unit cost"} htmlFor={id("cost")} className="price">
           <div className="inline-form">
             <input id={id("cost")} className="input small" type="number" min="0" step="0.0001" value={draft.unitCost} onChange={(e) => onChange({ unitCost: e.target.value })} />
             {/* switching keeps the same price, said the other way (a new line has nothing to convert: the number stays) */}
@@ -65,7 +65,7 @@ export function PhaseFields({ idPrefix, phase, draft, lookups, onChange, fixedFu
           {fixedFunds !== undefined ? (
             <>
               <input id={id("fund")} className="input small" value={fixedFunds} readOnly />
-              <span className="hint">Several funds pay it: change them in the grid, on a computer or a tablet</span>
+              <span className="hint">Several funds pay it: change them in «All columns», on a computer or a tablet</span>
             </>
           ) : (
             <SearchSelect id={id("fund")} value={draft.fund} onChange={(fund) => onChange({ fund })} choices={names((funds ?? lookups.funds[phase]).map((f) => f.name))} />

@@ -1,5 +1,5 @@
 // The calls to the API (docs/architettura.md): the requests, the errors, and the calls of the core and of each module live in
-// their own api.ts (split from api/client.ts in G7). Every request carries the season chosen in the menu (X-Season).
+// their own api.ts (split from api/client.ts in G7). Every request carries the season chosen (X-Season).
 import { chosenSeasonId } from "./seasonChoice";
 
 /** An error answer of the API: carries the HTTP status so screens can react to a 409. */
@@ -33,7 +33,7 @@ export function errorMessage(payload: unknown, fallback: string): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  // every request is about the season chosen in the menu; without one, the server takes today's
+  // every request is about the season chosen; without one, the server takes today's
   const season = chosenSeasonId();
   const response = await fetch(`/api${path}`, {
     method,

@@ -4,11 +4,13 @@
 
 ## 1. Cosa si vede
 
-- **Il selettore della stagione.** Nel menù, sotto «E-Agle TRT», c'è «Budget 2026-2027 ▾». Cliccandolo si apre l'elenco delle stagioni, la più recente in alto, ciascuna con la sua macchina. Scegliendone una **cambia tutto il sito**: le aree, CASH FROM, BOUGHT FROM, CASH FLOW, i Gantt, le analisi, TOTAL, PENDING e le statistiche dell'inventario.
+- **Il selettore della stagione.** Accanto al titolo delle pagine che mostrano una stagione c'è «Season 2026-2027 ▾» (dal 30 novembre 2026; prima stava nel menù, sotto «E-Agle TRT»). Cliccandolo si apre l'elenco delle stagioni, la più recente in alto, ciascuna con la sua macchina. **La scelta è una sola per tutto il sito**: cambiandola in una pagina cambia in tutte. Dove sta lo dicono i manifesti (`season` di una pagina, in `platform/manifest.tsx`), e la disegna la cornice (`Shell`, `PageScope`), non le pagine:
+  - `chosen` (selettore e, se serve, striscia): HOME, le aree, CASH FROM, CASH FLOW, GANTT, ANALYSES, TO PAY, PENDING, INVENTORY STATS;
+  - `used` (solo la striscia, quando la stagione non è quella di oggi): CASH REGISTER, per le righe a cui si collega un movimento; INVENTORY, la pagina di un articolo e quella di un componente, per i progetti a cui si può destinare un movimento;
+  - niente: BOUGHT FROM (i fornitori sono di tutte le stagioni), TOTAL (ha la sua scelta), FINANCIAL STATEMENT, anagrafiche, Users, Settings, History.
   - La scelta resta in quel browser (`localStorage`, chiave `erp.season`).
   - Scegliendo la stagione di oggi, la scelta si dimentica: il settembre successivo il sito passa da solo alla stagione nuova.
-  - Sul telefono il selettore sta nel pannello del menù; la barra in alto dice solo quale stagione si sta guardando. Dopo la scelta il pannello si chiude da solo, come dopo un cambio di pagina.
-- **La striscia gialla.** In cima a ogni pagina compare quando si guarda una stagione diversa da quella di oggi: «You're looking at the season 2025-2026 (Car EG-25)», con il pulsante **Back to 2026-2027**. Compare anche quando la stagione è in sola lettura, e lo dice.
+- **La striscia gialla.** In cima alle pagine in cui la stagione conta compare quando si guarda una stagione diversa da quella di oggi: «You're looking at the season 2025-2026 (Car EG-25)», con il pulsante **Back to 2026-2027**. Compare anche quando la stagione è in sola lettura, e lo dice.
 - **La colonna CAR.** Nella griglia di un'area sta accanto a PRIORITY.
   - In grigio c'è la macchina della stagione: è la scelta automatica.
   - Una macchina scelta a mano (per esempio un pezzo per la macchina vecchia) ha l'etichetta arancione.

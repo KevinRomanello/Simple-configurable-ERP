@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { inventoryApi } from "./api";
 import type { ComponentRow, ItemDraft } from "./types";
 import { AreaTypeFields, useAreaTypeFilter } from "./AreaTypeFilter";
+import { Button } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
 import { ItemEditor } from "./ItemEditor";
 import { MakeDefaultsFields } from "./MakeDefaultsFields";
@@ -61,6 +62,7 @@ export function ComponentsPage() {
   const [price, setPrice] = usePrice();
   const [search, setSearch] = useState("");
   const [projectId, setProjectId] = useState("");
+  const [pricesShown, setPricesShown] = useState(false);
   const areaType = useAreaTypeFilter(lookups);
   const projects = useProjects();
   const filters = { search: search.trim() || undefined, area: areaType.areaCode || undefined, type: areaType.type ? String(areaType.type.id) : undefined, project: projectId || undefined };
@@ -75,13 +77,12 @@ export function ComponentsPage() {
         add={canEdit && lookups ? { label: "New component", draftKey: "new-component", form: (close) => <NewComponent lookups={lookups} onDone={close} /> } : undefined}
       />
       <Panel>
-        <PriceSelector value={price} onChange={setPrice} date />
-        <section className="filter-group" aria-label="What to find">
-          <div className="filter-title">Find</div>
-          <div className="inline-form">
+        <div className="filters">
+          <div className="inline-form" role="search" aria-label="Find a component">
             <Field label="Search" htmlFor="components-search" className="grow">
               <input id="components-search" className="input small" placeholder="Name, code, what it is for…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </Field>
+            <AreaTypeFields filter={areaType} idPrefix="components" />
             {projects.available && (
               <Field label="Project" htmlFor="components-project">
                 <SearchSelect
@@ -92,11 +93,14 @@ export function ComponentsPage() {
                 />
               </Field>
             )}
+            <Button small variant="ghost" aria-expanded={pricesShown} onClick={() => setPricesShown(!pricesShown)}>{pricesShown ? "Close prices" : "Prices"}</Button>
           </div>
-          <div className="inline-form">
-            <AreaTypeFields filter={areaType} idPrefix="components" />
-          </div>
-        </section>
+          {pricesShown && (
+            <div className="filters-more">
+              <PriceSelector value={price} onChange={setPrice} date />
+            </div>
+          )}
+        </div>
         <DataTable title="Components" columns={COLUMNS} rows={components.data} rowKey={(c) => c.id} empty={filtered ? "No component matches" : "No components yet"} />
       </Panel>
     </>

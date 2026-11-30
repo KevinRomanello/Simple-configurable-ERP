@@ -77,7 +77,6 @@ function BlockTable({ gantt, blockName, chips }: { gantt: Gantt; blockName: stri
     // tables by area with their sums: built from the common pieces rather than DataTable
     <Panel>
       {chips}
-      <h2>{blockTitle(blockName)}</h2>
       <TableBox title={`Monthly outflow per area (${blockTitle(blockName)})`}>
         <Table className="frozen">
           <thead>

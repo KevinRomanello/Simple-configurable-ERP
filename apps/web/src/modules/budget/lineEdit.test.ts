@@ -33,7 +33,7 @@ const bought = phase(
 describe("editDraft", () => {
   it("starts from the line as it is; a phase with nothing typed is empty", () => {
     expect(editDraft(line(bought))).toEqual({
-      item: "Microcontroller", brand: "", model: "", category: "Components", priority: "", car: "",
+      item: "Microcontroller", brand: "", model: "", category: "Components", priority: "", car: "", note: "",
       estimate: { quantity: "4", unitCost: "12.4", priceMode: "net", otherCost: "15.128", fund: "Team's fund", supplier: "RS Components", vatRate: "22", purchaseDate: "2026-10-01", arrivalDate: "" },
       actual: { quantity: "", unitCost: "", priceMode: "net", otherCost: "", fund: "", supplier: "", vatRate: "", purchaseDate: "", arrivalDate: "" },
     });
@@ -137,5 +137,16 @@ describe("a price typed with the VAT", () => {
     const draft = editDraft(line(bought));
     draft.estimate = { ...draft.estimate, priceMode: "gross", unitCost: draft.estimate.otherCost, otherCost: draft.estimate.unitCost };
     expect(linePatch(draft, line(bought), lookups).figures).toEqual({ estimate: { unitGrossCost: 15.128 } });
+  });
+});
+
+describe("the note", () => {
+  const noted = { ...line(bought), note: "From the old car" } as CalcLine;
+
+  it("starts from the line as it is and is sent only when it changed; an empty box takes it away", () => {
+    expect(editDraft(noted).note).toBe("From the old car");
+    expect(linePatch(editDraft(noted), noted, lookups)).toEqual({ version: 3 });
+    expect(linePatch({ ...editDraft(noted), note: " Spare " }, noted, lookups)).toEqual({ version: 3, note: "Spare" });
+    expect(linePatch({ ...editDraft(noted), note: "  " }, noted, lookups)).toEqual({ version: 3, note: null });
   });
 });

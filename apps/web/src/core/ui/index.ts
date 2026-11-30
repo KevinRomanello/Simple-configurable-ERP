@@ -10,6 +10,7 @@ export { FormPanel } from "./FormPanel";
 export { Info } from "./Info";
 export { Loading, Message } from "./Message";
 export { PageHeader, type AddAction } from "./PageHeader";
+export { PageScope } from "./pageScope";
 export { Panel } from "./Panel";
 export { Peek } from "./Peek";
 export { RowAction } from "./RowAction";

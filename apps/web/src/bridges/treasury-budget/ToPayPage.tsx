@@ -1,6 +1,7 @@
 import { faChevronDown, faLayerGroup, faMoneyBillWave, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import { Fragment, useState } from "react";
 import { treasuryBudgetApi } from "./api";
 import type { ToLinkRow, ToPayRow } from "./types";
@@ -58,7 +59,14 @@ export function ToPayPage() {
   const [picked, setPicked] = useState<number[]>([]);
   const [opened, setOpened] = useState<number[]>([]);
   // the two lists of the treasury, as tabs: back on the payments to tie only while a link to lines is half written
-  const [list, setList] = useRemembered<"pay" | "tie">("to-pay:list", "pay", (l) => (l === "tie" ? "pay-lines:*" : null));
+  const [remembered, setRemembered] = useRemembered<"pay" | "tie">("to-pay:list", "pay", (l) => (l === "tie" ? "pay-lines:*" : null));
+  const [params, setParams] = useSearchParams();
+  // HOME leads straight to the payments to tie
+  const list = params.get("list") === "tie" ? "tie" : remembered;
+  const setList = (next: "pay" | "tie") => {
+    setParams({}, { replace: true });
+    setRemembered(next);
+  };
   const toPay = useQuery({ queryKey: ["to-pay", allSeasons], queryFn: () => treasuryBudgetApi.toPay(allSeasons), enabled: canSeeToPay });
   const toLink = useQuery({ queryKey: ["to-link"], queryFn: treasuryBudgetApi.toLink, enabled: canManageCash });
   const sort = useSort(SORT);

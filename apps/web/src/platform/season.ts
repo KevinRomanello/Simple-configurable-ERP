@@ -5,18 +5,18 @@ import type { Season } from "./types";
 import { useMe } from "./auth";
 import { chosenSeasonId, setChosenSeasonId, subscribeSeasonChoice } from "../core/seasonChoice";
 
-// The season the whole site shows, chosen in the menu. docs/stagioni-anni-fiscali-e-macchine.md
+// The season, one for the whole site, chosen in the header of the pages that show it. docs/stagioni-anni-fiscali-e-macchine.md
 
 export function useSeasons() {
   return useQuery({ queryKey: ["seasons"], queryFn: platformApi.seasons });
 }
 
-/** The id of the season chosen in the menu, null for the season of today; kept up to date when it changes. */
+/** The id of the season chosen, null for the season of today; kept up to date when it changes. */
 export function useChosenSeasonId() {
   return useSyncExternalStore(subscribeSeasonChoice, chosenSeasonId);
 }
 
-/** The season every page shows: the one chosen in the menu, or the season of today. Undefined while loading. */
+/** The season every page shows: the one chosen, or the season of today. Undefined while loading. */
 export function useSeason(): Season | undefined {
   const chosen = useChosenSeasonId();
   const { data } = useSeasons();

@@ -1,19 +1,11 @@
-import { faTrash } from "@fortawesome/free-solid-svg-icons";
-import { useId, useState, type FormEvent } from "react";
-import { budgetApi } from "./api";
 import type { AreaSheet, CalcLine, Phase, PhaseCalc } from "../../core/calcTypes";
 import { ArrivalPill } from "./ArrivalPill";
-import { Button, IconButton } from "../../core/Button";
-import { DraftNote } from "../../core/DraftNote";
-import { Field, FormActions, Panel, RowAction } from "../../core/ui";
+import { RowAction } from "../../core/ui";
 import { money, moneyE4, quantity } from "../../core/format";
-import { editDraft, linePatch, PHASES, severalFunds, type EditDraft } from "./lineEdit";
-import type { PhaseDraft } from "./lineDraft";
-import { useAction } from "../../core/useAction";
-import { useDraft, useRemembered } from "../../core/useDraft";
+import { useRemembered } from "../../core/useDraft";
 import { carSeasonOf, type GridLookups } from "./areaColumns";
+import { EditLine } from "./LineDetail";
 import { missingMake, missingMakeText } from "./missingMake";
-import { BrandModelFields, CarField, PhaseFields } from "./NewLine";
 
 // A project of the budget on a phone, where the grid does not fit: one card per line with what
 // matters for the phase chosen (EXPECTED or ACTUAL), the yellow subtotal last. Touching a line opens
@@ -98,63 +90,5 @@ function Amount({ amounts }: { amounts: Pick<PhaseCalc["amounts"], "outflowCents
       <span className="muted">outflow</span>
       {amounts.sponsorCents > 0 && <span className="muted">sponsor {money(amounts.sponsorCents)}</span>}
     </span>
-  );
-}
-
-/** Every box of a line, as it is now; Save sends only what was changed (with the version read, like the grid). */
-function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; lookups: GridLookups; onDone: () => void; onRemove: () => void }) {
-  const act = useAction();
-  const idPrefix = useId();
-  const [initial] = useState<EditDraft>(() => editDraft(line));
-  // what is written is kept while it is typed; if the line changed meanwhile (its version) the draft says so
-  const [draft, setDraft, saved] = useDraft<EditDraft>(`line-edit:${line.id}`, initial, { base: line.version });
-  const patch = linePatch(draft, line, lookups);
-  const changed = Object.keys(patch).length > 1;
-  const change = (part: Partial<EditDraft>) => setDraft((d) => ({ ...d, ...part }));
-  const changePhase = (phase: Phase) => (part: Partial<PhaseDraft>) => setDraft((d) => ({ ...d, [phase]: { ...d[phase], ...part } }));
-
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (await act(() => budgetApi.updateLine(line.id, patch))) {
-      saved.discard();
-      onDone();
-    }
-  };
-
-  return (
-    <Panel title={`Change ${line.item}`}>
-      <form className="stack tight" onSubmit={save}>
-        <DraftNote draft={saved} name={line.item} />
-        <div className="form-grid">
-          <Field label="Item" htmlFor={`${idPrefix}-item`}>
-            <input id={`${idPrefix}-item`} className="input small" maxLength={500} value={draft.item} onChange={(e) => change({ item: e.target.value })} />
-          </Field>
-          <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />
-          <Field label="Category" htmlFor={`${idPrefix}-category`}>
-            <select id={`${idPrefix}-category`} className="input small" value={draft.category} onChange={(e) => change({ category: e.target.value })}>
-              <option value="">—</option>
-              {lookups.categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </Field>
-          <Field label="Priority" htmlFor={`${idPrefix}-priority`}>
-            <select id={`${idPrefix}-priority`} className="input small" value={draft.priority} onChange={(e) => change({ priority: e.target.value })}>
-              <option value="">—</option>
-              {lookups.priorities.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </Field>
-          <CarField id={`${idPrefix}-car`} value={draft.car} lookups={lookups} onChange={(car) => change({ car })} />
-        </div>
-        {PHASES.map((phase) => (
-          <PhaseFields key={phase} idPrefix={idPrefix} phase={phase} draft={draft[phase]} lookups={lookups} onChange={changePhase(phase)}
-            fixedFunds={severalFunds(line, phase) ? (line[phase].fundName ?? "") : undefined} />
-        ))}
-        <FormActions>
-          <Button small type="submit" disabled={!changed || draft.item.trim() === ""}>Save</Button>
-          <Button small variant="ghost" onClick={() => saved.leave(onDone)}>Cancel</Button>
-          <span className="spacer" />
-          <IconButton icon={faTrash} label={`Delete ${line.item}`} danger onClick={onRemove} />
-        </FormActions>
-      </form>
-    </Panel>
   );
 }

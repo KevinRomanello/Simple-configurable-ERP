@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { createPortal } from "react-dom";
 import { useInAction } from "./inAction";
 import { Info } from "./Info";
 
@@ -6,7 +7,8 @@ import { Info } from "./Info";
  * A section of the page: everything about one thing (title, selectors, tables, charts) stays in one section.
  * `title` is the heading and `help` what the section is for, behind an ⓘ beside it (shown on a click); with `actions` the heading gets
  * a row with the commands on the right; `head` replaces that row entirely (for a heading that is edited in place). Inside the panel of
- * an action (`RowAction`) it draws no frame and no title, which the panel has: only its ⓘ, its commands and its contents.
+ * an action (`RowAction`) it draws no frame and no title, which the panel has: only its commands and its contents, and its ⓘ goes beside
+ * the title of the panel.
  */
 export function Panel({ title, help, actions, head, children, ref, className }: {
   className?: string;
@@ -22,12 +24,13 @@ export function Panel({ title, help, actions, head, children, ref, className }: 
   if (inAction) {
     return (
       <div className="stack tight">
+        {info && inAction.info && createPortal(info, inAction.info)}
         {head ? (
           <div className="panel-head">{head}</div>
         ) : (
-          (actions || info) && (
+          (actions || (info && !inAction.info)) && (
             <div className="panel-head">
-              {info}
+              {!inAction.info && info}
               <span className="spacer" />
               {actions}
             </div>

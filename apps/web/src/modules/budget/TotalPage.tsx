@@ -22,7 +22,7 @@ const TEXT: Record<TotalsKind, { title: string; what: string; description: strin
   season: {
     title: "SEASON TOTAL",
     what: "Season",
-    description: "The budget of one season, expected against actual, by area or by project, and what came in. It does not follow the season chosen in the menu.",
+    description: "The budget of one season, expected against actual, by area or by project, and what came in. It does not follow the season chosen in the other pages.",
   },
   year: {
     title: "YEAR TOTAL",
@@ -139,23 +139,26 @@ export function TotalPage({ kind }: { kind: TotalsKind }) {
     <>
       <PageHeader title="TOTAL" description={text.description} notice={undated} tabs={<TotalTabs />} />
       <Panel>
-        <div className="inline-form">
-          <Field label={text.what} htmlFor="total-choice">
-            <select id="total-choice" className="input small" value={value} onChange={(e) => setChosen(e.target.value)}>
-              {options.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Compare with" htmlFor="total-compare">
-            <select id="total-compare" className="input small" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
-              <option value="">Nothing</option>
-              {options.choices.filter((c) => c.value !== value).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-          </Field>
+        <div className="toolbar">
+          <div className="inline-form">
+            <Field label={text.what} htmlFor="total-choice">
+              <select id="total-choice" className="input small" value={value} onChange={(e) => setChosen(e.target.value)}>
+                {options.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Compare with" htmlFor="total-compare">
+              <select id="total-compare" className="input small" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
+                <option value="">Nothing</option>
+                {options.choices.filter((c) => c.value !== value).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </Field>
+          </div>
+          <div className="toolbar-end">
+            {compareWith !== "" && <Chips label="Phase" value={phase} onChange={setPhase} options={PHASES} />}
+            <Chips label="Rows" value={byProject ? "project" : "area"} onChange={(v) => setByProject(v === "project")} options={[{ value: "area", label: "Areas" }, { value: "project", label: "Projects" }]} />
+          </div>
         </div>
-        <Chips label="Rows" value={byProject ? "project" : "area"} onChange={(v) => setByProject(v === "project")} options={[{ value: "area", label: "Areas" }, { value: "project", label: "Projects" }]} />
         <Chips label="Block" value={block.block} onChange={setBlockName} options={data.blocks.map((x) => ({ value: x.block, label: blockTitle(x.block) }))} />
-        {compareWith !== "" && <Chips label="Phase" value={phase} onChange={setPhase} options={PHASES} />}
-        <h2>{blockTitle(block.block)}</h2>
 
         {compareWith === "" ? (
           <>

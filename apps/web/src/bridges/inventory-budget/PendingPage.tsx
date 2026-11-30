@@ -1,16 +1,17 @@
 import { faBoxOpen } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { inventoryBudgetApi } from "./api";
 import type { PendingRow } from "./types";
 import { ArrivalPill } from "../../modules/budget/public";
 import { Button } from "../../core/Button";
 import { inventoryItems, ReceiveForm, useInventoryLookups, usePrice } from "../../modules/inventory/public";
 import { useMe } from "../../platform/auth";
+import { matches } from "../../platform/findMatches";
 import { date, moneyE4, quantity } from "../../core/format";
 import { TableBox } from "../../core/ExportBlocks";
 import { SortTh } from "../../core/SortTh";
-import { EmptyRow, PageHeader, Panel, RowAction, Table } from "../../core/ui";
+import { Card, Cards, EmptyRow, Field, PageHeader, Panel, RowAction, Table } from "../../core/ui";
 import { useSort, type SortAccessors } from "../../core/sort";
 import { useRemembered } from "../../core/useDraft";
 
@@ -39,7 +40,10 @@ export function PendingPage() {
   // the purchase whose panel is open, remembered with its form: coming back to the page the panel is open with what was written
   const [open, setOpen] = useRemembered<number | null>("pending:open", null, (id) => (id === null ? null : `receive:line:${id}`));
   const sort = useSort(SORT);
-  const rows = sort.sorted(pending.data ?? []);
+  const [text, setText] = useState("");
+  const all = pending.data ?? [];
+  const rows = sort.sorted(all.filter((r) => text.trim() === "" || matches(text, [r.item, r.brand, r.model, r.projectName, r.areaName, r.supplierName])));
+  const oldest = Math.max(0, ...all.map((r) => r.daysWaiting ?? 0));
 
   return (
     <>
@@ -48,7 +52,19 @@ export function PendingPage() {
         description="Purchases of the budget (the ACTUAL columns) that have not fully arrived. Receive what came, even in parts: the budget then shows it as arrived. Prices per unit are the ones of the budget, frozen on the shelf at the moment the goods arrive."
       />
 
+      <Cards>
+        <Card caption="TO RECEIVE">{all.length}</Card>
+        <Card caption="THE OLDEST WAITS">{oldest > 0 ? `${oldest} ${oldest === 1 ? "day" : "days"}` : "—"}</Card>
+      </Cards>
+
       <Panel>
+        <div className="toolbar">
+          <div className="inline-form" role="search">
+            <Field label="Search" htmlFor="pending-search" className="grow">
+              <input id="pending-search" className="input small" placeholder="Item, brand, project, supplier" value={text} onChange={(e) => setText(e.target.value)} />
+            </Field>
+          </div>
+        </div>
         <TableBox title="Pending" cards>
           <Table className="phone-cards">
             <thead>
@@ -103,7 +119,7 @@ export function PendingPage() {
                   )}
                 </Fragment>
               ))}
-              {pending.isSuccess && rows.length === 0 && <EmptyRow colSpan={13}>Everything that was bought has arrived</EmptyRow>}
+              {pending.isSuccess && rows.length === 0 && <EmptyRow colSpan={13}>{all.length === 0 ? "Everything that was bought has arrived" : "Nothing matches the search"}</EmptyRow>}
             </tbody>
           </Table>
         </TableBox>

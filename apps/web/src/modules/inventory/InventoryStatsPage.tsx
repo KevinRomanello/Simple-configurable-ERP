@@ -69,8 +69,12 @@ export function InventoryStatsPage() {
       />
 
       <Panel>
-        <Chips label="How to cut it" options={cuts} value={by} onChange={(value) => setParams({ by: value, basis: price.basis }, { replace: true })} />
-        <PriceSelector value={price} onChange={(change) => setPrice(change)} method={false} />
+        <div className="toolbar">
+          <Chips label="How to cut it" options={cuts} value={by} onChange={(value) => setParams({ by: value, basis: price.basis }, { replace: true })} />
+          <div className="toolbar-end">
+            <PriceSelector value={price} onChange={(change) => setPrice(change)} method={false} />
+          </div>
+        </div>
 
         <DataTable
           title={`Stats ${label.toLowerCase()}`}

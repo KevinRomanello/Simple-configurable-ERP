@@ -1,4 +1,4 @@
-// The season chosen in the menu, remembered in this browser: null shows the season of today. The
+// The season chosen, one for the whole site, remembered in this browser: null shows the season of today. The
 // API client sends it with every request (X-Season), so it lives here without any import.
 
 const KEY = "erp.season";

@@ -60,21 +60,21 @@
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-/* The season the whole site shows: chosen under the name of the team, said again at the top of the
+/* The season, one for the whole site: chosen beside the title of the pages that show it, said again at the top of the
    page when it is not the season of today (docs/stagioni-anni-fiscali-e-macchine.md). */
 .season-switcher {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
+  position: relative;
+  margin-left: var(--space-xs);
 }
 .season-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-left: calc(-1 * var(--space-xs));
-  padding: var(--space-2xs) var(--space-xs);
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
+  min-height: 28px;
+  padding: 0 var(--space-s);
+  border: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
   background: transparent;
   color: var(--text-sub);
   font: inherit;
@@ -88,6 +88,11 @@
   color: var(--text-strong);
 }
 .season-list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + var(--space-2xs));
+  left: 0;
+  min-width: 220px;
   margin: 0;
   padding: var(--space-2xs);
   list-style: none;
@@ -717,6 +722,229 @@ textarea.input {
 .panel-head .spacer {
   flex: 1;
 }
+/* The quick search (platform/SearchDialog.tsx): its button in the menu, and the box over the page */
+.find-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: 32px;
+  padding: 0 var(--space-s);
+  border: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-s);
+  background: var(--bg-null);
+  color: var(--text-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+.find-button:hover {
+  border-color: var(--stroke-strong);
+  color: var(--text-strong);
+}
+.find-button kbd {
+  margin-left: auto;
+  font: inherit;
+  font-size: 11px;
+}
+.find {
+  width: min(640px, calc(100vw - 2 * var(--space-m)));
+  max-height: min(560px, 80dvh);
+  margin: 12dvh auto auto;
+  padding: 0;
+  border: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-m);
+  background: var(--bg-null);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-dialog);
+}
+.find::backdrop {
+  background: rgb(17 17 14 / 0.5);
+}
+.find-box {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.find-box > .input {
+  flex: none;
+  min-height: 48px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  font-size: 15px;
+}
+.find-box > .input:focus {
+  border-color: var(--stroke-sub);
+  box-shadow: none;
+}
+.find-list {
+  margin: 0;
+  padding: var(--space-2xs);
+  overflow-y: auto;
+  list-style: none;
+}
+.find-list > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-s);
+}
+.find-list > [role="option"] {
+  cursor: pointer;
+}
+.find-list > .on {
+  background: var(--primary-default);
+  color: var(--on-primary);
+}
+.find-list > .on .muted {
+  color: inherit;
+}
+.find-list .muted {
+  font-size: 12px;
+  text-align: right;
+}
+.find-list > .find-title {
+  padding-top: var(--space-s);
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+/* What is loading (core/ui/Message.tsx, DataTable): the shape of it, quiet, only when it takes long enough to be seen */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  animation: skeleton-in 0.2s 0.15s both, skeleton-beat 1.6s 0.35s ease-in-out infinite;
+}
+.skeleton > span {
+  border-radius: var(--radius-s);
+  background: var(--bg-soft);
+}
+.skeleton-title {
+  width: min(220px, 60%);
+  height: 28px;
+}
+.skeleton-box {
+  width: 100%;
+  height: 180px;
+}
+.skeleton-line {
+  width: 100%;
+  height: 14px;
+}
+.skeleton-line:nth-child(2) {
+  width: 82%;
+}
+.skeleton-line:nth-child(3) {
+  width: 64%;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-beat {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+/* HOME (platform/home.tsx): what is waiting at the left, the figures and the tools of one's work beside it; one under the other when
+   there is no room */
+.home {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+  gap: var(--space-2xl);
+  align-items: start;
+}
+.home > .stack > .panel ~ .panel {
+  margin-top: calc(-1 * var(--space-m));
+}
+.home > * {
+  min-width: 0;
+}
+/* the titles of the two columns on the same line, with or without a link beside them */
+.home .panel-title,
+.home .panel-head {
+  min-height: var(--control-h-small);
+}
+/* narrower than a page: the figures share the width instead of wrapping one by one */
+.home .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.home .card,
+.home .card + .card {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.todo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-m);
+  background: var(--bg-null);
+  overflow: hidden;
+}
+.todo:empty {
+  display: none;
+}
+.todo:not(:empty) + .todo-none {
+  display: none;
+}
+.todo > li + li {
+  border-top: 1px solid var(--stroke-sub);
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-height: 56px;
+  padding: var(--space-xs) var(--space-m);
+  text-decoration: none;
+}
+.todo-row:hover {
+  background: var(--bg-soft);
+}
+.todo-row > svg {
+  color: var(--text-soft);
+  font-size: 11px;
+}
+.todo-count {
+  min-width: 40px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.todo-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.todo-text .muted {
+  font-size: 12px;
+}
+.search-line {
+  display: flex;
+  gap: var(--space-xs);
+}
+.search-line .input {
+  flex: 1;
+}
+@media (max-width: 1099px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* A bar over a list: the choices of what is shown at the left, the commands on the list at the right (the budget: the phases, then
    Close all / Open all). */
 .toolbar {
@@ -769,6 +997,15 @@ textarea.input {
   border: 0;
   border-radius: 0;
 }
+/* what the project costs and the commands on it stay together when the heading wraps */
+.project-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-s);
+  margin-left: auto;
+}
 .project-sums {
   display: inline-flex;
   gap: var(--space-m);
@@ -788,6 +1025,148 @@ textarea.input {
 .project-add {
   padding: var(--space-s);
   border-top: 1px solid var(--stroke-sub);
+}
+/* The compact view of an area (modules/budget/CompactBudget.tsx): one table with one heading, so the columns of every project line up;
+   each project is a body of it drawn as a box. Its heading stays at the top of the window while the lines scroll. */
+.data-table.compact {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.data-table.compact thead {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+/* on a tablet the bar of the menu is at the top of the window: the heading stops under it */
+.shell.compact .data-table.compact thead {
+  top: 56px;
+}
+.data-table.compact th {
+  position: relative;
+  top: auto;
+  border: 0;
+  background: var(--bg-weak);
+}
+.data-table.compact thead tr:last-child > th,
+.data-table.compact th[rowspan] {
+  border-bottom: 1px solid var(--stroke-strong);
+}
+.data-table.compact td {
+  border: 0;
+  border-right: 1px solid var(--stroke-sub);
+  border-bottom: 1px solid var(--stroke-sub);
+  background: var(--bg-null);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.data-table.compact td:first-child {
+  border-left: 1px solid var(--stroke-sub);
+}
+.data-table.compact td.num {
+  white-space: nowrap;
+}
+/* a phase begins: the column before it ends with the stronger line */
+.data-table.compact td:has(+ .group-start) {
+  border-right-color: var(--stroke-strong);
+}
+.data-table.compact tbody tr:last-child > td {
+  border-bottom: 1px solid var(--stroke-sub);
+}
+.data-table.compact tr.gap > td,
+.data-table.compact tbody tr.gap:hover > td {
+  height: var(--space-m);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.data-table.compact tr.project-row > td,
+.data-table.compact tbody tr.project-row:hover > td {
+  padding: var(--space-2xs) var(--space-s) var(--space-2xs) var(--space-2xs);
+  border-top: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--bg-soft);
+}
+.project-row h2 {
+  font-size: 15px;
+}
+.data-table.compact tbody tr:last-child > td:first-child {
+  border-bottom-left-radius: var(--radius-m);
+}
+.data-table.compact tbody tr:last-child > td:last-child {
+  border-bottom-right-radius: var(--radius-m);
+}
+.line-row {
+  cursor: pointer;
+}
+.data-table.compact tr.row-selected > td {
+  background: color-mix(in srgb, var(--primary-default) 18%, var(--bg-null));
+}
+.data-table.compact .line-arrow {
+  padding: 0 var(--space-2xs);
+  border-right: 0;
+}
+.line-arrow .icon-btn {
+  height: 28px;
+}
+.data-table.compact tr.line-row > td {
+  padding-block: 6px;
+}
+.data-table.compact tr.line-row > td.line-arrow {
+  padding-block: 2px;
+}
+.line-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+}
+.line-make {
+  display: block;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.line-row .icon-row {
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+.line-row .pill {
+  margin-left: 0;
+}
+/* what is worked out from a phase of a line, under its boxes: quiet, one thing per line */
+.line-numbers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+/* a line for someone who may only look: names and values */
+.line-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-xs) var(--space-m);
+  margin: 0;
+}
+.line-facts dt {
+  color: var(--text-sub);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.line-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* where the project in hand would land: on the edge of the box, above its heading or under its last row */
+.data-table.compact tbody.dragging {
+  opacity: 0.5;
+}
+.data-table.compact tbody.drop-before > tr.project-row > td {
+  box-shadow: inset 0 4px 0 0 var(--primary-default);
+}
+.data-table.compact tbody.drop-after > tr:last-child > td {
+  box-shadow: inset 0 -4px 0 0 var(--primary-default);
 }
 /* a closed project of a budget sheet: only its heading, with the subtotal (the grid is still there, hidden, so a download has every line) */
 .panel.project-closed > :not(.panel-head) {
@@ -863,6 +1242,10 @@ textarea.input {
   line-height: 1.2;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+}
+/* a long note under a figure wraps instead of pushing the next figures to another row */
+.card .hint {
+  max-width: 240px;
 }
 .card .value.negative {
   color: var(--error-text);
@@ -1595,6 +1978,29 @@ a.chip {
 .form-grid .wide {
   grid-column: 1 / -1;
 }
+/* a price and what it includes are one box beside the other: the field takes two places, on a phone the whole row it is on */
+.form-grid .price {
+  grid-column: span 2;
+}
+.form-grid .price .inline-form {
+  flex-wrap: nowrap;
+  gap: var(--space-2xs);
+}
+.form-grid .price .input,
+.data-table td .ra .field.price input.input[type="number"],
+.data-table td .ra .field.price .input {
+  flex: 1 1 0;
+  width: auto;
+}
+.form-grid .price select.input,
+.data-table td .ra .field.price select.input {
+  flex: 0 0 auto;
+}
+@media (max-width: 767px) {
+  .form-grid .price {
+    grid-column: 1 / -1;
+  }
+}
 textarea.input {
   resize: vertical;
   font-family: inherit;
@@ -1838,9 +2244,21 @@ button.line-card[aria-expanded="true"] {
   border-color: var(--stroke-strong);
 }
 .line-card.total {
-  background: var(--primary-default);
-  border-color: var(--primary-default);
-  color: var(--on-primary);
+  background: var(--total-bg);
+  border-color: var(--total-bg);
+  color: var(--total-fg);
+}
+/* the lines of a project on a phone are the rows of its box, not boxes inside it */
+.panel.project .line-cards {
+  gap: 0;
+}
+.panel.project .line-card {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+.panel.project .line-cards > li:last-child,
+.panel.project .line-cards > li:last-child > .line-card {
+  border-bottom: 0;
 }
 /* on the yellow the grey of a note is too faint */
 .line-card.total .muted {
@@ -2191,8 +2609,15 @@ body.no-scroll {
     height: 40px;
     margin: -8px;
   }
-  .chip {
+  .chip,
+  .season-button {
     min-height: 36px;
+  }
+  .find-button {
+    min-height: 40px;
+  }
+  .find-button kbd {
+    display: none;
   }
   .tab {
     min-height: 40px;
@@ -2279,6 +2704,11 @@ body.no-scroll {
 }
 .ra-title h3 {
   overflow-wrap: anywhere;
+}
+.ra-title:has(.ra-info > *) {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2xs);
 }
 .ra-more {
   padding: var(--space-2xs) var(--space-xs);

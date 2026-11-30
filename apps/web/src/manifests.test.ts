@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MANIFESTS } from "./manifests";
-import { homeOf } from "./platform/home";
-import { byOrder, manifestOn } from "./platform/manifest";
+import { homeParts } from "./platform/home";
+import { byOrder, manifestOn, seasonOfPage } from "./platform/manifest";
 import { coreListsKeptInApp, settingsSections } from "./platform/settingsSections";
 import type { Me, Permissions } from "./platform/types";
 
@@ -90,26 +90,41 @@ describe("the menu and the pages, from the manifests", () => {
   });
 });
 
-describe("the first page of the site, from the manifests", () => {
-  /** Where the first page leads: the budget's is a component that reads the areas (`FirstArea`), the others an address. */
-  const homeFor = (me: Me) => {
-    const page = homeOf(on(me), me) as { type: { name?: string }; props: { to?: string } };
-    return page.props.to ?? page.type.name;
-  };
+describe("HOME, from the manifests", () => {
+  const keys = (me: Me, place: "todo" | "section") => homeParts(on(me), me, place).map((part) => part.key);
 
-  it("is the first area of the budget while the budget is on", () => {
-    expect(homeFor(person("viewer", {}))).toBe("FirstArea");
+  it("shows everything to an admin: what is waiting first, then the figures and the tools", () => {
+    expect(keys(person("admin", ALL), "todo")).toEqual(["to-pay", "to-tie", "late-inflows", "to-receive"]);
+    expect(keys(person("admin", ALL), "section")).toEqual(["areas", "balances", "inventory", "forms"]);
   });
 
-  it("is the first page of the next module that is on, in the order budget, inventory, treasury, registry", () => {
-    expect(homeFor(person("admin", ALL, { budget: false }))).toBe("/inventory");
-    expect(homeFor(person("admin", ALL, { budget: false, inventory: false }))).toBe("/register");
-    expect(homeFor(person("admin", ALL, { budget: false, inventory: false, treasury: false }))).toBe("/registry");
+  it("shows each person their own work: a user pays and ties nothing, a viewer only looks", () => {
+    expect(keys(person("pm", { canSeeToPay: true, canManageInventory: true }), "todo")).toEqual(["to-pay", "to-receive"]);
+    expect(keys(person("pm", { canManageCash: true, canChangeInflows: true, canSeeToPay: true }), "todo")).toEqual(["to-pay", "to-tie", "late-inflows", "to-receive"]);
+    expect(keys(person("viewer", {}), "todo")).toEqual(["to-receive"]);
+    expect(keys(person("viewer", {}), "section")).toEqual(["areas", "inventory", "forms"]);
   });
 
-  it("skips the register for who cannot see it, and is Settings with every module off", () => {
-    expect(homeFor(person("viewer", {}, { budget: false, inventory: false }))).toBe("/registry");
-    expect(homeFor(person("admin", ALL, { budget: false, inventory: false, treasury: false, registry: false }))).toBe("/settings");
+  it("loses the parts of a module that is off, and of the bridges with it", () => {
+    expect(keys(person("admin", ALL, { treasury: false }), "todo")).toEqual(["late-inflows", "to-receive"]);
+    expect(keys(person("admin", ALL, { budget: false }), "todo")).toEqual([]);
+    expect(keys(person("admin", ALL, { budget: false }), "section")).toEqual(["balances", "inventory", "forms"]);
+    expect(keys(person("admin", ALL, { budget: false, inventory: false, treasury: false, registry: false }), "section")).toEqual([]);
+  });
+});
+
+describe("the season of a page, from the manifests", () => {
+  const seasonAt = (path: string, me = person("admin", ALL)) => seasonOfPage(on(me), path);
+
+  it("is chosen in the pages that show it", () => {
+    for (const path of ["/budget/hw", "/cash-from", "/cash-flow", "/gantt/actual", "/analysis/items", "/to-pay", "/inventory/pending", "/inventory/stats"]) {
+      expect([path, seasonAt(path)]).toEqual([path, "chosen"]);
+    }
+  });
+
+  it("is only said where something uses it, and does not matter anywhere else (TOTAL chooses its own)", () => {
+    for (const path of ["/register", "/inventory", "/inventory/items/3", "/inventory/components/3"]) expect([path, seasonAt(path)]).toEqual([path, "used"]);
+    for (const path of ["/total/season", "/bought-from", "/statement", "/registry/4", "/settings/app", "/users"]) expect([path, seasonAt(path)]).toEqual([path, undefined]);
   });
 });
 
@@ -117,7 +132,7 @@ describe("every combination of the four modules (docs/moduli-architettura.md, §
   const MODULES = ["budget", "treasury", "inventory", "registry"];
   const combinations = Array.from({ length: 2 ** MODULES.length }, (_, mask) => Object.fromEntries(MODULES.map((key, i) => [key, (mask & (1 << i)) === 0])));
 
-  it("are 16, and in each the site shows only what is on: groups with entries, entries in groups that are there, a first page", () => {
+  it("are 16, and in each the site shows only what is on: groups with entries, entries in groups that are there", () => {
     expect(combinations).toHaveLength(16);
     for (const modules of combinations) {
       const me = person("admin", ALL, modules);
@@ -130,7 +145,6 @@ describe("every combination of the four modules (docs/moduli-architettura.md, §
       expect(entries.filter((e) => !groups.includes(e.group))).toEqual([]);
       for (const group of groups) expect([group, entries.some((e) => e.group === group)]).toEqual([group, true]);
       expect(settingsSections(shown, me).map((s) => s.key)).toContain("app");
-      expect(homeOf(shown, me)).toBeTruthy();
     }
   });
 

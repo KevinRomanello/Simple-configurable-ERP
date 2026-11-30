@@ -1,11 +1,10 @@
-import { faAddressBook, faPenToSquare, faTableList } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faAddressBook, faTableList } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Navigate } from "react-router";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import type { Me } from "../../platform/types";
 import { registry } from "./api";
 import { FormPage } from "./FormPage";
+import { HomeForms } from "./HomeForms";
 import { RegistryHome } from "./RegistryHome";
 import { RegistrySettings } from "./RegistrySettings";
 import { TablePage } from "./TablePage";
@@ -20,21 +19,14 @@ function useRegistryShown(me: Me) {
   return me.role === "admin" || (tables.data?.length ?? 0) > 0 || (forms.data?.length ?? 0) > 0;
 }
 
-/** The registries of the team and the forms the person may fill in (docs/anagrafiche.md). */
+/** The registries of the team (docs/anagrafiche.md); the forms the person may fill in are in REGISTRY and on HOME. */
 function RegistryLinks() {
   const tables = useTables();
-  const forms = useMyForms();
   return (
     <>
       <MenuLink to="/registry" icon={faAddressBook} end>REGISTRY</MenuLink>
       {tables.data?.map((t) => (
         <MenuLink key={t.id} to={`/registry/${t.id}`} icon={faTableList}>{`${t.icon ? `${t.icon} ` : ""}${t.name}`}</MenuLink>
-      ))}
-      {forms.data?.map((f) => (
-        <a key={f.id} className="nav-link" href={`/forms/${f.slug}`}>
-          <FontAwesomeIcon icon={faPenToSquare} fixedWidth />
-          {f.name}
-        </a>
       ))}
     </>
   );
@@ -53,5 +45,5 @@ export const registryManifest: Manifest = {
   menu: [{ group: "registry", order: 10, element: <RegistryLinks /> }],
   // the people of the registry, the roles of the ERP taken from it and the keys of the services: admins
   settings: [{ key: "registry", label: "Registry", order: 40, allowed: (me) => me.permissions.canManageSettings, Content: RegistrySettings }],
-  home: () => <Navigate to="/registry" replace />,
+  home: [{ key: "forms", place: "section", order: 40, element: <HomeForms /> }],
 };

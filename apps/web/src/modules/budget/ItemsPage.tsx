@@ -3,7 +3,7 @@ import { useState } from "react";
 import { budgetApi } from "./api";
 import { platformApi } from "../../platform/api";
 import type { ItemsView } from "../../core/calcTypes";
-import { DataTable, Field, PageHeader, Panel, type Column } from "../../core/ui";
+import { DataTable, PageHeader, Panel, type Column } from "../../core/ui";
 import { AnalysisTabs } from "./viewTabs";
 import { date, money } from "../../core/format";
 
@@ -56,23 +56,22 @@ export function ItemsPage() {
       <PageHeader title="ANALYSES" description="Spending per item, by category. Items without a category are not listed here." tabs={<AnalysisTabs />} />
 
       <Panel>
-        <div className="toggle-row" role="group" aria-label="Categories">
-          <button type="button" className={`chip${selected.length === 0 ? " on" : ""}`} onClick={() => setSelected([])}>
-            All Categories
-          </button>
-          {categories.data?.map((c) => (
-            <button key={c} type="button" className={`chip${selected.includes(c) ? " on" : ""}`} aria-pressed={selected.includes(c)} onClick={() => toggle(c)}>
-              {c}
+        <div className="toolbar">
+          <div className="toggle-row" role="group" aria-label="Categories">
+            <button type="button" className={`chip${selected.length === 0 ? " on" : ""}`} onClick={() => setSelected([])}>
+              All Categories
             </button>
-          ))}
-        </div>
-
-        <div className="inline-form">
-          <Field label="Priority" htmlFor="priority">
-            <select id="priority" className="input small" value={priority} onChange={(e) => setPriority(e.target.value)}>
+            {categories.data?.map((c) => (
+              <button key={c} type="button" className={`chip${selected.includes(c) ? " on" : ""}`} aria-pressed={selected.includes(c)} onClick={() => toggle(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <div className="toolbar-end">
+            <select aria-label="Priority" className="input small" value={priority} onChange={(e) => setPriority(e.target.value)}>
               {PRIORITY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-          </Field>
+          </div>
         </div>
 
         {/* the oldest expected buy date first, until a header is clicked */}

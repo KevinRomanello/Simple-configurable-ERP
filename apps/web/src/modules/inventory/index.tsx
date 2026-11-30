@@ -1,8 +1,9 @@
 import { faBoxesStacked, faChartPie, faPuzzlePiece } from "@fortawesome/free-solid-svg-icons";
-import { Navigate } from "react-router";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import { ComponentPage } from "./ComponentPage";
 import { ComponentsPage } from "./ComponentsPage";
+import { findItems } from "./findItems";
+import { HomeInventory } from "./HomeInventory";
 import { InventoryPage } from "./InventoryPage";
 import { InventorySettings } from "./InventorySettings";
 import { InventoryStatsPage } from "./InventoryStatsPage";
@@ -12,11 +13,12 @@ import { ItemPage } from "./ItemPage";
 export const inventoryManifest: Manifest = {
   key: "inventory",
   routes: [
-    { path: "inventory", element: <InventoryPage /> },
-    { path: "inventory/items/:id", element: <ItemPage /> },
+    // the projects an arrival or a movement can be for are those of the season
+    { path: "inventory", season: "used", element: <InventoryPage /> },
+    { path: "inventory/items/:id", season: "used", element: <ItemPage /> },
     { path: "inventory/components", element: <ComponentsPage /> },
-    { path: "inventory/components/:id", element: <ComponentPage /> },
-    { path: "inventory/stats", element: <InventoryStatsPage /> },
+    { path: "inventory/components/:id", season: "used", element: <ComponentPage /> },
+    { path: "inventory/stats", season: "chosen", element: <InventoryStatsPage /> },
   ],
   menuGroups: [{ id: "inventory", title: "Inventory", order: 60, paths: ["/inventory"] }],
   menu: [
@@ -27,5 +29,6 @@ export const inventoryManifest: Manifest = {
   settings: [
     { key: "inventory", label: "Inventory", order: 20, allowed: (me) => me.permissions.canManageSettings || me.permissions.canManageInventory, Content: InventorySettings, shows: ["categories"] },
   ],
-  home: () => <Navigate to="/inventory" replace />,
+  finders: [{ key: "items", title: "Inventory", order: 20, find: findItems }],
+  home: [{ key: "inventory", place: "section", order: 30, element: <HomeInventory /> }],
 };

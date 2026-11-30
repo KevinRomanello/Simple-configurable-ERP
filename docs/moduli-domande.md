@@ -228,3 +228,5 @@ Con A, la **prima pagina del budget** resta l'area MT-DMT? Proposta: la prima ar
 ### La proposta
 
 **A adesso**, perché è necessaria comunque come riserva e non chiede niente a nessuno. **C più avanti**, se serve: è un'aggiunta sopra A, non la sostituisce.
+
+**Sostituita il 30 novembre 2026** (richiesta dell'utente): entrando si arriva su **HOME**, con i blocchi del proprio lavoro portati dai moduli accesi. La regola A non serve più, tranne l'ultima riserva (tutto spento → Settings).

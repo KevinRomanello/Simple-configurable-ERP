@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBrowserChoice } from "../../core/useBrowserChoice";
 import { parseIds, toggleId } from "./projectView";
 
 const closedKey = (areaCode: string) => `erp.closedProjects.${areaCode}`;
@@ -52,29 +53,13 @@ export function useProjectView(areaCode: string) {
 /** Which phases the grids of the budget show: both side by side (as the sheet does), or only one of them. */
 export type PhaseView = "both" | "estimate" | "actual";
 
-const PHASES_KEY = "erp.budget-phases";
-
 /**
- * The phases this person chose to see in the budget, the same for every area and remembered in this browser (and fine without it:
- * both). On a phone the cards show one phase at a time, so «both» shows EXPECTED there.
+ * The phases this person chose to see in «All columns», the same for every area and remembered in this browser. On a phone the cards show
+ * one phase at a time, so «both» shows EXPECTED there.
  */
-export function usePhaseView() {
-  const [phases, setPhases] = useState<PhaseView>(() => {
-    try {
-      const saved = localStorage.getItem(PHASES_KEY);
-      return saved === "estimate" || saved === "actual" ? saved : "both";
-    } catch {
-      return "both";
-    }
-  });
-  const choose = (next: PhaseView) => {
-    try {
-      if (next === "both") localStorage.removeItem(PHASES_KEY);
-      else localStorage.setItem(PHASES_KEY, next);
-    } catch {
-      // private window or blocked storage: the choice lasts until the page is closed
-    }
-    setPhases(next);
-  };
-  return [phases, choose] as const;
-}
+export const usePhaseView = () => useBrowserChoice<PhaseView>("erp.budget-phases", ["both", "estimate", "actual"]);
+
+/** How the lines of an area are shown on a computer: a few columns, the rest of a line on a click, or the whole sheet. */
+export type BudgetView = "compact" | "all";
+
+export const useBudgetView = () => useBrowserChoice<BudgetView>("erp.budget-view", ["compact", "all"]);

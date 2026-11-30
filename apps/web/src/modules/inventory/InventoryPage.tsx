@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { inventoryApi } from "./api";
 import type { Area } from "../../platform/types";
 import type { ItemRow, ItemType, TypeParam } from "./types";
@@ -106,7 +106,8 @@ export function InventoryPage() {
   const canEdit = useMe().permissions.canManageInventory;
   const [price, setPrice] = usePrice();
   const lookups = useInventoryLookups();
-  const [search, setSearch] = useState("");
+  // a search can come with the address (from HOME)
+  const [search, setSearch] = useState(useSearchParams()[0].get("search") ?? "");
   const [origin, setOrigin] = useState("");
   const [location, setLocation] = useState("");
   const [hazards, setHazards] = useState({ flammable: false, toxic: false, carcinogenic: false });

@@ -7,8 +7,10 @@ import { AnalysisPage } from "./AnalysisPage";
 import { AreaPage } from "./AreaPage";
 import { BudgetSettings } from "./BudgetSettings";
 import { CashFlowPage } from "./CashFlowPage";
+import { findLines } from "./findLines";
 import { FundsPage } from "./FundsPage";
 import { GanttPage } from "./GanttPage";
+import { HomeAreas, LateInflows } from "./HomeParts";
 import { ItemsPage } from "./ItemsPage";
 import { SuppliersPage } from "./SuppliersPage";
 import { TotalPage } from "./TotalPage";
@@ -27,32 +29,24 @@ function AreaLinks() {
   );
 }
 
-/** The first page of the budget: its first area, as the menu lists them. */
-function FirstArea() {
-  const areas = useQuery({ queryKey: ["areas"], queryFn: platformApi.areas });
-  if (!areas.data) return null;
-  const first = areas.data.find((area) => !area.derived);
-  return <Navigate to={first ? `/budget/${first.code}` : "/settings"} replace />;
-}
-
 /** The budget (docs/moduli-architettura.md, §7.2): the pages of the areas, the money, the views, TOTAL, and its section of Settings. */
 export const budgetManifest: Manifest = {
   key: "budget",
   routes: [
-    { path: "budget/:code", element: <AreaPage /> },
-    { path: "cash-from", element: <FundsPage /> },
+    { path: "budget/:code", season: "chosen", element: <AreaPage /> },
+    { path: "cash-from", season: "chosen", element: <FundsPage /> },
     { path: "bought-from", element: <SuppliersPage /> },
-    { path: "cash-flow", element: <CashFlowPage /> },
+    { path: "cash-flow", season: "chosen", element: <CashFlowPage /> },
     { path: "gantt", element: <Navigate to="/gantt/estimate" replace /> },
-    { path: "gantt/:phase", element: <GanttPage /> },
+    { path: "gantt/:phase", season: "chosen", element: <GanttPage /> },
     { path: "total", element: <Navigate to="/total/season" replace /> },
     { path: "total/season", element: <TotalPage kind="season" /> },
     { path: "total/year", element: <TotalPage kind="year" /> },
     { path: "total/car", element: <TotalPage kind="car" /> },
     { path: "analysis", element: <Navigate to="/analysis/funds" replace /> },
-    { path: "analysis/funds", element: <AnalysisPage kind="funds" /> },
-    { path: "analysis/suppliers", element: <AnalysisPage kind="suppliers" /> },
-    { path: "analysis/items", element: <ItemsPage /> },
+    { path: "analysis/funds", season: "chosen", element: <AnalysisPage kind="funds" /> },
+    { path: "analysis/suppliers", season: "chosen", element: <AnalysisPage kind="suppliers" /> },
+    { path: "analysis/items", season: "chosen", element: <ItemsPage /> },
   ],
   menuGroups: [
     { id: "budget", title: "Budget", order: 10, paths: ["/budget/"] },
@@ -71,5 +65,9 @@ export const budgetManifest: Manifest = {
     { group: "cash", order: 30, element: <MenuLink to="/cash-flow" icon={faRepeat}>CASH FLOW</MenuLink> },
   ],
   settings: [{ key: "budget", label: "Budget", order: 10, allowed: (me) => me.permissions.canManageSettings, Content: BudgetSettings, shows: ["seasons", "vatRates"] }],
-  home: () => <FirstArea />,
+  finders: [{ key: "lines", title: "Budget lines", order: 10, find: findLines }],
+  home: [
+    { key: "areas", place: "section", order: 10, element: <HomeAreas /> },
+    { key: "late-inflows", place: "todo", order: 30, shown: (me) => me.permissions.canChangeInflows, element: <LateInflows /> },
+  ],
 };

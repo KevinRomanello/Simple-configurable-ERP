@@ -635,3 +635,5 @@ Lo crea come il primo admin, passando dai servizi, quindi è nello storico. Si t
   Ha trovato un difetto, corretto: a Luca, senza data di fine, ne veniva scritta una.
 - **Cartella «Places»:** raccoglie le schede «Path» e «Where».
 - **Riepiloghi per gruppo:** «Filled of Name» sotto ogni gruppo di State.
+
+**I moduli da compilare non sono più nel menù laterale** (30 novembre 2026): stanno nella pagina REGISTRY, dove c'erano già, e su HOME («Forms to fill in»), per chi ne ha.

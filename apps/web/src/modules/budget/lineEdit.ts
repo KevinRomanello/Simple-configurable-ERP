@@ -3,7 +3,7 @@ import type { CalcLine, Phase } from "../../core/calcTypes";
 import { decimalText } from "../../core/format";
 import { choosesOwnRate, EMPTY_PHASE, type LineLookups, type PhaseDraft } from "./lineDraft";
 
-// Changing a budget line from a form (on a phone, where the grid does not fit): the form starts from
+// Changing a budget line from a form (the compact view, and a phone, where the grid does not fit): the form starts from
 // the line as it is, and sends only what was changed, with the version read, like a cell of the grid.
 
 export const PHASES: readonly Phase[] = ["estimate", "actual"];
@@ -16,6 +16,7 @@ export interface EditDraft {
   priority: string;
   /** The season whose car the line is for, as its id; "" = the car of its own season. */
   car: string;
+  note: string;
   estimate: PhaseDraft;
   actual: PhaseDraft;
 }
@@ -50,6 +51,7 @@ export function editDraft(line: CalcLine): EditDraft {
     category: line.category ?? "",
     priority: line.priority ?? "",
     car: line.carSeasonId === null ? "" : String(line.carSeasonId),
+    note: line.note ?? "",
     estimate: phaseDraft(line, "estimate"),
     actual: phaseDraft(line, "actual"),
   };
@@ -91,6 +93,7 @@ export function linePatch(draft: EditDraft, line: CalcLine, lookups: LineLookups
   if (draft.category !== before.category) patch.category = draft.category || null;
   if (draft.priority !== before.priority) patch.priority = draft.priority || null;
   if (draft.car !== before.car) patch.carSeasonId = draft.car === "" ? null : Number(draft.car);
+  if (draft.note.trim() !== before.note) patch.note = draft.note.trim() || null;
   const figures: NonNullable<LinePatch["figures"]> = {};
   for (const phase of PHASES) {
     const changed = phasePatch(draft[phase], before[phase], severalFunds(line, phase), lookups);

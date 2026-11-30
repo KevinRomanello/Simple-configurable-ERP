@@ -3,7 +3,7 @@ import { useState } from "react";
 import { treasuryApi } from "./api";
 import type { StatementRow } from "../../core/calcTypes";
 import { TableBox } from "../../core/ExportBlocks";
-import { Field, Loading, Message, PageHeader, Panel, Table } from "../../core/ui";
+import { Loading, Message, PageHeader, Panel, Table, Tabs } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { money } from "../../core/format";
 
@@ -26,13 +26,7 @@ export function StatementPage() {
       <PageHeader
         title="FINANCIAL STATEMENT"
         description="The income and the costs of a year, in the same rows and with the same way of adding up as the sheet of the treasury, worked out from the register."
-        actions={
-          <Field label="Year" htmlFor="statement-year">
-            <select id="statement-year" className="input small" value={shown} onChange={(e) => setYear(Number(e.target.value))}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </Field>
-        }
+        tabs={<Tabs label="Year" value={String(shown)} onChange={(y) => setYear(Number(y))} tabs={years.map((y) => ({ key: String(y), label: String(y) }))} />}
       />
 
       <Panel>

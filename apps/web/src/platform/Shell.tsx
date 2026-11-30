@@ -1,4 +1,4 @@
-import { faAnglesLeft, faBars, faChevronDown, faRightFromBracket, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faAnglesLeft, faBars, faChevronDown, faHouse, faRightFromBracket, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
@@ -6,11 +6,13 @@ import { Outlet, useLocation } from "react-router";
 import { platformApi } from "./api";
 import { forgetUser, useMe } from "./auth";
 import { ignorePasswordManagers } from "../core/ignorePasswordManagers";
-import { byOrder, useManifests, type MenuEntry, type MenuGroup } from "./manifest";
+import { byOrder, MenuLink, seasonOfPage, useManifests, type MenuEntry, type MenuGroup } from "./manifest";
 import { ROLE_NAME } from "./permissions";
-import { useChosenSeasonId, useSeason } from "./season";
+import { useChosenSeasonId } from "./season";
 import { SCREEN, useMaxWidth } from "../core/screen";
 import { IconButton } from "../core/Button";
+import { PageScope } from "../core/ui";
+import { QuickFind } from "./SearchDialog";
 import { ExportProvider } from "../core/ExportBlocks";
 import { FillsProvider } from "../core/slots";
 import { SeasonStrip, SeasonSwitcher } from "./SeasonSwitcher";
@@ -138,7 +140,8 @@ export function Shell() {
   // behind the organisation's login there is nothing to sign out of here
   const signInOptions = useQuery({ queryKey: ["sign-in-options"], queryFn: platformApi.signInOptions });
   const { pathname } = useLocation();
-  const season = useSeason();
+  // the season is one for the whole site: its choice is in the header of the pages that show it, the strip also where it is only used
+  const season = pathname === "/" ? "chosen" : seasonOfPage(manifests, pathname);
   const chosenSeason = useChosenSeasonId();
   const groups = useClosedGroups();
   // the group of the page you are on is open, even if it was folded before
@@ -154,11 +157,9 @@ export function Shell() {
     forgetUser(queryClient); // shows the sign-in page...
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" }); // ...and drops the data of this person
   };
-  // the season is chosen in the menu; the bar of a phone only says which one it is
-  const brand = (choice: boolean) => (
+  const brand = (
     <div className="brand-text">
       <strong>E-Agle TRT</strong>
-      {choice ? <SeasonSwitcher /> : <span className="label-s muted">Budget {season?.name ?? ""}</span>}
     </div>
   );
   const frame = compact ? `shell compact${menuShown ? " menu-shown" : ""}` : `shell${hidden ? " collapsed" : ""}`;
@@ -167,7 +168,7 @@ export function Shell() {
     <div className={frame}>
       {compact && (
         <header className="topbar">
-          {brand(false)}
+          {brand}
           {me.readOnly && <span className="pill teal" title="An admin turned editing off on phones: the site can be looked at, not changed. Use a computer to change it.">Read only</span>}
           <button type="button" className="icon-btn burger" aria-label="Show the menu" aria-expanded={menuShown} aria-controls="sidebar" onClick={() => setMenuShown(true)}>
             <FontAwesomeIcon icon={faBars} />
@@ -182,7 +183,7 @@ export function Shell() {
       {compact && menuShown && <div className="menu-backdrop" onClick={() => setMenuShown(false)} />}
       <aside className="sidebar" id="sidebar">
         <div className="brand">
-          {brand(true)}
+          {brand}
           {compact ? (
             <button type="button" className="icon-btn burger" aria-label="Close the menu" onClick={() => setMenuShown(false)}>
               <FontAwesomeIcon icon={faXmark} />
@@ -194,6 +195,10 @@ export function Shell() {
           )}
         </div>
 
+        <QuickFind />
+        <nav className="nav-group" aria-label="First page">
+          <MenuLink to="/" icon={faHouse} end>HOME</MenuLink>
+        </nav>
         {/* the groups follow the order of the sheets of the Excel file (Budget 26-27), then the ones it does not have */}
         {menuGroups.map((group) => (
           <ShownGroup key={group.id} group={group} entries={entries.filter((entry) => entry.group === group.id).sort(byOrder)} closed={groups.closed} onToggle={groups.toggle} />
@@ -208,14 +213,15 @@ export function Shell() {
         </div>
       </aside>
       <main className="main">
-        {/* the TOTAL pages do not follow the season of the menu: no strip there */}
-        {!pathname.startsWith("/total/") && <SeasonStrip />}
+        {season && <SeasonStrip />}
         <ExportProvider>
           {/* what the parts that are on put in the pages of the others (the slots) */}
           <FillsProvider value={fills}>
             {/* one page per address and per season: the areas, items and components share a page, and without
                 the key a form left open on one would still be open (and write) on the next, or in another season */}
-            <Outlet key={`${chosenSeason ?? "today"}:${pathname}`} />
+            <PageScope.Provider value={season === "chosen" ? <SeasonSwitcher /> : null}>
+              <Outlet key={`${chosenSeason ?? "today"}:${pathname}`} />
+            </PageScope.Provider>
           </FillsProvider>
         </ExportProvider>
       </main>
