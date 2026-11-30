@@ -5,7 +5,7 @@
 **Collegati:**
 - [anagrafiche-architettura.md](anagrafiche-architettura.md) (ADR-1): le anagrafiche sono già fatte così, e sono il modello;
 - [moduli.md](moduli.md): come si accendono e spengono i moduli, e come se ne aggiunge uno;
-- [design-prossimi-lavori.md](design-prossimi-lavori.md): le fasi A–F. Questa è la **fase G**, da fare dopo A, B, C, E e prima di D e F.
+- `design-prossimi-lavori.md`: le fasi A–F (tutte fatte; il file di lavoro è stato tolto il 30 novembre 2026, e ciò che descriveva è nei documenti stabili). Questa è la **fase G**, fatta dopo A, B, C, E e prima di D e F.
 
 ---
 
@@ -688,9 +688,9 @@ Tre tappe: gli interruttori nel server (1), il sito che si spegne a pezzi (2), l
   - **Nel browser, ogni modulo spento** (sul database di sviluppo, ognuno riacceso subito; ora tutto acceso): spento il budget, l'inventario, il registro, il rendiconto, le anagrafiche, Users e History si aprono; le pagine del budget, TO PAY e PENDING portano alla prima pagina (INVENTORY) e `/settings/budget` alla prima sezione. Spenta la tesoreria, le pagine del budget, PENDING e le statistiche si aprono; CASH REGISTER, TO PAY e il rendiconto portano alla prima pagina. Spento l'inventario, il budget, CASH FLOW, TOTAL, le analisi, il registro e TO PAY si aprono; le pagine dell'inventario e PENDING portano alla prima pagina. Spente le anagrafiche, come in G7. In nessun giro una richiesta ha risposto con un errore (le richieste del sito sono state intercettate).
   - **Visto provando:** con la tesoreria spenta TOTAL, il Gantt e le analisi mostravano ancora l'area ADMINISTRATION, a zero: lo snapshot metteva l'area derivata fra le aree anche senza nessuno che ne desse le righe. Ora c'è solo quando il ponte tesoreria×budget risponde (`snapshot.ts`), come dice il §4.4; con tutto acceso non cambia niente, e una prova lo controlla (`combinations.routes.test.ts`).
   - **Riconciliazione** con il foglio vero, con tutto acceso: «All checks match».
-  - **I documenti** della lista qui sotto: [moduli.md](moduli.md) riscritto (le parti, cosa succede spegnendo, come se ne aggiunge uno), [CLAUDE.md](../CLAUDE.md) («Stato» e dove va il codice nuovo), [accesso-e-storico.md](accesso-e-storico.md) (i permessi non cambiano con gli interruttori), [README.md](README.md), [design-prossimi-lavori.md](design-prossimi-lavori.md) (fase G fatta), [collaudo.md](collaudo.md).
+  - **I documenti** della lista qui sotto: [moduli.md](moduli.md) riscritto (le parti, cosa succede spegnendo, come se ne aggiunge uno), [CLAUDE.md](../CLAUDE.md) («Stato» e dove va il codice nuovo), [accesso-e-storico.md](accesso-e-storico.md) (i permessi non cambiano con gli interruttori), [README.md](README.md), `design-prossimi-lavori.md` (fase G fatta), [collaudo.md](collaudo.md).
 
-  **La fase G è finita.** Restano le fasi D (ordini) ed F (Ctrl+Z) di [design-prossimi-lavori.md](design-prossimi-lavori.md), che nascono già al loro posto (gli ordini nel ponte tesoreria×budget, Ctrl+Z nel nucleo).
+  **La fase G è finita.** Restano le fasi D (ordini) ed F (Ctrl+Z) di `design-prossimi-lavori.md`, che nascono già al loro posto (gli ordini nel ponte tesoreria×budget, Ctrl+Z nel nucleo).
 
 **I documenti da aggiornare alla fine** (fatto nella tappa 3 di G8):
 - [architettura.md](architettura.md) (struttura del repository e livelli);

@@ -23,7 +23,9 @@ export interface DraftControls {
  * The state of a form, kept in this browser while it is typed (docs/stile-interfaccia.md): it is `useState`, except that the form
  * comes back with what was written when the page is left and opened again, and the box that holds the form asks before closing it
  * with something written. `key` says which form (and which thing it is for: «pay:12,13»), `initial` what an empty form is, `base`
- * what an edit started from (a version, the values read): if it is not the same when the draft is found, `stale` is true.
+ * what an edit started from (a version, the values read): if it is not the same when the draft is found, `stale` is true. If it changes
+ * while the form is open (Ctrl+Z, another person changed the thing), a form nobody touched shows the new values, when `initial` follows
+ * the values read; otherwise `stale` is true, and the form says to check before saving (docs/accesso-e-storico.md, §8.6).
  */
 export function useDraft<T>(key: string, initial: T, options: { base?: string | number | null } = {}): [T, Dispatch<SetStateAction<T>>, DraftControls] {
   const { userId } = useSession();
@@ -37,10 +39,23 @@ export function useDraft<T>(key: string, initial: T, options: { base?: string | 
   startedFrom.current = initial;
   const discarded = useRef(false);
   const dirty = !sameValue(value, initial);
-  const stale = keptAt !== null && base !== null && first.current?.base !== base;
+  // the thing changed while its form was open (Ctrl+Z, another person) and the person had already written in it
+  const [changedUnder, setChangedUnder] = useState(false);
+  const stale = (keptAt !== null && base !== null && first.current?.base !== base) || changedUnder;
 
   const latest = useRef({ value, dirty, base });
   latest.current = { value, dirty, base };
+
+  // what the open form began from: the thing as it was read (`base`) and the form it made
+  const began = useRef({ base, initial });
+  useEffect(() => {
+    const was = began.current;
+    if (base === was.base || keptAt !== null) return;
+    // a form nobody touched shows the thing as it is now (its `initial` follows the values read); a touched one says that it changed
+    if (sameValue(latest.current.value, was.initial) && !sameValue(startedFrom.current, was.initial)) setRaw(startedFrom.current);
+    else setChangedUnder(true);
+    began.current = { base, initial: startedFrom.current };
+  }, [base, keptAt]);
 
   const setValue: Dispatch<SetStateAction<T>> = useCallback((next) => {
     discarded.current = false;
@@ -70,6 +85,8 @@ export function useDraft<T>(key: string, initial: T, options: { base?: string | 
     removeDraft(userId, key);
     setRaw(startedFrom.current);
     setKeptAt(null);
+    setChangedUnder(false);
+    began.current = { base: latest.current.base, initial: startedFrom.current };
   }, [userId, key]);
   const leave = useCallback(
     (then: () => void) => {

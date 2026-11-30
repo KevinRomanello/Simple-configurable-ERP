@@ -180,7 +180,7 @@ Non sa *perché* è stato modificato, vede solo i valori. Per un bilancio basta.
 
 ### 8.4 Il numero del salvataggio (fase F, Ctrl+Z: tappa 1, 30 novembre 2026)
 
-Per annullare con Ctrl+Z ([design-prossimi-lavori.md](design-prossimi-lavori.md), §6) lo storico deve sapere quali righe sono **un salvataggio**: una cella del budget può toccare la riga, le sue cifre e i suoi fondi, e Ctrl+Z le rimette tutte insieme.
+Per annullare con Ctrl+Z (§8.5 e §8.6) lo storico deve sapere quali righe sono **un salvataggio**: una cella del budget può toccare la riga, le sue cifre e i suoi fondi, e Ctrl+Z le rimette tutte insieme.
 
 - **Il numero**: una sequenza, `change_seq`, e la colonna `audit_log.change_id` (con indice), migrazione `0044_change_ids.sql`. `runWrite` (`apps/api/src/core/tx.ts`), all'inizio della transazione, prende un numero dalla sequenza e lo dice al database **nella stessa istruzione** che dice chi scrive (`set_config('app.change_id', nextval('change_seq')::text, true)`): nessuna query in più. `audit_row()` (riscritta nella stessa migrazione, sempre con i diritti del proprietario) lo scrive su ogni riga dello storico della transazione. Una sequenza e non il numero della transazione di Postgres: la sequenza si salva e si ripristina con il backup.
 - **La risposta lo dice**: ogni richiesta che scrive (POST, PUT, PATCH, DELETE) e va a buon fine risponde con l'intestazione **`X-Change-Ids: 12`** (più numeri separati da virgola se ha fatto più transazioni; `apps/api/src/core/changes.ts`, agganciato in `app.ts`). Un numero c'è solo dopo il commit e solo se la transazione ha cambiato qualcosa (una riga dello storico con quel numero): un salvataggio vuoto non avrebbe niente da annullare. Le letture e le richieste rifiutate non hanno l'intestazione. Il sito la legge per sapere cosa annullare (tappa 3); il proxy dell'IT non deve toglierla ([rilascio.md](rilascio.md)).
@@ -193,7 +193,7 @@ Per annullare con Ctrl+Z ([design-prossimi-lavori.md](design-prossimi-lavori.md)
   - fuori da `runWrite`, e quindi senza numero, ci sono già il login (l'account creato al primo accesso), la sincronizzazione dei ruoli quando cambia un record e le scritture fatte a mano o dagli strumenti.
 - **Permessi**: l'utente dell'API (`erp_app`) ha `USAGE` sulla sequenza (`db:roles`, `src/db/app-role.ts`); lo storico resta per lui solo da leggere.
 - **Prove**: `apps/api/src/core/changes.routes.test.ts` (il numero nella risposta e su ogni riga di un salvataggio, uno nuovo per ogni salvataggio; niente intestazione per una lettura, una scrittura rifiutata o una che non cambia niente; niente numero per chiave, foto, tabella da CSV e dentro `withoutUndo`).
-- **Il resto della fase F** (i tasti nel sito, la chiusura) è nelle tappe 3–4 del §6 di [design-prossimi-lavori.md](design-prossimi-lavori.md).
+- **Annullare e rifare** sono nei due paragrafi qui sotto (§8.5 il server, §8.6 il sito).
 
 ### 8.5 Annullare e rifare (fase F, tappa 2, 30 novembre 2026)
 
@@ -239,6 +239,7 @@ Per annullare con Ctrl+Z ([design-prossimi-lavori.md](design-prossimi-lavori.md)
 - **Da dove arrivano i numeri**: `request()` (`core/api.ts`), il punto unico di tutte le chiamate, legge `X-Change-Ids` da ogni risposta riuscita (anche da quelle senza contenuto, 204) e lo aggiunge alla pagina in cui si è. Nessuna pagina va toccata: un modulo nuovo ha Ctrl+Z da sé. Le chiamate di annullamento e di rifacimento passano da `postAside`, che non le conta come salvataggi della pagina: il loro numero va nell'altra pila.
 - **I tasti** (`platform/undoKeys.ts`, montato una volta dalla Shell): il filtro dei tasti è una funzione pura (`undoKeyOf`, con la sua prova); un tasto già gestito da altri non si tocca; una pressione alla volta (la seguente aspetta la risposta). Dopo ogni annullamento tutte le pagine rileggono i loro dati (`invalidateQueries`, come dopo ogni scrittura). **Un rifiuto** (cambiato dopo, non più permesso, troppo vecchio…) si mostra in rosso e quel salvataggio esce dalla lista: si cambia a mano, e Ctrl+Z dopo passa al precedente.
 - **La griglia del budget** (AG Grid) ha un suo annullamento delle celle (`undoRedoCellEditing`), spento come è di base: Ctrl+Z su una cella selezionata è quello del sito.
+- **Un modulo aperto sulla cosa annullata** (il pannello di una riga del budget, la modifica di un pezzo, un movimento del registro): se nessuno l'ha toccato mostra i valori nuovi; se c'è già scritto qualcosa avvisa «… changed after you started writing: check before saving · Start again from the current values». È `useDraft` a farlo, per ogni form che passa `base` e il cui valore iniziale segue i dati letti ([stile-interfaccia.md](stile-interfaccia.md), bozze).
 - **Prove**: `apps/web/src/core/undo.test.ts` (le pile per pagina, rifare svuotato da un salvataggio nuovo, la scadenza, il massimo, la persona e il logout, i numeri dell'intestazione, i tasti su Mac e Windows, le caselle).
 
 ## 9. Cosa è fatto e cosa aspetta

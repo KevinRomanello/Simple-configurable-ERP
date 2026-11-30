@@ -1,7 +1,7 @@
 import { faImage, faPen, faPlus, faRotateLeft, faTrash, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { inventoryApi, type MovementBody } from "./api";
 import type { BomLine } from "../../core/calcTypes";
@@ -87,7 +87,8 @@ const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Colu
 /** The form that changes an item (and, for a thing the team makes, what «Make new» starts from). What is written is kept; it starts from the values read. */
 function ItemEditPanel({ item, values, lookups, onDone }: { item: InventoryItem; values: ParamValues; lookups: InventoryLookups; onDone: () => void }) {
   const act = useAction();
-  const [initial] = useState(() => ({ draft: draftOf(item, values, lookups.types), make: makeDefaultsOf(item) }));
+  // the boxes as the item is now: an untouched form follows the item when it changes (Ctrl+Z, another person)
+  const initial = useMemo(() => ({ draft: draftOf(item, values, lookups.types), make: makeDefaultsOf(item) }), [item, values, lookups.types]);
   const [form, setForm, saved] = useDraft(`item-edit:${item.id}`, initial, { base: JSON.stringify(initial) });
   const { draft, make } = form;
   const save = async () => {

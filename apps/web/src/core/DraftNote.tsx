@@ -3,10 +3,9 @@ import type { DraftControls } from "./useDraft";
 
 /**
  * The line at the top of a form that came back with what was written: since when, and how to throw it away; and, when the thing was
- * changed by someone else after the writing began, the warning to look before saving.
+ * changed after the writing began (by someone else, or with Ctrl+Z), the warning to look before saving, also on a form still open.
  */
 export function DraftNote({ draft, name }: { draft: Pick<DraftControls, "keptAt" | "stale" | "discard">; name?: string }) {
-  if (draft.keptAt === null) return null;
   if (draft.stale) {
     return (
       <p className="hint warning" role="status">
@@ -15,6 +14,7 @@ export function DraftNote({ draft, name }: { draft: Pick<DraftControls, "keptAt"
       </p>
     );
   }
+  if (draft.keptAt === null) return null;
   return (
     <p className="hint" role="status">
       Unsaved changes kept from {timeOf(draft.keptAt)} ·{" "}

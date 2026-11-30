@@ -1,6 +1,6 @@
 import { faFileExcel, faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { treasuryApi } from "./api";
 import type { CashAccount, CashEntryBody, CashEntryRow, CashListItem, CashRegister } from "./types";
 import { Button, IconButton } from "../../core/Button";
@@ -87,7 +87,9 @@ const complete = (d: Draft) => d.on !== "" && Number(d.amount) > 0;
 function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEntryRow; categories: CashListItem[]; methods: CashListItem[]; onClose: () => void }) {
   const act = useAction();
   // what an empty form is: after a movement is added the form stays open with the same day and account, and that is the new empty form
-  const [initial, setInitial] = useState<Draft>(() => (entry ? draftOf(entry) : newDraft(todayIso(), "bank")));
+  const [empty, setEmpty] = useState<Draft>(() => newDraft(todayIso(), "bank"));
+  // a movement's boxes as it is now: an untouched form follows it when it changes (Ctrl+Z, another person)
+  const initial = useMemo(() => (entry ? draftOf(entry) : empty), [entry, empty]);
   // what is written is kept while it is typed (docs/stile-interfaccia.md); an edit started from the values read, and if they change meanwhile it says so
   const [draft, setDraft, saved] = useDraft<Draft>(entry ? `cash-movement:${entry.id}` : "cash-movement:new", initial, { base: entry ? JSON.stringify(draftOf(entry)) : null });
   const [last, setLast] = useState("");
@@ -110,7 +112,7 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
       setLast(`Added: ${draft.description.trim() || "movement"}, ${draft.direction === "in" ? "Entrate" : "Uscite"} ${draft.amount} (${ACCOUNTS.find((a) => a.value === draft.account)?.label})`);
       const next = newDraft(draft.on, draft.account);
       saved.discard();
-      setInitial(next);
+      setEmpty(next);
       setDraft(next);
     }
   };

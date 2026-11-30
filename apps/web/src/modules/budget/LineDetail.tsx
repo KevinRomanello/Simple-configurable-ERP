@@ -1,5 +1,5 @@
 import { faTrash } from "@fortawesome/free-solid-svg-icons";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { budgetApi } from "./api";
 import type { CalcLine, Phase } from "../../core/calcTypes";
 import { Button, IconButton } from "../../core/Button";
@@ -48,7 +48,8 @@ function PhaseNumbers({ line, phase, lookups }: { line: CalcLine; phase: Phase; 
 export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; lookups: GridLookups; onDone: () => void; onRemove: () => void }) {
   const act = useAction();
   const idPrefix = useId();
-  const [initial] = useState<EditDraft>(() => editDraft(line));
+  // the boxes as the line is now: an untouched form follows the line when it changes (Ctrl+Z, another person)
+  const initial = useMemo(() => editDraft(line), [line]);
   // what is written is kept while it is typed; if the line changed meanwhile (its version) the draft says so
   const [draft, setDraft, saved] = useDraft<EditDraft>(`line-edit:${line.id}`, initial, { base: line.version });
   const patch = linePatch(draft, line, lookups);

@@ -82,6 +82,20 @@ Da qui si capiscono tre proprietà del sistema:
 
 Le altre scritture (progetti, voci, contratti, fornitori, ingressi, BANK) seguono lo stesso schema: rotta sottile → Zod → servizio → `runWrite` → vincoli del database come ultima difesa.
 
+**E poi Ctrl+Z** (fase F, 30 novembre 2026; i dettagli in [accesso-e-storico.md](accesso-e-storico.md), §8.4–8.6). Lo stesso salvataggio, visto per poterlo annullare:
+
+| # | Dove | Cosa succede |
+| --- | --- | --- |
+| 7bis | `runWrite` | insieme a chi scrive, prende un **numero di salvataggio** dalla sequenza `change_seq` e lo dice al database; il trigger lo scrive su ogni riga dello storico della transazione (la voce, le sue cifre, i suoi fondi) |
+| 9bis | La risposta | porta `X-Change-Ids: 57` (solo se la transazione ha cambiato qualcosa) |
+| 10bis | `request()` (`core/api.ts`) | mette il 57 nella pila «da annullare» della pagina in cui sei (`core/undo.ts`, in `sessionStorage`: una per scheda) |
+| 12 | Premi Ctrl+Z fuori da una casella | `useUndoKeys` (montato dalla Shell) prende l'ultimo numero della pagina e chiama `POST /api/changes/undo { ids: [57] }` |
+| 13 | `undoChanges()` (`platform/changes/`) | legge dallo storico le righe del 57; il proprietario di ogni tabella (qui il budget, con `undoRules` nel suo contratto) controlla che oggi tu possa ancora cambiare quell'area e che la stagione sia aperta; se qualcuno ha cambiato la voce dopo → 409; altrimenti rimette le righe com'erano, al contrario, con le chiavi esterne controllate al commit, e `version` sale di uno |
+| 14 | La risposta | il numero dell'annullamento (58, va nella pila «da rifare») e le frasi: «Undone: "Brake pads": priority High → Medium» |
+| 15 | Schermo | come dopo ogni scrittura, tutto si ricarica; un modulo aperto sulla voce e non toccato mostra i valori nuovi, uno già toccato avvisa «changed after you started writing» |
+
+Ctrl+Shift+Z rifà: annulla il 58, con lo stesso percorso.
+
 ## 4. Percorso C: la vita di un importo
 
 Prendiamo una voce: **10 pezzi a 100,00 € l'uno**, sponsor "nessuno", IVA 22%, pagata dal **Team's fund**, acquistata il **20/11/2026**.
@@ -189,6 +203,8 @@ Cosa la riconciliazione **non** copre: i dati reali sono semplici (IVA quasi sem
 | Situazione | Risultato |
 | --- | --- |
 | Due persone modificano la stessa voce | la seconda riceve 409 e un avviso; vede i dati aggiornati e rifà la modifica |
+| Premi Ctrl+Z dopo che qualcuno ha cambiato la stessa cosa | 409 in rosso: «"…" was changed again afterwards by …: change it by hand»; quel salvataggio esce dalla lista di Ctrl+Z |
+| Premi Ctrl+Z su una pagina dove non hai salvato niente | «Nothing to undo on this page» |
 | Scrivi `-5` come quantità | l'API risponde 400 (Zod); anche se passasse, il database lo rifiuta (`CHECK quantity >= 0`) |
 | Scegli un'aliquota IVA non prevista | 400: `listVatRates()` è l'elenco ammesso |
 | Sponsor "parziale" con valore maggiore del netto | 400: il valore dev'essere tra 0 (escluso) e il netto |
