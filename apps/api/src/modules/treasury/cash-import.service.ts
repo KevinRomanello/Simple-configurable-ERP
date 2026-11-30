@@ -208,7 +208,7 @@ export async function applyImport(input: ApplyInput) {
 
     if (input.opening) result.openings = await setOpenings(tx, year, input.opening.cents, input.mode === "replace");
     return result;
-  });
+  }, { undoable: false }); // an import is not undone with Ctrl+Z (docs/accesso-e-storico.md, §8.4): it is redone with the same file
 }
 
 /** Rows of other years, one year at a time against the register: which ones it does not have. */

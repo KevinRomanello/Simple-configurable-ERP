@@ -26,7 +26,7 @@ import { VatReportTable } from "./VatReportTable";
 import { useExportBlock } from "../../core/ExportBlocks";
 import { tableFromGrid } from "../../core/export/table";
 import { GridSortHeader } from "./GridSortHeader";
-import { Card, Cards, DataTable, Field, FormPanel, Loading, Message, PageHeader, Panel, type Column } from "../../core/ui";
+import { Card, Cards, DataTable, Field, FormPanel, Loading, Message, PageHeader, Panel, TIP_DELAY, type Column } from "../../core/ui";
 import { CompactBudget } from "./CompactBudget";
 import { LineCards } from "./LineCards";
 import { lineTable } from "./lineTable";
@@ -35,9 +35,6 @@ import { ProjectHead, type SheetProject } from "./ProjectHead";
 import { gridCompare } from "../../core/sort";
 import { useSlot } from "../../core/slots";
 import { arrivals } from "./slots";
-
-/** How long the pointer rests on a heading or a cell before its popup shows, in milliseconds. */
-const TOOLTIP_DELAY = 1000;
 
 /** One of the six area sheets: projects with their lines, subtotals and the VAT report. */
 export function AreaPage() {
@@ -308,8 +305,8 @@ function ProjectPanel({ project, buildColumns, canEdit, lookups, cards, closed, 
           suppressCellFocus={false}
           suppressNoRowsOverlay
           // a popup waits 1 s, also when the pointer comes from another cell that has one (the library's own wait for that is 200 ms)
-          tooltipShowDelay={TOOLTIP_DELAY}
-          tooltipSwitchShowDelay={TOOLTIP_DELAY}
+          tooltipShowDelay={TIP_DELAY}
+          tooltipSwitchShowDelay={TIP_DELAY}
           stopEditingWhenCellsLoseFocus
           singleClickEdit
         />

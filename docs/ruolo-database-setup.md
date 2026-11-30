@@ -73,10 +73,10 @@ docker compose run --rm --no-deps setup pnpm db:seed
 2. **Permessi** di `erp_app` sulle tabelle che ci sono e su quelle che verranno. Si può ripetere senza danni; vanno dati dal proprietario (`$POSTGRES_USER`, come nel backup):
 
 ```bash
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "GRANT USAGE ON SCHEMA public TO erp_app;" -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO erp_app;" -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;" -c "REVOKE INSERT, UPDATE, DELETE ON audit_log FROM erp_app;"'
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "GRANT USAGE ON SCHEMA public TO erp_app;" -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO erp_app;" -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO erp_app;" -c "REVOKE INSERT, UPDATE, DELETE ON audit_log FROM erp_app;" -c "GRANT USAGE ON SEQUENCE change_seq TO erp_app;"'
 ```
 
-   Le ultime due righe fanno quello che farebbe `db:roles`: le tabelle future prendono gli stessi permessi, e **lo storico (`audit_log`) resta leggibile ma non scrivibile** dall'API (lo scrive solo il trigger, con i diritti del proprietario: [accesso-e-storico.md](accesso-e-storico.md)). Non saltare il `REVOKE`: la `GRANT … ON ALL TABLES` dà all'API anche la scrittura di `audit_log`.
+   Le righe dopo la seconda fanno quello che farebbe `db:roles`: le tabelle future prendono gli stessi permessi, e **lo storico (`audit_log`) resta leggibile ma non scrivibile** dall'API (lo scrive solo il trigger, con i diritti del proprietario: [accesso-e-storico.md](accesso-e-storico.md)). Non saltare il `REVOKE`: la `GRANT … ON ALL TABLES` dà all'API anche la scrittura di `audit_log`. L'ultima (dalla migrazione `0044`, 30 novembre 2026) dà all'API la sequenza dei numeri dei salvataggi: **senza, ogni scrittura fallisce** («permission denied for sequence change_seq»), perché `runWrite` prende un numero all'inizio di ogni salvataggio ([accesso-e-storico.md](accesso-e-storico.md), §8.4).
 
 3. **Avvia API e sito** senza passare da `setup`:
 

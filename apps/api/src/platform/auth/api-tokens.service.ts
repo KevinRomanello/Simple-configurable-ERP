@@ -42,7 +42,8 @@ export async function createToken(input: { name: string; userId: number }) {
   const [user] = await db.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, input.userId));
   if (!user) throw notFound("User");
   const key = `${PREFIX}${randomBytes(32).toString("base64url")}`;
-  const [row] = await runWrite(actor, (tx) => tx.insert(apiToken).values({ name: input.name, tokenHash: hash(key), userId: input.userId, createdBy: actor.id }).returning({ id: apiToken.id }));
+  // the keys are not undone with Ctrl+Z: bringing back a revoked key is a matter of security (docs/accesso-e-storico.md, §8.4)
+  const [row] = await runWrite(actor, (tx) => tx.insert(apiToken).values({ name: input.name, tokenHash: hash(key), userId: input.userId, createdBy: actor.id }).returning({ id: apiToken.id }), { undoable: false });
   return { id: row!.id, name: input.name, token: key };
 }
 
@@ -50,7 +51,7 @@ export async function createToken(input: { name: string; userId: number }) {
 export async function renameToken(id: number, name: string) {
   const actor = await getCurrentUser();
   requireAdmin(actor);
-  const done = await runWrite(actor, (tx) => tx.update(apiToken).set({ name }).where(eq(apiToken.id, id)).returning({ id: apiToken.id }));
+  const done = await runWrite(actor, (tx) => tx.update(apiToken).set({ name }).where(eq(apiToken.id, id)).returning({ id: apiToken.id }), { undoable: false });
   if (done.length === 0) throw notFound("Token");
   return { id, name };
 }
@@ -59,6 +60,6 @@ export async function renameToken(id: number, name: string) {
 export async function revokeToken(id: number) {
   const actor = await getCurrentUser();
   requireAdmin(actor);
-  const done = await runWrite(actor, (tx) => tx.update(apiToken).set({ revokedAt: new Date() }).where(and(eq(apiToken.id, id), isNull(apiToken.revokedAt))).returning({ id: apiToken.id }));
+  const done = await runWrite(actor, (tx) => tx.update(apiToken).set({ revokedAt: new Date() }).where(and(eq(apiToken.id, id), isNull(apiToken.revokedAt))).returning({ id: apiToken.id }), { undoable: false });
   if (done.length === 0) throw notFound("Token");
 }

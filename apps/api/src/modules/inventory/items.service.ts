@@ -376,7 +376,7 @@ export async function setImage(itemId: number, input: { mime: string; full: stri
       .values({ itemId, mime: input.mime, full, thumb })
       .onConflictDoUpdate({ target: itemImage.itemId, set: { mime: input.mime, full, thumb } });
     await tx.update(inventoryItem).set({ imageUpdatedAt: sql`now()` }).where(eq(inventoryItem.id, itemId));
-  });
+  }, { undoable: false }); // the picture is not in the history: Ctrl+Z could not bring the old one back
 }
 
 export async function removeImage(itemId: number) {
@@ -386,7 +386,7 @@ export async function removeImage(itemId: number) {
     if (!target) throw notFound("Item");
     await tx.delete(itemImage).where(eq(itemImage.itemId, itemId));
     await tx.update(inventoryItem).set({ imageUpdatedAt: null }).where(eq(inventoryItem.id, itemId));
-  });
+  }, { undoable: false });
 }
 
 export async function getImage(itemId: number, size: "full" | "thumb") {

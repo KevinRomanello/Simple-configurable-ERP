@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ColDef, ColGroupDef } from "ag-grid-community";
 import { areaColumns, type GridLookups, type Row } from "./areaColumns";
 import { columnHelp } from "./columnHelp";
+import { compactColumn, compactColumnIds } from "./compactColumns";
 
 const lookups: GridLookups = {
   categories: [],
@@ -50,6 +51,13 @@ describe("the explanation of the columns of the budget", () => {
   it("the words change with the block where the block matters", () => {
     expect(columnHelp("quantity", "estimate")).not.toEqual(columnHelp("quantity", "actual"));
     expect(columnHelp("outflow", "estimate")).not.toEqual(columnHelp("outflow", "actual"));
+  });
+
+  it("every column of the compact view has one, and so has the name of each phase", () => {
+    const without = compactColumnIds().filter((id) => !columnHelp(id.replace(/^(estimate|actual)\./, ""), compactColumn(id).phase));
+    expect(without).toEqual([]);
+    expect(columnHelp("EXPECTED")).toBeTruthy();
+    expect(columnHelp("ACTUAL")).toBeTruthy();
   });
 
   it("a column that needs no words has none", () => {

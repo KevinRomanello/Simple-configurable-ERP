@@ -24,7 +24,7 @@ export async function addDatasheet(itemId: number, name: string, bytes: unknown)
     const [sheet] = await tx.insert(itemDatasheet).values({ itemId, name, sizeBytes: bytes.length, uploadedBy: actor.id }).returning();
     await tx.insert(itemDatasheetFile).values({ datasheetId: sheet!.id, data: bytes });
     return sheet!;
-  });
+  }, { undoable: false }); // the file is not in the history: Ctrl+Z could not bring it back
 }
 
 /** One data sheet with its bytes (the only place that reads them). */
@@ -43,5 +43,5 @@ export async function removeDatasheet(datasheetId: number) {
   await runWrite(actor, async (tx) => {
     const removed = await tx.delete(itemDatasheet).where(and(eq(itemDatasheet.id, datasheetId))).returning({ id: itemDatasheet.id });
     if (removed.length === 0) throw notFound("Data sheet");
-  });
+  }, { undoable: false });
 }

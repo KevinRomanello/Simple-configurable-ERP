@@ -6,13 +6,14 @@ import type { CalcLine, Phase } from "../../core/calcTypes";
 import { IconButton } from "../../core/Button";
 import { useExportBlock } from "../../core/ExportBlocks";
 import type { Table as ExportTable } from "../../core/export/table";
-import { SortTh } from "../../core/SortTh";
+import { HelpTh, SortTh } from "../../core/SortTh";
 import { useSort, type SortState } from "../../core/sort";
 import { SCREEN, useMaxWidth } from "../../core/screen";
 import { useSlot } from "../../core/slots";
 import { useRemembered } from "../../core/useDraft";
 import { RowAction, Table } from "../../core/ui";
 import { statusIcons, type GridLookups } from "./areaColumns";
+import { columnHelp } from "./columnHelp";
 import { compactColumn, compactColumnIds, type CompactColumnId, type Known } from "./compactColumns";
 import { EditLine, LineFacts } from "./LineDetail";
 import { lineState } from "./lineState";
@@ -27,9 +28,9 @@ const WIDTH: Record<CompactColumnId, string> = {
   item: "",
   brand: "11%",
   model: "11%",
-  "estimate.quantity": "64px",
+  "estimate.quantity": "80px",
   "estimate.outflow": "118px",
-  "actual.quantity": "64px",
+  "actual.quantity": "80px",
   "actual.outflow": "118px",
   state: "170px",
 };
@@ -94,11 +95,11 @@ export function CompactBudget({ areaCode, projects, lookups, canEdit, closed, on
   );
 }
 
-/** The one heading of all the projects: the name of each phase over its columns, and every column can be sorted by. */
+/** The one heading of all the projects: the name of each phase over its columns; every column can be sorted by, and says what it is. */
 function CompactHeading({ ids, sort }: { ids: CompactColumnId[]; sort: { state: SortState | null; toggle: (key: string) => void } }) {
   const first = (id: CompactColumnId, i: number) => compactColumn(id).phase !== undefined && compactColumn(ids[i - 1] ?? id).phase !== compactColumn(id).phase;
   const heading = (id: CompactColumnId, i: number, rowSpan?: number) => (
-    <SortTh key={id} sort={sort} by={id} rowSpan={rowSpan} className={[compactColumn(id).num && "num", first(id, i) && "group-start"].filter(Boolean).join(" ") || undefined}>
+    <SortTh key={id} sort={sort} by={id} rowSpan={rowSpan} help={columnHelp(id.replace(/^(estimate|actual)\./, ""), compactColumn(id).phase)} className={[compactColumn(id).num && "num", first(id, i) && "group-start"].filter(Boolean).join(" ") || undefined}>
       {compactColumn(id).header}
     </SortTh>
   );
@@ -110,7 +111,11 @@ function CompactHeading({ ids, sort }: { ids: CompactColumnId[]; sort: { state: 
           const { phase } = compactColumn(id);
           if (!phase) return heading(id, i, 2);
           if (!first(id, i)) return null;
-          return <th key={id} colSpan={ids.filter((other) => compactColumn(other).phase === phase).length} className="group-start">{PHASE_NAME[phase]}</th>;
+          return (
+            <HelpTh key={id} colSpan={ids.filter((other) => compactColumn(other).phase === phase).length} className={`phase-${phase} group-start`} help={columnHelp(PHASE_NAME[phase])}>
+              {PHASE_NAME[phase]}
+            </HelpTh>
+          );
         })}
       </tr>
       <tr>{ids.map((id, i) => (compactColumn(id).phase ? heading(id, i) : null))}</tr>

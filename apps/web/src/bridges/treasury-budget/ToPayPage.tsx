@@ -57,7 +57,8 @@ export function ToPayPage() {
   const [paying, setPaying] = useRemembered<Paying | null>("to-pay:pay", null, (p) => (p ? `pay:${p.lineIds.join(",")}` : null));
   const [grouping, setGrouping] = useRemembered<Grouping | null>("to-pay:grouping", null, (g) => (g ? `order:${g.how}` : null));
   const [picked, setPicked] = useState<number[]>([]);
-  const [opened, setOpened] = useState<number[]>([]);
+  // the orders start open, so that the lines put together show inside their order; these are the ones that were closed
+  const [shut, setShut] = useState<number[]>([]);
   // the two lists of the treasury, as tabs: back on the payments to tie only while a link to lines is half written
   const [remembered, setRemembered] = useRemembered<"pay" | "tie">("to-pay:list", "pay", (l) => (l === "tie" ? "pay-lines:*" : null));
   const [params, setParams] = useSearchParams();
@@ -123,13 +124,13 @@ export function ToPayPage() {
     if (window.confirm(`Ungroup the order "${order.item}"? Its lines stay in TO PAY, each on its own.`)) void act(() => treasuryBudgetApi.deleteOrder(order.orderId));
   };
   const rename = (order: OrderRow, name: string) => name !== "" && void act(() => treasuryBudgetApi.updateOrder(order.orderId, { name }));
-  // an order is open when it was opened, or when one of its lines is being paid (coming back to the page, its panel shows)
-  const isOpen = (order: OrderRow) => opened.includes(order.orderId) || order.lines.some((l) => l.lineId === payingLine);
-  const toggleOpen = (order: OrderRow) => setOpened(isOpen(order) ? opened.filter((id) => id !== order.orderId) : [...opened, order.orderId]);
+  // an order is open unless it was closed, and when one of its lines is being paid (coming back to the page, its panel shows)
+  const isOpen = (order: OrderRow) => !shut.includes(order.orderId) || order.lines.some((l) => l.lineId === payingLine);
+  const toggleOpen = (order: OrderRow) => setShut(isOpen(order) ? [...shut, order.orderId] : shut.filter((id) => id !== order.orderId));
 
-  const lineRow = (row: ToPayRow, inOrder: boolean) => (
+  const lineRow = (row: ToPayRow, inOrder: boolean, last = false) => (
     <Fragment key={row.lineId}>
-      <tr className={[inOrder ? "order-line" : "", payingLine === row.lineId ? "row-selected" : ""].filter(Boolean).join(" ") || undefined}>
+      <tr className={[inOrder ? "order-line" : "", inOrder && last ? "last" : "", payingLine === row.lineId ? "row-selected" : ""].filter(Boolean).join(" ") || undefined}>
         <td><input type="checkbox" aria-label={`Tick ${row.item}`} checked={picked.includes(row.lineId)} disabled={!mayPay(row) && !mayGroup(row)} onChange={(e) => tick([row.lineId], e.target.checked)} /></td>
         <td className="cell-title">{row.item}{row.category && <div className="muted">{row.category}</div>}</td>
         <td>{row.projectName}<div className="muted">{row.areaName}{allSeasons ? ` · ${row.seasonName}` : ""}</div></td>
@@ -206,7 +207,7 @@ export function ToPayPage() {
           </td>
         </tr>
         {payOrder?.id === order.orderId && payAction()}
-        {open && order.lines.map((line) => lineRow(line, true))}
+        {open && order.lines.map((line, i) => lineRow(line, true, i === order.lines.length - 1))}
       </Fragment>
     );
   };
@@ -282,10 +283,10 @@ export function ToPayPage() {
             )}
 
             <TableBox title="To pay" cards>
-              <Table className="phone-cards">
+              <Table className="phone-cards dense">
                 <thead>
                   <tr>
-                    <th />
+                    <th className="tick-cell" />
                     <SortTh sort={sort} by="item">LINE</SortTh>
                     <SortTh sort={sort} by="project">PROJECT</SortTh>
                     <SortTh sort={sort} by="supplier">BOUGHT FROM</SortTh>

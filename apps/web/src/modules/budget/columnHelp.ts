@@ -1,6 +1,6 @@
 import type { Phase } from "../../core/calcTypes";
 
-// What each column of the budget grid says when the pointer rests on its heading. The words follow the team's guide to the
+// What each column of the budget (the grid and the compact view) says when the pointer rests on its heading. The words follow the team's guide to the
 // budget (docs.eagletrt.it, "Budget"); the columns the old sheet did not have (CAR, GROSS UNIT COST, ALSO FROM, VAT %, ARRIVED
 // and the icons) are described from how the site works. docs/come-funziona.md
 
@@ -39,6 +39,8 @@ const HELP: Record<string, Help> = {
   },
   purchaseDate: { estimate: "The day you plan to buy the item.", actual: "The day the item was bought." },
   arrivalDate: { estimate: "The day you expect the item to be delivered.", actual: "The day the last of the item arrived: filled in from the arrivals registered in PENDING, once everything bought has arrived. Calculated." },
+  state:
+    "Where the line stands.\nPlanned: not bought yet (no ACTUAL quantity).\nTo pay, Part paid, Paid: whether the team has paid its part, as in TO PAY; nothing when a sponsor pays all of it.\nPending, Partial, Arrived, Too many: how much of what was bought has arrived, as in PENDING.",
   arrival: "How much of what was bought has arrived. The inventory counts it: PENDING shows what is still to come.",
 };
 

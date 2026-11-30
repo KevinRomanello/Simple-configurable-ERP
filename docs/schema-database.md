@@ -442,6 +442,7 @@ erDiagram
     text action "insert, update, delete"
     jsonb before
     jsonb after
+    bigint change_id "il salvataggio (Ctrl+Z)"
   }
   category {
     integer id PK
@@ -491,7 +492,7 @@ erDiagram
 ```
 
 - `user_area` serve solo ai `pm`; `app_user` non si cancella (si **disattiva**), così lo storico continua a puntare a una persona.
-- `audit_log` **non ha chiavi esterne di proposito**: lo storico deve sopravvivere a tutto, anche a una riga cancellata o a una persona rimossa. `actor_id` vuoto = non una persona collegata (il seed, l'importer). Lo scrivono dei **trigger** del database nella stessa transazione della modifica: una modifica e la sua storia non possono divergere.
+- `audit_log` **non ha chiavi esterne di proposito**: lo storico deve sopravvivere a tutto, anche a una riga cancellata o a una persona rimossa. `actor_id` vuoto = non una persona collegata (il seed, l'importer). Lo scrivono dei **trigger** del database nella stessa transazione della modifica: una modifica e la sua storia non possono divergere. `change_id` (migrazione `0044`, con indice) è il numero del **salvataggio** a cui la riga appartiene, preso dalla sequenza `change_seq`: le righe con lo stesso numero si annullano insieme con Ctrl+Z; vuoto per le scritture che non si annullano e per quelle fuori dall'API ([accesso-e-storico.md](accesso-e-storico.md), §8.4).
 - `setting` ha **una sola riga** (controllo `id = 1`).
 
 ## 6bis. Anagrafiche (REGISTRY)
@@ -587,6 +588,7 @@ Alcuni elenchi si scrivono **come testo** nelle altre tabelle e si controllano n
 | `stock_movement.location`, `to_location` | il **codice** del posto (`s1-r2`) | `location.code` (non cambia mai) |
 | `audit_log.actor_id` | chi ha scritto | `app_user.id` (nessuna chiave) |
 | `audit_log.table_name` + `row_id` | quale riga è cambiata | qualunque tabella |
+| `audit_log.change_id` | il salvataggio di cui fa parte | `change_seq` (nessuna chiave) |
 | `cash_opening.year` + `account` | l'anno e il conto del saldo | gli anni e i conti dei movimenti |
 | `reg_record.data`, `reg_view.config`, `reg_table.access`, `reg_field.options` | id di campi, viste, tabelle, webhook | `reg_field.id`, `reg_view.id`, `reg_table.id`, `reg_webhook.id` (anagrafiche.md, §3) |
 

@@ -11,7 +11,7 @@ Sette richieste dell'utente:
 | C | **Cancellare un inflow** di CASH FLOW scegliendo da dove: EXPECTED, ACTUAL, registro di cassa | piccolo-medio — **fatta** (26 novembre 2026) |
 | D | **TO PAY** visibile a chi tiene il budget, e gli **ordini** (più righe comprate in un solo ordine) | medio-grande — **fatta** (27 novembre 2026, in tre tappe: server, sito, chiusura) |
 | E | **Non perdere quello che si sta scrivendo** quando si cambia pagina (bozze) | medio — **fatta** (26 novembre 2026, in due passi: E1 la base e i form più usati, E2 tutti gli altri) |
-| F | **Ctrl+Z** (annulla) e Ctrl+Shift+Z (rifai) | grande |
+| F | **Ctrl+Z** (annulla) e Ctrl+Shift+Z (rifai) | grande — **tappa 1 fatta** (30 novembre 2026: il numero di ogni salvataggio); restano annullare nel server (2), il sito (3) e la chiusura (4) |
 | G | **I moduli**: budget, tesoreria, inventario e anagrafiche spegnibili, che si parlano solo con «API come funzioni». Design a parte: [moduli-architettura.md](moduli-architettura.md) (ADR-2) | molto grande, a passi — **fatta**: G0–G8 (26–27 novembre 2026) |
 
 **Ordine consigliato: A → B → C → E → G → D → F.**
@@ -213,6 +213,20 @@ In `architecture.test.ts`: ogni file che contiene `<FormPanel` o `<form` deve us
 ---
 
 ## 6. Fase F — Ctrl+Z (annulla e rifai)
+
+### 6.0 Stato e decisioni (30 novembre 2026)
+
+**Il piano approvato**, in quattro tappe: (1) il numero di ogni salvataggio, (2) annullare e rifare nel server, (3) il sito, (4) la chiusura (giro nel browser, documenti stabili). **Prima F, poi G9** (decisione dell'utente).
+
+**Cosa cambia rispetto al design qui sotto, dopo la fase G:**
+- `changes` sta nel **nucleo** (`platform/changes/`), non in `modules/`: è sempre acceso e non conosce nessun modulo, come lo storico e gli interruttori;
+- le regole di annullamento sono una **dichiarazione dei contratti** (`undoRules`), come `auditLabels` e `permissionRules`, lette in `wiring.ts`; la tabella del §6.6 si riparte fra moduli e ponti, che riusano i controlli che i loro servizi fanno già (un controllo chiuso dentro un servizio diventa una funzione);
+- **un modulo spento** si gestisce in un modo solo: un annullamento che tocca una tabella di un modulo (o di un ponte) spento risponde 404 come le sue API; il proprietario di una tabella è quello di `architecture.map.ts`;
+- le tabelle con lo storico sono **49**, non 41 (in più `category_voce`, `inflow_receipt`, `purchase_order`, `order_line`, `receipt_line`, `movement_project`, `item_make_project`, `user_flag`, `app_module`).
+
+**Decisioni dell'utente sul piano:** annullare la cancellazione di un pezzo lo rimette con tutto ciò che è nello storico, ma **non le foto né i file delle schede dati** (non sono nello storico, e non si sa nemmeno se c'erano): il messaggio lo dice («pictures and data sheet files do not come back»).
+
+**Tappa 1, fatta** ([accesso-e-storico.md](accesso-e-storico.md), §8.4; [collaudo.md](collaudo.md)): sequenza, colonna e `audit_row()` (migrazione `0044`), il numero in `runWrite` nella stessa istruzione dell'attore, l'intestazione `X-Change-Ids`, le scritture che non si annullano. In più rispetto al §6.4: il numero c'è solo se la transazione ha cambiato qualcosa; i moduli pubblici e il legame dei ruoli non si annullano; l'import da NocoDB, che scrive con le funzioni normali del registro, gira dentro `withoutUndo`.
 
 ### 6.1 Cosa vede l'utente
 

@@ -178,6 +178,23 @@ Non sa *perché* è stato modificato, vede solo i valori. Per un bilancio basta.
 - Pagina **History**: tabella con filtro per tipo di dato e "Load older changes". Gli inserimenti e le cancellazioni mostrano i campi in un blocco apribile.
 - Limiti noti: i numeri passano da JSON, quindi sono numeri e non stringhe esatte (per leggere, non per calcolare); i campi di collegamento mostrano l'id (`fund_id: 3`) e non il nome; non c'è ancora il filtro per persona nella pagina (l'API lo ha: `actorId`).
 
+### 8.4 Il numero del salvataggio (fase F, Ctrl+Z: tappa 1, 30 novembre 2026)
+
+Per annullare con Ctrl+Z ([design-prossimi-lavori.md](design-prossimi-lavori.md), §6) lo storico deve sapere quali righe sono **un salvataggio**: una cella del budget può toccare la riga, le sue cifre e i suoi fondi, e Ctrl+Z le rimette tutte insieme.
+
+- **Il numero**: una sequenza, `change_seq`, e la colonna `audit_log.change_id` (con indice), migrazione `0044_change_ids.sql`. `runWrite` (`apps/api/src/core/tx.ts`), all'inizio della transazione, prende un numero dalla sequenza e lo dice al database **nella stessa istruzione** che dice chi scrive (`set_config('app.change_id', nextval('change_seq')::text, true)`): nessuna query in più. `audit_row()` (riscritta nella stessa migrazione, sempre con i diritti del proprietario) lo scrive su ogni riga dello storico della transazione. Una sequenza e non il numero della transazione di Postgres: la sequenza si salva e si ripristina con il backup.
+- **La risposta lo dice**: ogni richiesta che scrive (POST, PUT, PATCH, DELETE) e va a buon fine risponde con l'intestazione **`X-Change-Ids: 12`** (più numeri separati da virgola se ha fatto più transazioni; `apps/api/src/core/changes.ts`, agganciato in `app.ts`). Un numero c'è solo dopo il commit e solo se la transazione ha cambiato qualcosa (una riga dello storico con quel numero): un salvataggio vuoto non avrebbe niente da annullare. Le letture e le richieste rifiutate non hanno l'intestazione. Il sito la legge per sapere cosa annullare (tappa 3); il proxy dell'IT non deve toglierla ([rilascio.md](rilascio.md)).
+- **Le scritture che non si annullano** non prendono il numero (`runWrite(actor, fn, { undoable: false })`), e le loro righe dello storico hanno `change_id` vuoto:
+  - le **foto** dei pezzi e le **schede dati** (i file non sono nello storico: Ctrl+Z non potrebbe rimetterli), e i **file** caricati in un campo delle anagrafiche;
+  - le **chiavi dei servizi** (rimettere una chiave revocata è una questione di sicurezza);
+  - **il legame con le anagrafiche per i ruoli** (Settings › Registry), che cambia gli account;
+  - gli **import**: il registro dall'Excel, le anagrafiche da CSV, Excel e JSON (`registryWrite` con origine `import`), e da NocoDB, che scrive con le funzioni normali del registro e per questo gira tutto dentro `withoutUndo` (`core/changes.ts`: dentro, nessuna scrittura prende il numero);
+  - i **moduli pubblici** compilati (origine `form:`), il seed;
+  - fuori da `runWrite`, e quindi senza numero, ci sono già il login (l'account creato al primo accesso), la sincronizzazione dei ruoli quando cambia un record e le scritture fatte a mano o dagli strumenti.
+- **Permessi**: l'utente dell'API (`erp_app`) ha `USAGE` sulla sequenza (`db:roles`, `src/db/app-role.ts`); lo storico resta per lui solo da leggere.
+- **Prove**: `apps/api/src/core/changes.routes.test.ts` (il numero nella risposta e su ogni riga di un salvataggio, uno nuovo per ogni salvataggio; niente intestazione per una lettura, una scrittura rifiutata o una che non cambia niente; niente numero per chiave, foto, tabella da CSV e dentro `withoutUndo`).
+- **Il resto della fase F** (annullare, rifare, i tasti nel sito) è nelle tappe 2–4 del §6 di [design-prossimi-lavori.md](design-prossimi-lavori.md).
+
 ## 9. Cosa è fatto e cosa aspetta
 
 | Fatto | In sospeso |

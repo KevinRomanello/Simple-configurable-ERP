@@ -36,6 +36,10 @@ export async function ensureAppRole(owner: Database, role: string, password: str
         if to_regclass('public.audit_log') is not null then
           execute format('revoke insert, update, delete on public.audit_log from %I', app);
         end if;
+        -- the numbers of the saves (Ctrl+Z): the API takes one at the start of a write that can be undone (migration 0044)
+        if to_regclass('public.change_seq') is not null then
+          execute format('grant usage on sequence public.change_seq to %I', app);
+        end if;
       end
       $$
     `);

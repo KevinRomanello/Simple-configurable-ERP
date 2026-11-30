@@ -3,6 +3,7 @@ import Fastify, { type FastifyPluginAsync } from "fastify";
 import { ZodError } from "zod";
 import { loadAuthConfig, type AuthConfig } from "./core/auth-config";
 import { env } from "./core/env";
+import { addChangeIds } from "./core/changes";
 import { AppError, badValueMessage, postgresCode, retryMessage } from "./core/errors";
 import { addSecurity, DEFAULT_RATE_LIMITS, type RateLimits } from "./core/security";
 // what the modules and the bridges answer to the core and to each other: every contract, read once (wiring.ts)
@@ -83,6 +84,7 @@ export function buildApp(options: AppOptions = {}) {
       addAuthHook(api, config); // before any route, so every route below is protected
       addSeasonHook(api); // the season chosen in the menu, for every route below
       addModuleGate(api); // the modules an admin turned off do not answer (docs/moduli.md)
+      addChangeIds(api); // a write answers with the numbers of its saves, for Ctrl+Z (docs/accesso-e-storico.md, §8.4)
       await api.register(healthRoutes);
       await api.register(authRoutes, { config, google });
       await api.register(usersRoutes);

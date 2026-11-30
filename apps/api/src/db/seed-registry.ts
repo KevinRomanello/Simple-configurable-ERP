@@ -80,7 +80,7 @@ await userStorage.run(admin, async () => {
   if (remove) {
     // all the demonstration tables at once: they link to each other, and their fields, views, records, links
     // and files go with them (the settings of the registry let go of them by themselves: on delete set null)
-    await runWrite(admin, (tx) => tx.delete(regTable).where(inArray(sql`lower(${regTable.name})`, DEMO_TABLES.map((n) => n.toLowerCase()))));
+    await runWrite(admin, (tx) => tx.delete(regTable).where(inArray(sql`lower(${regTable.name})`, DEMO_TABLES.map((n) => n.toLowerCase()))), { undoable: false });
     console.log("The demonstration registry is gone.");
     return;
   }

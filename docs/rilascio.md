@@ -210,3 +210,11 @@ Quello che va saputo:
 6. **I dati veri.** L'import da NocoDB non è stato fatto (il team ha detto «non ora»): in produzione le anagrafiche cominciano vuote. Se si porta in produzione una **copia del database di sviluppo** (§3, punto 3), arrivano anche le sue prove (le tabelle delle anagrafiche di prova, gli articoli di dimostrazione): meglio partire da un database vuoto, o dalla copia di quello vero.
 7. **Il segreto di firma dei link personali dei moduli** è nel database (`app_secret`, creato la prima volta che serve; i webhook hanno ognuno il suo segreto nella propria riga): un ripristino da copia lo porta con sé, e ricrearlo da zero rende non validi i link già mandati.
 
+
+## 10. Dalla fase F in poi: Ctrl+Z (30 novembre 2026)
+
+**La procedura è la stessa** e non c'è nessuna variabile nuova. Va saputo:
+
+1. **La migrazione `0044`** aggiunge la sequenza `change_seq` e la colonna `audit_log.change_id`, e riscrive la funzione dello storico (`audit_row()`). È solo un'aggiunta: i dati non cambiano.
+2. **`db:roles` deve girare dopo la migrazione** (lo fa `setup`): dà all'utente dell'API la sequenza. **Senza, ogni scrittura fallisce.** Se `setup` si ferma e si danno i permessi a mano, il comando di [ruolo-database-setup.md](ruolo-database-setup.md) (§4, punto 2) ha anche la riga della sequenza.
+3. **L'intestazione `X-Change-Ids`**: ogni scrittura riuscita la mette nella risposta, con i numeri dei salvataggi che Ctrl+Z userà ([accesso-e-storico.md](accesso-e-storico.md), §8.4). Caddy la lascia passare com'è; **il proxy dell'IT non deve toglierla** (da verificare al primo rilascio con la fase F: nella scheda Rete del browser, una scrittura deve averla).

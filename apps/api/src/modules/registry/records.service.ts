@@ -387,7 +387,7 @@ export async function uploadFile(tableRef: string | number, recordId: number, fi
   await registryWrite(actor, "api", async (w) => {
     const [file] = await w.tx.insert(regFile).values({ recordId, fieldId: field.id, name, mime, sizeBytes: bytes.length, data: bytes, uploadedBy: actor.id }).returning({ id: regFile.id });
     await saveRecords(w, table.id, [{ id: recordId, values: new Map([[field.id, [...current, file!.id]]]) }]);
-  });
+  }, { undoable: false }); // the file is not in the history: Ctrl+Z could not take it away cleanly
   return (await reread(table.id, [recordId]))[0];
 }
 

@@ -223,7 +223,7 @@
   padding: var(--space-l) var(--space-xl) var(--space-4xl);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xl);
+  gap: var(--space-xl);
 }
 /* The top of a page (components/ui/PageHeader.tsx): one row with the title and its ⓘ at the left and the commands at the right
    (the main one last), then the tabs of the page and a notice that stays in sight, close together. */
@@ -231,6 +231,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-m);
+  padding-bottom: var(--space-m);
+  border-bottom: 1px solid var(--stroke-sub);
+}
+/* the tabs have a line of their own */
+.page-top:has(> .tabs) {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 .page-header {
   display: flex;
@@ -309,6 +316,22 @@
 .info-pop:focus {
   outline: none;
 }
+/* what a heading is, when the pointer rests on it (core/ui/HoverTip.tsx): like the popups of the grid */
+.hover-tip {
+  position: fixed;
+  z-index: 70;
+  max-width: min(460px, calc(100vw - 16px));
+  padding: var(--space-xs) var(--space-s);
+  border: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-s);
+  background: var(--bg-null);
+  color: var(--text-strong);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-line;
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
 .info-pop p + p {
   margin-top: var(--space-xs);
 }
@@ -365,7 +388,7 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xl);
+  gap: var(--space-xl);
 }
 .stack.tight {
   gap: var(--space-m);
@@ -665,14 +688,12 @@ textarea.input {
   gap: var(--space-m);
   min-width: 0;
 }
-.panel ~ .panel {
-  padding-top: var(--space-2xl);
-  border-top: 1px solid var(--stroke-soft);
-}
-/* the space of the page already parts a section from the one before: the line goes in the middle of it */
-.main > .panel ~ .panel,
-.stack > .panel ~ .panel {
-  margin-top: calc(-1 * var(--space-m));
+/* The areas of a page are parted by a fine line, one rule for every page: under its title, after the figures, between one section and
+   the next. The line is in the middle of the space between them. A form that is open (.form-panel) has its own ground instead. */
+.panel ~ .panel,
+.main > :is(.cards, .panel, .projects, .stack) ~ :is(.panel:not(.form-panel), .projects, .stack) {
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--stroke-sub);
 }
 /* sections side by side (EXPECTED and ACTUAL of CASH FLOW) start at the same height: the line is only for one under the other */
 .two-columns > .panel ~ .panel {
@@ -698,10 +719,6 @@ textarea.input {
   border-radius: var(--radius-m);
   background: var(--bg-soft);
 }
-.panel.form-panel ~ .panel,
-.panel ~ .panel.form-panel {
-  margin-top: 0;
-}
 .panel.form-panel .input:not(:focus) {
   border-color: var(--stroke-sub);
 }
@@ -710,7 +727,7 @@ textarea.input {
   flex-direction: column;
   gap: var(--space-s);
   padding-top: var(--space-m);
-  border-top: 1px solid var(--stroke-soft);
+  border-top: 1px solid var(--stroke-sub);
 }
 .panel-head {
   display: flex;
@@ -862,9 +879,6 @@ textarea.input {
   grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
   gap: var(--space-2xl);
   align-items: start;
-}
-.home > .stack > .panel ~ .panel {
-  margin-top: calc(-1 * var(--space-m));
 }
 .home > * {
   min-width: 0;
@@ -1037,20 +1051,47 @@ textarea.input {
   position: sticky;
   top: 0;
   z-index: 4;
+  background: var(--bg-weak); /* the page, behind the round corners */
 }
 /* on a tablet the bar of the menu is at the top of the window: the heading stops under it */
 .shell.compact .data-table.compact thead {
   top: 56px;
 }
+/* its own band, darker than the headings of the projects, with the lines of the columns under it */
 .data-table.compact th {
   position: relative;
   top: auto;
+  padding: 6px var(--space-s);
   border: 0;
-  background: var(--bg-weak);
-}
-.data-table.compact thead tr:last-child > th,
-.data-table.compact th[rowspan] {
+  border-right: 1px solid var(--stroke-strong);
   border-bottom: 1px solid var(--stroke-strong);
+  background: var(--bg-sub);
+  color: var(--text-strong);
+  vertical-align: middle;
+}
+.data-table.compact thead tr:first-child > th {
+  border-top: 1px solid var(--stroke-strong);
+}
+.data-table.compact thead tr:first-child > th:first-child {
+  border-left: 1px solid var(--stroke-strong);
+  border-top-left-radius: var(--radius-m);
+  border-bottom-left-radius: var(--radius-m);
+  border-right: 0;
+}
+.data-table.compact thead tr:first-child > th:last-child {
+  border-top-right-radius: var(--radius-m);
+  border-bottom-right-radius: var(--radius-m);
+}
+/* the name of a phase is a band over its columns, ACTUAL in the tint it has in the grid */
+.data-table.compact th[colspan] {
+  text-align: center;
+}
+.data-table.compact th.phase-actual {
+  background: var(--total-bg);
+  color: var(--total-fg);
+}
+.data-table.compact th .faint {
+  opacity: 0.55;
 }
 .data-table.compact td {
   border: 0;
@@ -1073,11 +1114,17 @@ textarea.input {
 .data-table.compact tbody tr:last-child > td {
   border-bottom: 1px solid var(--stroke-sub);
 }
-.data-table.compact tr.gap > td,
-.data-table.compact tbody tr.gap:hover > td {
+.data-table.compact tr.gap > td {
   height: var(--space-m);
   padding: 0;
   border: 0;
+}
+.data-table.compact tbody:first-of-type > tr.gap > td {
+  height: var(--space-xs);
+}
+/* the space between two projects is not a row: nothing happens when the pointer is on it */
+.data-table.compact tbody tr.gap > td,
+.data-table.compact tbody tr.gap:hover > td {
   background: none;
 }
 .data-table.compact tr.project-row > td,
@@ -1098,9 +1145,6 @@ textarea.input {
 }
 .line-row {
   cursor: pointer;
-}
-.data-table.compact tr.row-selected > td {
-  background: color-mix(in srgb, var(--primary-default) 18%, var(--bg-null));
 }
 .data-table.compact .line-arrow {
   padding: 0 var(--space-2xs);
@@ -1560,17 +1604,56 @@ textarea.input {
   color: var(--text-strong);
   font-weight: 700;
 }
-/* a row that opens to show the rows in it (an order of TO PAY): a light ground; the rows in it are indented under its name */
+/* A row that holds others (an order of TO PAY) and the rows in it: the order on a ground of its own, its lines a step to the right, each
+   hanging from it by a branch, like the files of a folder. The tick of a line moves with it. */
 .data-table tr.order-row > td {
-  background: var(--bg-weak);
+  background: var(--bg-soft);
 }
 .order-title {
   display: inline-flex;
   align-items: flex-start;
   gap: var(--space-2xs);
 }
-.data-table tr.order-line > td.cell-title {
-  padding-left: calc(var(--space-s) + 32px + var(--space-2xs)); /* under the name, after the arrow (an .icon-btn is 32px) */
+.data-table .tick-cell {
+  width: 56px;
+}
+/* many columns and buttons in a row (TO PAY): less room inside the cells, so that the whole row stays in sight on a laptop */
+.data-table.dense th,
+.data-table.dense td {
+  padding-inline: var(--space-xs);
+}
+@media (min-width: 600px) {
+  .data-table tr.order-line > td:first-child:not(.cell-title) {
+    padding-left: 32px;
+  }
+  .data-table tr.order-line > td.cell-title {
+    position: relative;
+    padding-left: 60px;
+  }
+  /* the branch: down from the arrow of the order (the middle of its 32 px button), then to the line; the last one stops there */
+  .data-table tr.order-line > td.cell-title::before,
+  .data-table tr.order-line > td.cell-title::after {
+    content: "";
+    position: absolute;
+    left: 28px;
+  }
+  .data-table tr.order-line > td.cell-title::before {
+    top: -1px;
+    bottom: -1px;
+    border-left: 2px solid var(--stroke-strong);
+  }
+  .data-table tr.order-line.last > td.cell-title::before {
+    bottom: 50%;
+  }
+  .data-table tr.order-line > td.cell-title::after {
+    top: 50%;
+    width: 22px;
+    border-top: 2px solid var(--stroke-strong);
+  }
+  /* where the order ends */
+  .data-table tr.order-line.last > td {
+    border-bottom-color: var(--stroke-strong);
+  }
 }
 /* several buttons in one cell, side by side */
 .cell-buttons {
@@ -1937,6 +2020,8 @@ a.chip {
   gap: var(--space-l);
   align-items: flex-start;
   flex-wrap: wrap;
+  padding-bottom: var(--space-l);
+  border-bottom: 1px solid var(--stroke-sub);
 }
 .item-head > .download {
   margin-left: auto;
@@ -2369,10 +2454,11 @@ body.no-scroll {
   }
   .main {
     padding: var(--space-l) var(--space-m) var(--space-3xl);
-    gap: var(--space-xl);
+    gap: var(--space-l);
   }
-  .panel ~ .panel {
-    padding-top: var(--space-xl);
+  .panel ~ .panel,
+  .main > :is(.cards, .panel, .projects, .stack) ~ :is(.panel:not(.form-panel), .projects, .stack) {
+    padding-top: var(--space-l);
   }
 }
 
@@ -2484,8 +2570,16 @@ body.no-scroll {
   .data-table.phone-cards tr:last-child {
     margin-bottom: 0;
   }
+  /* the whole card has the ground of its row, not each value in it */
   .data-table.phone-cards tr.order-row {
-    background: var(--bg-weak);
+    background: var(--bg-soft);
+  }
+  .data-table.phone-cards tbody tr.row-selected {
+    background: color-mix(in srgb, var(--primary-default) 18%, var(--bg-null));
+  }
+  .data-table.phone-cards tr.order-row > td,
+  .data-table.phone-cards tbody tr.row-selected > td:not(.cell-negative, .cell-positive, .cell-warning) {
+    background: none;
   }
   .data-table.phone-cards tr.order-line {
     margin-left: var(--space-m);
@@ -2819,9 +2913,10 @@ div.ra-under .ra-under-box {
 .data-table td .ra .field input.input.wide {
   width: 100%;
 }
-/* the row an action is open for: a tint of the yellow, the same family as the rows that sum up */
-tr.row-selected > td,
-.data-table tbody tr.row-selected:hover > td {
+/* the row an action is open for: a tint of the yellow, on all its cells (also the ones that sum up, which have a ground of their own); only
+   a colour that says something about the cell stays */
+.data-table tbody tr.row-selected > td:not(.cell-negative, .cell-positive, .cell-warning),
+.data-table tbody tr.row-selected:hover > td:not(.cell-negative, .cell-positive, .cell-warning) {
   background: color-mix(in srgb, var(--primary-default) 18%, var(--bg-null));
 }
 /* A: a dialog */

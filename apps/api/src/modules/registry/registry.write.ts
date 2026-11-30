@@ -5,7 +5,7 @@ import {
 } from "@erp/registry";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { conflict, invalid, notFound } from "../../core/errors";
-import { runWrite, type Tx } from "../../core/tx";
+import { runWrite, type Tx, type WriteOptions } from "../../core/tx";
 import { db } from "../../db/client";
 import { regFile, regLink, regRecord, regTable, regWebhook, regWebhookLog } from "../../db/schema/registry";
 import type { User } from "../../platform/auth/auth.service";
@@ -77,9 +77,10 @@ export interface Writer {
 
 /**
  * Runs `fn` in one transaction as `actor` (null: somebody filling in a public form), lets the listeners see
- * the change before it is saved, and calls the webhooks once it is.
+ * the change before it is saved, and calls the webhooks once it is. Imports and forms are not undone with
+ * Ctrl+Z (docs/accesso-e-storico.md, §8.4); a write that keeps a file says so with `options`.
  */
-export async function registryWrite<T>(actor: User | null, source: string, fn: (w: Writer) => Promise<T>): Promise<T> {
+export async function registryWrite<T>(actor: User | null, source: string, fn: (w: Writer) => Promise<T>, options: WriteOptions = {}): Promise<T> {
   const deliveries: Delivery[] = [];
   const run = async (tx: Tx) => {
     const w: Writer = { tx, actor, source, touched: new Set(), deliveries };
@@ -87,7 +88,8 @@ export async function registryWrite<T>(actor: User | null, source: string, fn: (
     if (w.touched.size > 0) for (const listener of listeners) await listener(tx, { tableIds: [...w.touched] });
     return result;
   };
-  const result = actor ? await runWrite(actor, run) : await db.transaction(run);
+  const undoable = options.undoable ?? !(source === "import" || source.startsWith("form:"));
+  const result = actor ? await runWrite(actor, run, { undoable }) : await db.transaction(run);
   for (const d of deliveries) void deliver(d);
   return result;
 }

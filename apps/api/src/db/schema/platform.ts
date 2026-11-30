@@ -12,6 +12,7 @@ import {
   jsonb,
   numeric,
   pgEnum,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -145,11 +146,16 @@ export const userArea = pgTable(
   (t) => [unique("user_area_user_area_uq").on(t.userId, t.areaId), index("user_area_area").on(t.areaId)],
 );
 
+/** The numbers of the saves (Ctrl+Z, docs/accesso-e-storico.md, §8.4): each write transaction of the API that can be undone takes one. */
+export const changeSeq = pgSequence("change_seq");
+
 /**
  * Who changed what. Rows are written by a trigger (see the "audit_triggers" migration) in the
  * same transaction as the change, so a change and its history can never disagree. `actor_id` has
  * no foreign key on purpose: the history must outlive anything. Null actor = not a signed-in
- * person (the seed, the importer).
+ * person (the seed, the importer). `change_id` is the number of the save the row belongs to, taken
+ * by `runWrite` from `change_seq` (migration 0044): the rows of one save are undone together. Null
+ * for a write that cannot be undone (an import, a token) and for writes outside the API.
  */
 export const auditLog = pgTable(
   "audit_log",
@@ -162,11 +168,13 @@ export const auditLog = pgTable(
     action: text().notNull(),
     before: jsonb(),
     after: jsonb(),
+    changeId: bigint({ mode: "number" }),
   },
   (t) => [
     check("audit_log_action", sql`${t.action} in ('insert', 'update', 'delete')`),
     index("audit_log_table_row").on(t.tableName, t.rowId),
     index("audit_log_at").on(t.at),
+    index("audit_log_change").on(t.changeId),
   ],
 );
 

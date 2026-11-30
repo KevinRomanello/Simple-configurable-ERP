@@ -1,4 +1,5 @@
 import { BARCODE_FORMATS, DURATION_FORMATS, fromText, normalizeValue, textOf, type DurationFormat, type FieldType, type FieldOptions, type RollupFn } from "@erp/registry";
+import { withoutUndo } from "../../core/changes";
 import { db } from "../../db/client";
 import { appUser } from "../../db/schema/platform";
 import { regFile } from "../../db/schema/registry";
@@ -141,6 +142,11 @@ function linkedIds(raw: unknown): string[] {
 }
 
 export async function importFromNocodb(options: NocoImportOptions): Promise<NocoImportReport> {
+  // an import is not undone with Ctrl+Z (docs/accesso-e-storico.md, §8.4), and this one writes with the functions of the registry
+  return withoutUndo(() => importWith(options));
+}
+
+async function importWith(options: NocoImportOptions): Promise<NocoImportReport> {
   const actor = await getCurrentUser();
   requireAdmin(actor);
   const log = options.log ?? (() => undefined);

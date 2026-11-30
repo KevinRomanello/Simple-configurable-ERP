@@ -273,124 +273,126 @@ export function CashRegisterPage() {
         <MoneyCard caption="Totale (cassa + banca)" cents={data.total.closing} />
       </Cards>
 
-      <div className="inline-form" role="search" aria-label="Find in the register">
-        <Field label="Search" htmlFor="register-search" className="grow">
-          <input id="register-search" className="input small" placeholder="Descrizione" value={text} onChange={(e) => setText(e.target.value)} />
-        </Field>
-        <Field label="Conto" className="fit">
-          <Chips label="Conto" value={account} onChange={setAccount} options={[{ value: "all", label: "All accounts" }, ...ACCOUNTS.map((a) => ({ value: a.value, label: a.label }))]} />
-        </Field>
-        <Field label="Month" htmlFor="register-month">
-          <select id="register-month" className="input small" value={month} onChange={(e) => setMonth(e.target.value)}>
-            <option value="">All</option>
-            {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>)}
-          </select>
-        </Field>
-        <Field label="Voce" htmlFor="register-voce">
-          <select id="register-voce" className="input small" value={voce} onChange={(e) => setVoce(e.target.value)}>
-            <option value="">All</option>
-            {voci.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select>
-        </Field>
-        <label className="checkbox">
-          <input type="checkbox" checked={toCheck} onChange={(e) => setToCheck(e.target.checked)} />
-          Invoice not checked
-        </label>
-      </div>
+      <div className="stack tight">
+        <div className="inline-form" role="search" aria-label="Find in the register">
+          <Field label="Search" htmlFor="register-search" className="grow">
+            <input id="register-search" className="input small" placeholder="Descrizione" value={text} onChange={(e) => setText(e.target.value)} />
+          </Field>
+          <Field label="Conto" className="fit">
+            <Chips label="Conto" value={account} onChange={setAccount} options={[{ value: "all", label: "All accounts" }, ...ACCOUNTS.map((a) => ({ value: a.value, label: a.label }))]} />
+          </Field>
+          <Field label="Month" htmlFor="register-month">
+            <select id="register-month" className="input small" value={month} onChange={(e) => setMonth(e.target.value)}>
+              <option value="">All</option>
+              {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>)}
+            </select>
+          </Field>
+          <Field label="Voce" htmlFor="register-voce">
+            <select id="register-voce" className="input small" value={voce} onChange={(e) => setVoce(e.target.value)}>
+              <option value="">All</option>
+              {voci.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </Field>
+          <label className="checkbox">
+            <input type="checkbox" checked={toCheck} onChange={(e) => setToCheck(e.target.checked)} />
+            Invoice not checked
+          </label>
+        </div>
 
-      {sort.state && <p className="hint">Sorted by a column: the Progressivo columns follow the order of the days, so they add up row by row only in the original order (click the header again to get it back).</p>}
+        {sort.state && <p className="hint">Sorted by a column: the Progressivo columns follow the order of the days, so they add up row by row only in the original order (click the header again to get it back).</p>}
 
-      <TableBox title={`Cash register ${data.year}`}>
-        <Table className="register">
-          <thead>
-            <tr>
-              <th colSpan={6} />
-              {ACCOUNTS.map((a) => <th key={a.value} colSpan={3} className="group-start">{a.label}</th>)}
-              <th>TOTALE</th>
-              <th />
-            </tr>
-            <tr>
-              <SortTh sort={sort} by="on">DATA</SortTh>
-              <SortTh sort={sort} by="description">DESCRIZIONE</SortTh>
-              <SortTh sort={sort} by="voce">VOCE</SortTh>
-              <SortTh sort={sort} by="method">METODO DI PAGAMENTO</SortTh>
-              <SortTh sort={sort} by="invoice">CHECK FATTURA</SortTh>
-              <SortTh sort={sort} by="sponsorship">SPONSORSHIP</SortTh>
-              {ACCOUNTS.map((a) => (
-                <Fragment key={a.value}>
-                  <SortTh sort={sort} by={`${a.value}.in`} className="num group-start">ENTRATE</SortTh>
-                  <SortTh sort={sort} by={`${a.value}.out`} className="num">USCITE</SortTh>
-                  <SortTh sort={sort} by={`${a.value}.balance`} className="num sum">PROGRESSIVO</SortTh>
+        <TableBox title={`Cash register ${data.year}`}>
+          <Table className="register">
+            <thead>
+              <tr>
+                <th colSpan={6} />
+                {ACCOUNTS.map((a) => <th key={a.value} colSpan={3} className="group-start">{a.label}</th>)}
+                <th>TOTALE</th>
+                <th />
+              </tr>
+              <tr>
+                <SortTh sort={sort} by="on">DATA</SortTh>
+                <SortTh sort={sort} by="description">DESCRIZIONE</SortTh>
+                <SortTh sort={sort} by="voce">VOCE</SortTh>
+                <SortTh sort={sort} by="method">METODO DI PAGAMENTO</SortTh>
+                <SortTh sort={sort} by="invoice">CHECK FATTURA</SortTh>
+                <SortTh sort={sort} by="sponsorship">SPONSORSHIP</SortTh>
+                {ACCOUNTS.map((a) => (
+                  <Fragment key={a.value}>
+                    <SortTh sort={sort} by={`${a.value}.in`} className="num group-start">ENTRATE</SortTh>
+                    <SortTh sort={sort} by={`${a.value}.out`} className="num">USCITE</SortTh>
+                    <SortTh sort={sort} by={`${a.value}.balance`} className="num sum">PROGRESSIVO</SortTh>
+                  </Fragment>
+                ))}
+                <SortTh sort={sort} by="total" className="num sum">PROGRESSIVO CUMULATO</SortTh>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              <OpeningRow register={data} />
+              {sort.sorted(shown).map((e) => (
+                <Fragment key={e.id}>
+                  <tr className={panel?.id === e.id ? "row-selected" : undefined}>
+                    <td>
+                      <EditCell kind="date" value={e.on} display={date(e.on)} label="the date" onCommit={(v) => v !== "" && update(e, { on: v })} />
+                    </td>
+                    <td className="lines">
+                      <EditCell kind="text" value={e.description} label="the description" onCommit={(v) => update(e, { description: v })} />
+                      {e.inflow && <span className="muted">received the inflow {e.inflow.sourceName}</span>}
+                      {e.lines.length > 0 && <span className="muted">paid {e.lines.map((l) => `${l.item} ${money(l.cents)}`).join(", ")}</span>}
+                    </td>
+                    <td className="lines">
+                      <EditCell
+                        kind="choice"
+                        value={String(e.categoryId ?? "")}
+                        display={nameOf(voci, e.categoryId) || undefined}
+                        label="the Voce"
+                        options={[{ value: "", label: "—" }, ...voci.map((v) => ({ value: String(v.id), label: v.name }))]}
+                        onCommit={(v) => update(e, { categoryId: v === "" ? null : Number(v) })}
+                      />
+                    </td>
+                    <td>
+                      <EditCell
+                        kind="choice"
+                        value={String(e.methodId ?? "")}
+                        display={nameOf(methods.data, e.methodId) || undefined}
+                        label="the payment method"
+                        options={[{ value: "", label: "—" }, ...methods.data.map((m) => ({ value: String(m.id), label: m.name }))]}
+                        onCommit={(v) => update(e, { methodId: v === "" ? null : Number(v) })}
+                      />
+                    </td>
+                    <td><input type="checkbox" aria-label="Check fattura" checked={e.invoiceChecked} onChange={(event) => update(e, { invoiceChecked: event.target.checked })} /></td>
+                    <td><input type="checkbox" aria-label="Sponsorship" disabled={e.cents < 0} checked={e.sponsorship} onChange={(event) => update(e, { sponsorship: event.target.checked })} /></td>
+                    {ACCOUNTS.map((a) => (
+                      <Fragment key={a.value}>
+                        <td className="num group-start">
+                          {e.account === a.value && e.cents > 0 && <EditCell kind="amount" value={decimalText(e.cents, 2)} display={money(e.cents)} label="the amount" onCommit={(v) => update(e, { amount: v })} />}
+                        </td>
+                        <td className="num">
+                          {e.account === a.value && e.cents < 0 && <EditCell kind="amount" value={decimalText(-e.cents, 2)} display={money(-e.cents)} label="the amount" onCommit={(v) => update(e, { amount: v })} />}
+                        </td>
+                        <td className={`num sum${e.account === a.value ? "" : " muted"}`}>{money(e.balances[a.value])}</td>
+                      </Fragment>
+                    ))}
+                    <td className="num sum">{money(e.total)}</td>
+                    <td className="num">
+                      {actions.map((a) => (
+                        <a.Buttons key={a.key} row={e} open={() => setPanel({ kind: a.key, id: e.id })} />
+                      ))}
+                      <IconButton icon={faPen} label="Change the whole movement" onClick={() => setPanel({ kind: "edit", id: e.id })} />
+                      <IconButton icon={faTrash} label="Delete movement" danger onClick={() => remove(e)} />
+                    </td>
+                  </tr>
+                  {panel?.id === e.id && rowAction(e)}
                 </Fragment>
               ))}
-              <SortTh sort={sort} by="total" className="num sum">PROGRESSIVO CUMULATO</SortTh>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            <OpeningRow register={data} />
-            {sort.sorted(shown).map((e) => (
-              <Fragment key={e.id}>
-                <tr className={panel?.id === e.id ? "row-selected" : undefined}>
-                  <td>
-                    <EditCell kind="date" value={e.on} display={date(e.on)} label="the date" onCommit={(v) => v !== "" && update(e, { on: v })} />
-                  </td>
-                  <td className="lines">
-                    <EditCell kind="text" value={e.description} label="the description" onCommit={(v) => update(e, { description: v })} />
-                    {e.inflow && <span className="muted">received the inflow {e.inflow.sourceName}</span>}
-                    {e.lines.length > 0 && <span className="muted">paid {e.lines.map((l) => `${l.item} ${money(l.cents)}`).join(", ")}</span>}
-                  </td>
-                  <td className="lines">
-                    <EditCell
-                      kind="choice"
-                      value={String(e.categoryId ?? "")}
-                      display={nameOf(voci, e.categoryId) || undefined}
-                      label="the Voce"
-                      options={[{ value: "", label: "—" }, ...voci.map((v) => ({ value: String(v.id), label: v.name }))]}
-                      onCommit={(v) => update(e, { categoryId: v === "" ? null : Number(v) })}
-                    />
-                  </td>
-                  <td>
-                    <EditCell
-                      kind="choice"
-                      value={String(e.methodId ?? "")}
-                      display={nameOf(methods.data, e.methodId) || undefined}
-                      label="the payment method"
-                      options={[{ value: "", label: "—" }, ...methods.data.map((m) => ({ value: String(m.id), label: m.name }))]}
-                      onCommit={(v) => update(e, { methodId: v === "" ? null : Number(v) })}
-                    />
-                  </td>
-                  <td><input type="checkbox" aria-label="Check fattura" checked={e.invoiceChecked} onChange={(event) => update(e, { invoiceChecked: event.target.checked })} /></td>
-                  <td><input type="checkbox" aria-label="Sponsorship" disabled={e.cents < 0} checked={e.sponsorship} onChange={(event) => update(e, { sponsorship: event.target.checked })} /></td>
-                  {ACCOUNTS.map((a) => (
-                    <Fragment key={a.value}>
-                      <td className="num group-start">
-                        {e.account === a.value && e.cents > 0 && <EditCell kind="amount" value={decimalText(e.cents, 2)} display={money(e.cents)} label="the amount" onCommit={(v) => update(e, { amount: v })} />}
-                      </td>
-                      <td className="num">
-                        {e.account === a.value && e.cents < 0 && <EditCell kind="amount" value={decimalText(-e.cents, 2)} display={money(-e.cents)} label="the amount" onCommit={(v) => update(e, { amount: v })} />}
-                      </td>
-                      <td className={`num sum${e.account === a.value ? "" : " muted"}`}>{money(e.balances[a.value])}</td>
-                    </Fragment>
-                  ))}
-                  <td className="num sum">{money(e.total)}</td>
-                  <td className="num">
-                    {actions.map((a) => (
-                      <a.Buttons key={a.key} row={e} open={() => setPanel({ kind: a.key, id: e.id })} />
-                    ))}
-                    <IconButton icon={faPen} label="Change the whole movement" onClick={() => setPanel({ kind: "edit", id: e.id })} />
-                    <IconButton icon={faTrash} label="Delete movement" danger onClick={() => remove(e)} />
-                  </td>
-                </tr>
-                {panel?.id === e.id && rowAction(e)}
-              </Fragment>
-            ))}
-            {shown.length === 0 && (
-              <tr><td colSpan={17} className="empty">{data.entries.length === 0 ? "No movements in this year yet" : "No movement matches the filters"}</td></tr>
-            )}
-          </tbody>
-        </Table>
-      </TableBox>
+              {shown.length === 0 && (
+                <tr><td colSpan={17} className="empty">{data.entries.length === 0 ? "No movements in this year yet" : "No movement matches the filters"}</td></tr>
+              )}
+            </tbody>
+          </Table>
+        </TableBox>
+      </div>
     </>
   );
 }

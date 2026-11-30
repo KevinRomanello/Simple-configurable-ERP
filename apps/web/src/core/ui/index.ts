@@ -7,6 +7,7 @@ export { DetailHeader } from "./DetailHeader";
 export { Field } from "./Field";
 export { FormActions } from "./FormActions";
 export { FormPanel } from "./FormPanel";
+export { TIP_DELAY, useHoverTip } from "./HoverTip";
 export { Info } from "./Info";
 export { Loading, Message } from "./Message";
 export { PageHeader, type AddAction } from "./PageHeader";

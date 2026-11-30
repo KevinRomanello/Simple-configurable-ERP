@@ -121,23 +121,25 @@ export function PayLines({ entry, onClose }: { entry: Payment; onClose: () => vo
                     </td>
                   </tr>
                 )}
-                <tr className={l.orderId === null ? undefined : "order-line"}>
+                <tr className={l.orderId === null ? undefined : `order-line${shown[i + 1]?.orderId === l.orderId ? "" : " last"}`}>
                   <td className="cell-title">{l.item}</td>
                   <td>{l.project}</td>
                   <td className="num" title={`net ${money(l.teamFundCents)} + VAT ${money(l.teamVatCents)}`}>{money(l.totalCents)}</td>
                   <td className="num">{l.others > 0 ? money(l.others) : ""}</td>
                   <td className="num">
-                    <input
-                      className="input small"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      aria-label={`Paid of ${l.item}`}
-                      placeholder="0,00"
-                      value={amounts[l.lineId] ?? ""}
-                      onChange={(e) => setAmounts({ ...amounts, [l.lineId]: e.target.value })}
-                    />
-                    <Button small variant="ghost" onClick={() => rest(l)}>Rest</Button>
+                    <span className="cell-buttons">
+                      <input
+                        className="input small"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        aria-label={`Paid of ${l.item}`}
+                        placeholder="0,00"
+                        value={amounts[l.lineId] ?? ""}
+                        onChange={(e) => setAmounts({ ...amounts, [l.lineId]: e.target.value })}
+                      />
+                      <Button small variant="ghost" onClick={() => rest(l)}>Rest</Button>
+                    </span>
                   </td>
                 </tr>
               </Fragment>

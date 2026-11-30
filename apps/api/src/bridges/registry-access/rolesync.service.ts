@@ -220,6 +220,6 @@ export async function setRoleSync(patch: Partial<RoleSyncConfig>) {
     const planned = config.enabled ? await plan(tx, config) : { changes: [], warnings: [] };
     if (config.enabled) await apply(tx, config);
     return planned;
-  });
+  }, { undoable: false }); // the link and the accounts it changes are the system's: not undone with Ctrl+Z
   return { ...(await getRoleSync()), applied: result.changes.length, warnings: result.warnings };
 }
