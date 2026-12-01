@@ -1,15 +1,16 @@
-import { balancesAt, registerTimeline, totalOf, zeroBalances, CASH_ACCOUNTS, type Balances, type CashAccount, type Opening, type RegisterEntry, type YearBalances } from "@erp/calc";
-import { and, asc, eq } from "drizzle-orm";
+import { balancesAt, balancesAtStart, registerTimeline, registerWindow, totalOf, CASH_ACCOUNTS, type Balances, type CashAccount, type Opening, type RegisterEntry, type Timeline } from "@erp/calc";
+import { and, asc, count, eq, gte, lte } from "drizzle-orm";
 import { conflict, forbidden, invalid, notFound } from "../../core/errors";
 import { fromCents, toCents } from "../../core/money";
 import { today } from "../../core/today";
 import { contracts } from "../../core/contracts";
 import { runWrite, type Tx } from "../../core/tx";
 import { db } from "../../db/client";
-import { cashCategory, cashEntry, cashMethod, cashOpening } from "../../db/schema/treasury";
+import { cashCategory, cashEntry, cashMethod, cashOpening, cashYear } from "../../db/schema/treasury";
 import { canManageCash, getCurrentUser } from "../../platform/auth/auth.service";
 import { currentActive } from "../../platform/platform.public";
 import type { CreateEntryInput, UpdateEntryInput } from "./cash.schema";
+import { periodOf, type Period } from "./period";
 import { entryChanging, entryLinks, type EntryLink } from "./treasury.links";
 
 // The register of the team's money (docs/registro-di-cassa.md): every movement on Cassa, Banca and
@@ -49,37 +50,111 @@ export async function loadRegister(reader: Reader = db): Promise<{ entries: Regi
   };
 }
 
-/** What a year starts and ends with; a year without data starts where the one before ended. */
-function yearBalances(years: Map<number, YearBalances>, year: number): YearBalances {
-  const found = years.get(year);
-  if (found) return found;
-  const before = [...years.keys()].filter((y) => y < year).sort((a, b) => a - b).at(-1);
-  const carried = before === undefined ? zeroBalances() : years.get(before)!.closing;
-  return { opening: carried, closing: carried };
+const yearOf = (day: string) => Number(day.slice(0, 4));
+
+/** The years added by hand (they are there before they have anything). */
+export async function loadAddedYears(reader: Reader = db): Promise<number[]> {
+  return (await reader.select({ year: cashYear.year }).from(cashYear)).map((r) => r.year);
 }
 
-/** The register of a year (default: the current one), with the balances after every movement. */
-export async function getRegister(year?: number) {
-  await assertCanManageCash();
-  const thisYear = Number(today().slice(0, 4));
-  const shown = year ?? thisYear;
-  // the movements and what they are tied to are two separate reads: they go to the database together
-  const [{ entries, openings }, links] = await Promise.all([loadRegister(), loadLinks()]);
-  const { rows, years } = registerTimeline(entries, openings);
-  const balances = yearBalances(years, shown);
-  const opened = new Set(openings.filter((o) => o.year === shown).map((o) => o.account));
-  return {
-    year: shown,
-    years: [...new Set([thisYear, ...years.keys()])].sort((a, b) => b - a),
-    opening: balances.opening,
-    /** The accounts whose opening was typed for this year (the others carry over from the year before). */
-    openingSet: Object.fromEntries(CASH_ACCOUNTS.map((a) => [a, opened.has(a)])) as Record<CashAccount, boolean>,
-    closing: balances.closing,
-    total: { opening: totalOf(balances.opening), closing: totalOf(balances.closing) },
-    entries: rows
-      .filter((r) => r.entry.on.startsWith(String(shown)))
-      .map((r) => ({ ...r.entry, balances: r.balances, total: totalOf(r.balances), ...tiesOf(links.get(r.entry.id)) })),
+/** The calendar years of the register: this one, the ones with a movement or an opening, the ones added by hand; newest first. */
+export function registerYears(register: { entries: RegisterEntry[]; openings: Opening[] }, added: number[]): number[] {
+  const years = [yearOf(today()), ...register.entries.map((e) => yearOf(e.on)), ...register.openings.map((o) => o.year), ...added];
+  return [...new Set(years)].sort((a, b) => b - a);
+}
+
+/** A row of the balances, among the movements: the start of the period, or a 1 January inside it. */
+export interface OpeningRow {
+  on: string;
+  balances: Balances;
+  total: number;
+  /** Which accounts have an opening typed on that day; null when none can be typed there (the start of a season). */
+  typed: Record<CashAccount, boolean> | null;
+  /** For the typed accounts, how much they differ from where the year before ended; null when none does, or there is nothing before. */
+  gap: Partial<Balances> | null;
+}
+
+/** How much the openings typed for a year differ from what the year before ended with, for the accounts that differ. */
+function gapOf(timeline: Timeline, year: number, typed: Set<CashAccount>): Partial<Balances> | null {
+  const balances = timeline.years.get(year);
+  if (!balances?.carried) return null;
+  const gap = [...typed].map((a) => [a, balances.opening[a] - balances.carried![a]] as const).filter(([, cents]) => cents !== 0);
+  return gap.length > 0 ? (Object.fromEntries(gap) as Partial<Balances>) : null;
+}
+
+/**
+ * The rows of the balances of a period, in the order they go among the movements: what it starts with (on a 1 January, with the boxes
+ * of its typed openings; on 1 September, computed), then every other 1 January inside it that has an opening typed for some account.
+ */
+function openingRows(timeline: Timeline, openings: Opening[], period: Period): OpeningRow[] {
+  const row = (on: string, typed: Set<CashAccount> | null): OpeningRow => {
+    const balances = balancesAtStart(timeline, on);
+    return {
+      on,
+      balances,
+      total: totalOf(balances),
+      typed: typed && (Object.fromEntries(CASH_ACCOUNTS.map((a) => [a, typed.has(a)])) as Record<CashAccount, boolean>),
+      gap: typed && gapOf(timeline, yearOf(on), typed),
+    };
   };
+  const rows = period.from.endsWith("-01-01") ? [] : [row(period.from, null)];
+  for (let year = yearOf(period.from); `${year}-01-01` <= period.to; year++) {
+    const day = `${year}-01-01`;
+    const typed = new Set(openings.filter((o) => o.year === year).map((o) => o.account));
+    if (day === period.from || (day > period.from && typed.size > 0)) rows.push(row(day, typed));
+  }
+  return rows;
+}
+
+/**
+ * The register of a period: a calendar year (default: the current one) or the season chosen in the site, with the balances after every
+ * movement, which are the ones of the whole register whatever the period.
+ */
+export async function getRegister(query: { by?: "year" | "season"; year?: number }) {
+  await assertCanManageCash();
+  // the movements, what they are tied to and the years added are separate reads: they go to the database together
+  const [period, register, links, added] = await Promise.all([periodOf(query), loadRegister(), loadLinks(), loadAddedYears()]);
+  const timeline = registerTimeline(register.entries, register.openings);
+  const window = registerWindow(timeline, period.from, period.to);
+  const year = Number(period.name);
+  return {
+    period,
+    years: registerYears(register, added),
+    openings: openingRows(timeline, register.openings, period),
+    closing: window.closing,
+    total: { opening: totalOf(window.opening), closing: totalOf(window.closing) },
+    /** The year shown was added by hand and has nothing in it: it can be taken away. */
+    removable:
+      period.by === "year" && added.includes(year) && !register.entries.some((e) => yearOf(e.on) === year) && !register.openings.some((o) => o.year === year),
+    entries: window.rows.map((r) => ({ ...r.entry, balances: r.balances, total: totalOf(r.balances), ...tiesOf(links.get(r.entry.id)) })),
+  };
+}
+
+/** Adds a year to the register, with the balances of its 1 January that are given (the others carry over from the year before). */
+export async function addYear(input: { year: number; openings?: Partial<Record<CashAccount, string>> }) {
+  const actor = await assertCanManageCash();
+  return runWrite(actor, async (tx) => {
+    const [register, added] = await Promise.all([loadRegister(tx), loadAddedYears(tx)]);
+    if (registerYears(register, added).includes(input.year)) throw conflict(`${input.year} is already in the register`);
+    await tx.insert(cashYear).values({ year: input.year });
+    const typed = CASH_ACCOUNTS.filter((a) => input.openings?.[a] !== undefined);
+    if (typed.length > 0) await tx.insert(cashOpening).values(typed.map((account) => ({ year: input.year, account, amount: input.openings![account]! })));
+    return { year: input.year };
+  });
+}
+
+/** Takes away a year added by hand, while it has nothing: no movement and no opening balance. */
+export async function removeYear(year: number) {
+  const actor = await assertCanManageCash();
+  await runWrite(actor, async (tx) => {
+    const [found] = await tx.select({ id: cashYear.id }).from(cashYear).where(eq(cashYear.year, year));
+    if (!found) throw notFound("Year");
+    const [moves] = await tx.select({ n: count() }).from(cashEntry).where(and(gte(cashEntry.entryOn, `${year}-01-01`), lte(cashEntry.entryOn, `${year}-12-31`)));
+    if (moves!.n > 0) throw conflict(`${year} has ${moves!.n} ${moves!.n === 1 ? "movement" : "movements"}: it cannot be taken away`);
+    const [opened] = await tx.select({ id: cashOpening.id }).from(cashOpening).where(eq(cashOpening.year, year)).limit(1);
+    if (opened) throw conflict(`${year} has an opening balance: it cannot be taken away`);
+    await tx.delete(cashYear).where(eq(cashYear.id, found.id));
+  });
 }
 
 /** What a movement is tied to, from whoever ties them (the bridge to the budget): by movement; a movement tied to nothing is not there. */

@@ -7,6 +7,7 @@ import { treasuryUndo } from "./treasury.undo";
 contracts.declare(auditLabels, "treasury", {
   cash_entry: (row) => auditText(row, "description"),
   cash_opening: (row) => `${auditText(row, "account")} on 1 January ${String(row.year ?? "")}`,
+  cash_year: (row) => `year ${String(row.year ?? "")}`,
 });
 
 contracts.declare(userFlags, "treasury", {

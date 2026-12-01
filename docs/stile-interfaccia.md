@@ -291,6 +291,7 @@ Pezzi comuni fuori da `ui/`, già condivisi: `SortTh` e `SortButton` (l'intestaz
     | Calculation (Settings › Budget) | `modules/budget/BudgetSettings.tsx` | `settings:calculation` | gli interruttori salvati |
     | «Mark as received» | `bridges/treasury-budget/ReceiveInflow.tsx` | `receive-inflow:<inflowId>` | — |
     | «New movement» / «Change movement» (registro) | `modules/treasury/CashRegisterPage.tsx` | `cash-movement:new` / `cash-movement:<id>` | il movimento |
+    | «New year» (registro) | `modules/treasury/NewYear.tsx` | `cash-year:new` | — |
     | «Link to budget lines» | `bridges/treasury-budget/PayLines.tsx` | `pay-lines:<entryId>` | le righe già legate |
     | «Pay…» | `bridges/treasury-budget/PayForm.tsx` | `pay:<id delle righe, in ordine>` | — |
     | «Group as one order» / «Add to order…» | `bridges/treasury-budget/OrderForms.tsx` | `order:new` / `order:add` (il popup aperto, con le righe, in `open:to-pay:grouping`) | — |

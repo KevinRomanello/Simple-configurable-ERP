@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balancesAt, matchRegister, normalizeText, registerTimeline, totalOf, type Opening, type RegisterEntry, type SheetEntry, type SiteEntry } from "./register";
+import { balancesAt, balancesAtEnd, balancesAtStart, matchRegister, normalizeText, registerTimeline, registerWindow, totalOf, type Opening, type RegisterEntry, type SheetEntry, type SiteEntry } from "./register";
 
 let nextId = 1;
 const entry = (on: string, account: RegisterEntry["account"], cents: number, extra: Partial<RegisterEntry> = {}): RegisterEntry => ({
@@ -20,12 +20,82 @@ describe("registerTimeline", () => {
   it("a year starts where the one before ended; an opening typed for an account replaces that account's carry-over only", () => {
     const entries = [entry("2025-06-01", "bank", 1_000), entry("2025-06-01", "cash", 500), entry("2026-02-01", "bank", -100)];
     const { years } = registerTimeline(entries, [{ year: 2025, account: "bank", cents: 10_000 }, { year: 2026, account: "cash", cents: 0 }]);
-    expect(years.get(2025)).toEqual({ opening: { cash: 0, bank: 10_000, paypal: 0 }, closing: { cash: 500, bank: 11_000, paypal: 0 } });
-    expect(years.get(2026)).toEqual({ opening: { cash: 0, bank: 11_000, paypal: 0 }, closing: { cash: 0, bank: 10_900, paypal: 0 } });
+    expect(years.get(2025)).toEqual({ carried: null, opening: { cash: 0, bank: 10_000, paypal: 0 }, closing: { cash: 500, bank: 11_000, paypal: 0 } });
+    expect(years.get(2026)).toEqual({ carried: { cash: 500, bank: 11_000, paypal: 0 }, opening: { cash: 0, bank: 11_000, paypal: 0 }, closing: { cash: 0, bank: 10_900, paypal: 0 } });
   });
 
   it("has nothing for no movements and no openings", () => {
     expect(registerTimeline([], []).rows).toEqual([]);
+  });
+});
+
+describe("a stretch of the register (a calendar year or a season)", () => {
+  // invented movements: two seasons and the 1 January between them
+  const entries = [
+    entry("2025-06-10", "bank", 2_000),
+    entry("2025-09-01", "bank", -300),
+    entry("2025-11-20", "cash", 700),
+    entry("2026-01-01", "bank", -50),
+    entry("2026-03-15", "bank", 1_200),
+    entry("2026-08-31", "cash", -100),
+    entry("2026-09-01", "bank", -400),
+  ];
+  const opened: Opening[] = [{ year: 2025, account: "bank", cents: 10_000 }];
+  const timeline = registerTimeline(entries, opened);
+  const balanceOf = (rows: { entry: RegisterEntry; balances: object }[], id: number) => rows.find((r) => r.entry.id === id)?.balances;
+
+  it("for a calendar year gives what the year starts and ends with, and its movements, as the years of the timeline", () => {
+    for (const year of [2025, 2026]) {
+      const window = registerWindow(timeline, `${year}-01-01`, `${year}-12-31`);
+      expect(window.opening).toEqual(timeline.years.get(year)!.opening);
+      expect(window.closing).toEqual(timeline.years.get(year)!.closing);
+      expect(window.rows).toEqual(timeline.rows.filter((r) => r.entry.on.startsWith(String(year))));
+    }
+  });
+
+  it("for a season starts with the balance of 31 August, and every movement keeps the balances it has in its calendar year", () => {
+    const season = registerWindow(timeline, "2025-09-01", "2026-08-31");
+    expect(season.opening).toEqual(balancesAtEnd(timeline, "2025-08-31"));
+    expect(season.opening).toEqual({ cash: 0, bank: 12_000, paypal: 0 });
+    expect(season.rows.map((r) => r.entry.on)).toEqual(["2025-09-01", "2025-11-20", "2026-01-01", "2026-03-15", "2026-08-31"]);
+    const year = registerWindow(timeline, "2026-01-01", "2026-12-31");
+    for (const r of season.rows.filter((x) => x.entry.on >= "2026-01-01")) expect(r.balances).toEqual(balanceOf(year.rows, r.entry.id));
+    expect(season.closing).toEqual({ cash: 600, bank: 12_850, paypal: 0 });
+  });
+
+  it("starts from an opening typed for 1 January inside a season, not from the carry-over", () => {
+    const typed = registerTimeline(entries, [...opened, { year: 2026, account: "bank", cents: 5_000 }]);
+    const season = registerWindow(typed, "2025-09-01", "2026-08-31");
+    expect(season.closing).toEqual({ cash: 600, bank: 6_150, paypal: 0 }); // 5.000 - 50 + 1.200
+    expect(balancesAtStart(typed, "2026-01-01")).toEqual({ cash: 700, bank: 5_000, paypal: 0 });
+    expect(balancesAtEnd(typed, "2025-12-31")).toEqual({ cash: 700, bank: 11_700, paypal: 0 });
+  });
+
+  it("starts at zero in a year with nothing before it, and counts the opening of 1 January of the next year", () => {
+    const later = registerTimeline([entry("2026-02-01", "cash", 100)], [{ year: 2026, account: "cash", cents: 1_000 }]);
+    const season = registerWindow(later, "2025-09-01", "2026-08-31");
+    expect(season.opening).toEqual({ cash: 0, bank: 0, paypal: 0 });
+    expect(season.closing).toEqual({ cash: 1_100, bank: 0, paypal: 0 });
+  });
+
+  it("sees an opening typed in a year without movements, inside the window", () => {
+    const quiet = registerTimeline([entry("2025-10-01", "bank", 100)], [{ year: 2026, account: "bank", cents: 900 }]);
+    expect(registerWindow(quiet, "2025-09-01", "2026-08-31").closing).toEqual({ cash: 0, bank: 900, paypal: 0 });
+    // a year the timeline does not have carries the last one before it
+    expect(balancesAtEnd(quiet, "2028-05-01")).toEqual({ cash: 0, bank: 900, paypal: 0 });
+    expect(balancesAtStart(quiet, "2028-01-01")).toEqual({ cash: 0, bank: 900, paypal: 0 });
+  });
+
+  it("knows what each year carried from the one before, skipping the years without anything", () => {
+    const { years } = registerTimeline([entry("2023-05-01", "cash", 300), entry("2026-02-01", "cash", 5)], [{ year: 2026, account: "cash", cents: 50 }]);
+    expect(years.get(2023)!.carried).toBeNull();
+    expect(years.get(2026)!.carried).toEqual({ cash: 300, bank: 0, paypal: 0 });
+    expect(years.get(2026)!.opening).toEqual({ cash: 50, bank: 0, paypal: 0 });
+  });
+
+  it("counts the movements of a day at its end, not at its start", () => {
+    expect(balancesAtStart(timeline, "2026-03-15")).toEqual({ cash: 700, bank: 11_650, paypal: 0 });
+    expect(balancesAtEnd(timeline, "2026-03-15")).toEqual({ cash: 700, bank: 12_850, paypal: 0 });
   });
 });
 

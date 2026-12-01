@@ -31,7 +31,7 @@ docker compose exec api sh -c "cd /app/apps/api && BENCH=1 npx vitest run test/p
 
 **Cosa non misura:** più richieste insieme, la rete e il browser (la tabella e i grafici del sito: §7).
 
-## 3. I numeri di riferimento (baseline di fine G5, 27 novembre 2026; rinnovate solo le righe la cui risposta è cambiata apposta: `core: settings` in G6, `me` in G8, `me`, TO PAY e le righe da pagare nella fase D)
+## 3. I numeri di riferimento (baseline di fine G5, 27 novembre 2026; rinnovate solo le righe la cui risposta è cambiata apposta: `core: settings` in G6, `me` in G8, `me`, TO PAY e le righe da pagare nella fase D, `treasury: register` e `treasury: financial statement` con gli anni e i periodi del registro)
 
 Rispetto alla baseline di fine G4: **tutte le risposte identiche** tranne `core: settings`, che dalla tappa 2 di G5 non ha più unità, posti e campi (stanno nella pagina nuova `inventory: lists of Settings`); le pagine dentro il ±10% (la corsa salvata: lo snapshot +1% e -1%, PENDING -4% e +1%, l'elenco degli articoli +4% e +4%). Le pagine `core: units` e `core: places` si chiamano ora `inventory: units` e `inventory: places` (sono dell'inventario, a `/api/inventory/units` e `/locations`), e PENDING si misura a `/api/inventory-budget/pending`. Prima di G1 le pagine del budget, del registro e dell'inventario erano queste stesse, dentro il rumore.
 
@@ -76,6 +76,8 @@ Millisecondi, mediana di 15 richieste, su questo computer (Docker su Mac). **I n
 **Come si rinnova:** con `BENCH_SAVE=1`, solo quando il computer è libero (niente browser o build che girano: alla chiusura di G4 una corsa salvata con il pannello del browser aperto aveva pagine al +10–15%, ed è stata rifatta), poi una seconda corsa di conferma senza salvare.
 
 **Rumore:** ripetendo la corsa, la mediana cambia di circa ±5%, e fino a ±25% nelle pagine sotto i 3 ms o dove qualcos'altro gira sul computer. Un cambio sotto il 10% non vuol dire niente; il p95 è più instabile ancora.
+
+**Gli anni e i periodi del registro (1 dicembre 2026).** La risposta di `/api/treasury/register` e di `/api/treasury/statement` cambia forma apposta (`period`, `openings`, `removable` al posto di `year`, `opening`, `openingSet`), quindi le loro righe davano «DIFFERENT ANSWER» alle due scale; tutte le altre 62 risposte sono identiche. Rinnovate **solo quelle quattro righe** di `baseline.json` (copiate da una corsa con `BENCH_SAVE=1`, il resto del file rimesso com'era). I tempi restano dentro la regola: il registro 7,9 ms alla taglia reale (+0,4 ms: legge anche gli anni aggiunti, in parallelo, e calcola le righe dei saldi) e 36,7 ms alla taglia stress; il rendiconto 5,3 e 27,3 ms. La macchina non era ferma (indicatore dei contratti a 120 ns).
 
 ## 4. Cosa se ne ricava
 

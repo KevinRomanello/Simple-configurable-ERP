@@ -47,7 +47,7 @@ Piano completo, con le fasi e le domande, in [stagioni-anni-fiscali-e-macchine.m
 
 Descritto in [registro-di-cassa.md](registro-di-cassa.md) (§2 e §6). Non bloccano niente: l'import le segnala e lascia scegliere.
 
-1. **Le 6 righe di maggio 2025** dentro il foglio del 2026 e la scritta **«saldo al 01/01/2025»**: sono errori di battitura (2026) o dati veri? Contate nel 2026 i saldi del foglio tornano al centesimo; lasciate fuori la Banca differisce di quanto valgono.
+1. **Le 6 righe di maggio 2025** dentro il foglio del 2026 e la scritta **«saldo al 01/01/2025»**: sono errori di battitura (2026) o dati veri? Contate nel 2026 i saldi del foglio tornano al centesimo; lasciate fuori la Banca differisce di quanto valgono. Dal 1 dicembre 2026 il 2025 **si può aprire** anche vuoto («New year» in CASH REGISTER, [registro-di-cassa.md](registro-di-cassa.md), §4), con i suoi saldi al 1° gennaio: se sono dati veri si possono scrivere lì (l'import li carica nel loro anno con «Load them in their own year»).
 2. **Le Voci 9.4 (Pec aruba) e 9.5 (saldo fattura)**, 42 righe, non compaiono nel rendiconto del foglio («voci di ricavocosto»): è voluto? Il rendiconto del sito è uguale al foglio e le segnala: vedi D11.
 3. **Il Paypal** non è nel «Progressivo cumulato» del foglio (che è Cassa + Banca): è voluto? Il sito fa come il foglio.
 

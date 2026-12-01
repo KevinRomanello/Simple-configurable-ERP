@@ -1,9 +1,12 @@
-import { faFileExcel } from "@fortawesome/free-solid-svg-icons";
+import { faCalendarPlus, faFileExcel } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { useAccounts } from "./accounts";
 import { treasuryApi } from "./api";
-import type { CashAccount, CashEntryBody, CashEntryRow, CashListItem, CashRegister } from "./types";
+import { NewYear } from "./NewYear";
+import { inPeriod, monthsOf, startDayOf } from "./period";
+import { PeriodChoice, usePeriodChoice } from "./PeriodChoice";
+import type { CashAccount, CashEntryBody, CashEntryRow, CashListItem, OpeningRow, Period } from "./types";
 import { Button } from "../../core/Button";
 import { CashImport } from "./CashImport";
 import { MovementRow } from "./MovementRow";
@@ -13,7 +16,10 @@ import { registerRowActions } from "./slots";
 import { CommitInput } from "../../core/CommitInput";
 import { TableBox } from "../../core/ExportBlocks";
 import { SearchSelect } from "../../core/SearchSelect";
-import { Cards, Field, FormPanel, Loading, Message, MoneyCard, PageHeader, RowAction, Table, Tabs } from "../../core/ui";
+import { Cards, Field, FormPanel, Loading, Message, MoneyCard, PageHeader, PageScope, RowAction, Table, Tabs } from "../../core/ui";
+import { DraftGuardContext, useAdder } from "../../core/draftGuard";
+import { useNotify } from "../../core/Notice";
+import { SeasonSwitcher } from "../../platform/SeasonSwitcher";
 import { SortTh } from "../../core/SortTh";
 import { useMe } from "../../platform/auth";
 import { choicesWithNone, Label, useLabels, type Labels } from "../../platform/labels";
@@ -28,9 +34,14 @@ import { DraftNote } from "../../core/DraftNote";
 // The register of the team's money, as the treasury's sheet: every movement of Cassa, Banca and
 // Paypal with the balances after it. "New movement" types a new movement; a click on a cell changes it
 // in place, the pencil of a row opens the whole movement. Every column sorts, like the other tables.
-// Not designed in Figma: the tables of the site. docs/registro-di-cassa.md
+// The page shows a period: a calendar year, as the sheet, or the season chosen in the site (September to August); the balances are those
+// of the whole register either way. Not designed in Figma: the tables of the site. docs/registro-di-cassa.md
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** What a movement saved outside the period shown says (it is not in the list any more). */
+const outsideNote = (on: string, period: Period) => `Saved on ${date(on)}: it is not in the period shown (${period.name})`;
+
+/** A day as the sheet writes it in the row of the balances: 01/09/2026. */
+const longDate = (iso: string) => iso.split("-").reverse().join("/");
 
 /** What the boxes of a movement hold, as typed: the ids are texts, the amount is positive. */
 interface Draft {
@@ -81,12 +92,14 @@ const complete = (d: Draft) => d.on !== "" && Number(d.amount) > 0;
  * changes that movement (the pencil of a row), also its account and whether it is money in or out, which
  * the cells of the table cannot do, and closes when saved.
  */
-function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEntryRow; categories: CashListItem[]; methods: CashListItem[]; onClose: () => void }) {
+function MovementForm({ entry, period, categories, methods, onClose }: { entry?: CashEntryRow; period: Period; categories: CashListItem[]; methods: CashListItem[]; onClose: () => void }) {
   const act = useAction();
+  const notify = useNotify();
   const labels = useLabels();
   const accounts = useAccounts();
-  // what an empty form is: after a movement is added the form stays open with the same day and account, and that is the new empty form
-  const [empty, setEmpty] = useState<Draft>(() => newDraft(todayIso(), "bank"));
+  // what an empty form is: after a movement is added the form stays open with the same day and account, and that is the new empty form;
+  // the first day is today, when today is in the period shown (else its last day, or its first)
+  const [empty, setEmpty] = useState<Draft>(() => newDraft(startDayOf(period, todayIso()), "bank"));
   // a movement's boxes as it is now: an untouched form follows it when it changes (Ctrl+Z, another person)
   const initial = useMemo(() => (entry ? draftOf(entry) : empty), [entry, empty]);
   // what is written is kept while it is typed (docs/stile-interfaccia.md); an edit started from the values read, and if they change meanwhile it says so
@@ -99,15 +112,19 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
     // the Voce can say that money in on it is sponsorship; the box stays the person's to change
     change({ categoryId, ...(draft.direction === "in" && voce ? { sponsorship: voce.sponsorship === true } : {}) });
   };
+  // a movement saved on a day outside the period goes out of the list: the person is told where it went
+  const tellIfOutside = () => !inPeriod(period, draft.on) && notify("info", outsideNote(draft.on, period));
   const add = async () => {
     if (entry) {
       if (await act(() => treasuryApi.updateCashEntry(entry.id, bodyOf(draft)))) {
+        tellIfOutside();
         saved.discard();
         onClose();
       }
       return;
     }
     if (await act(() => treasuryApi.createCashEntry(bodyOf(draft)))) {
+      tellIfOutside();
       setLast(`Added: ${draft.description.trim() || "movement"}, ${draft.direction === "in" ? "Entrate" : "Uscite"} ${draft.amount} (${accounts.find((a) => a.value === draft.account)?.label})`);
       const next = newDraft(draft.on, draft.account);
       saved.discard();
@@ -165,27 +182,45 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
   );
 }
 
-/** The row of the sheet with the balances at the start of the year: typed, or carried over from the year before. */
-function OpeningRow({ register }: { register: CashRegister }) {
+/**
+ * A row of the sheet with the balances: on 1 January, typed or carried over from the year before (an empty box carries over), and the
+ * difference with where the year before ended for a typed account that does not match; at the start of a season, worked out only.
+ */
+function OpeningLine({ row }: { row: OpeningRow }) {
   const act = useAction();
   const accounts = useAccounts();
+  const year = Number(row.on.slice(0, 4));
+  const gap = row.gap ?? {};
   return (
     <tr className="opening">
-      <td colSpan={6}>Saldo al 01/01/{register.year}</td>
+      <td colSpan={6}>
+        Saldo al {longDate(row.on)}
+        {accounts
+          .filter((a) => gap[a.value] !== undefined)
+          .map((a) => (
+            <div key={a.value} className="hint warning">
+              {a.label}: {year - 1} ends with {money(row.balances[a.value] - gap[a.value]!)}: {money(Math.abs(gap[a.value]!))} of difference
+            </div>
+          ))}
+      </td>
       {accounts.map((a) => (
         <Fragment key={a.value}>
           <td colSpan={2} className="group-start" />
           <td className="num sum">
-            <CommitInput
-              value={register.openingSet[a.value] ? decimalText(register.opening[a.value], 2) : ""}
-              placeholder={decimalText(register.opening[a.value], 2)}
-              label={`Saldo iniziale ${a.label}`}
-              onCommit={(text) => act(() => treasuryApi.setCashOpening({ year: register.year, account: a.value, amount: text === "" ? null : text.replace(",", ".") }))}
-            />
+            {row.typed === null ? (
+              money(row.balances[a.value])
+            ) : (
+              <CommitInput
+                value={row.typed[a.value] ? decimalText(row.balances[a.value], 2) : ""}
+                placeholder={decimalText(row.balances[a.value], 2)}
+                label={`Saldo iniziale ${a.label}`}
+                onCommit={(text) => act(() => treasuryApi.setCashOpening({ year, account: a.value, amount: text === "" ? null : text.replace(",", ".") }))}
+              />
+            )}
           </td>
         </Fragment>
       ))}
-      <td className="num sum">{money(register.total.opening)}</td>
+      <td className="num sum">{money(row.total)}</td>
       <td />
     </tr>
   );
@@ -199,8 +234,18 @@ export function CashRegisterPage() {
   const act = useAction();
   const labels = useLabels();
   const accounts = useAccounts();
+  const notify = useNotify();
+  // a calendar year (its tabs) or the season chosen in the site; the choice stays in this browser
+  const [by, setBy] = usePeriodChoice("erp.register-period");
+  const season = by === "season";
   const [year, setYear] = useState<number | undefined>();
-  const register = useQuery({ queryKey: ["cash-register", year ?? "now"], queryFn: () => treasuryApi.cashRegister(year), enabled: canManageCash });
+  // «now» is the calendar year of today, the one HOME shows too
+  const register = useQuery({
+    queryKey: ["cash-register", season ? "season" : (year ?? "now")],
+    queryFn: () => treasuryApi.cashRegister(season ? { by: "season" } : { year }),
+    enabled: canManageCash,
+  });
+  const newYear = useAdder("cash-year:new");
   const categories = useQuery({ queryKey: ["cash-categories"], queryFn: treasuryApi.cashCategories, enabled: canManageCash });
   const methods = useQuery({ queryKey: ["cash-methods"], queryFn: treasuryApi.cashMethods, enabled: canManageCash });
   const [account, setAccount] = useState<CashAccount | "all">("all");
@@ -222,7 +267,16 @@ export function CashRegisterPage() {
   // what every row is given: the same until it changes, or every row would be drawn again each time (`MovementRow`)
   const voceChoices = useMemo(() => listChoices(labels, "voce", categories.data), [labels, categories.data]);
   const methodChoices = useMemo(() => listChoices(labels, "cash-method", methods.data), [labels, methods.data]);
-  const update = useCallback((e: CashEntryRow, body: Partial<CashEntryBody>) => act(() => treasuryApi.updateCashEntry(e.id, body)), [act]);
+  const period = register.data?.period;
+  const [from, to, name] = [period?.from, period?.to, period?.name];
+  const update = useCallback(
+    async (e: CashEntryRow, body: Partial<CashEntryBody>) => {
+      const ok = await act(() => treasuryApi.updateCashEntry(e.id, body));
+      if (ok && body.on !== undefined && from && to && name && !inPeriod({ from, to }, body.on)) notify("info", outsideNote(body.on, { by: "year", name, from, to }));
+      return ok;
+    },
+    [act, notify, from, to, name],
+  );
   const open = useCallback((kind: string, id: number) => setPanel({ kind, id }), [setPanel]);
   const remove = useCallback((e: CashEntryRow) => {
     if (window.confirm(`Delete "${e.description || "this movement"}" of ${date(e.on)}?`)) void act(() => treasuryApi.deleteCashEntry(e.id));
@@ -248,7 +302,7 @@ export function CashRegisterPage() {
     if (panel?.kind === "edit") {
       return (
         <RowAction colSpan={17} eyebrow="Change movement" title={e.description || "this movement"} context={context} onClose={close}>
-          <MovementForm key={e.id} entry={e} categories={voci} methods={methods.data!} onClose={close} />
+          <MovementForm key={e.id} entry={e} period={data.period} categories={voci} methods={methods.data!} onClose={close} />
         </RowAction>
       );
     }
@@ -262,16 +316,68 @@ export function CashRegisterPage() {
     );
   };
 
+  const removeYear = () => {
+    const shownYear = Number(data.period.name);
+    if (window.confirm(`Take ${shownYear} away from the register? It has nothing in it.`)) void act(() => treasuryApi.removeCashYear(shownYear)).then((ok) => ok && setYear(undefined));
+  };
+  // the row of what the period starts with goes first; a 1 January inside it goes among the movements, by date, unless a column is
+  // sorted: then the rows of the balances stay at the top
+  const [start, ...januaries] = data.openings;
+  const lines: ReactNode[] = start ? [<OpeningLine key={start.on} row={start} />] : [];
+  const waiting = [...januaries];
+  const takeUntil = (day: string | null) => {
+    while (waiting.length > 0 && (day === null || sort.state || waiting[0]!.on <= day)) {
+      const row = waiting.shift()!;
+      lines.push(<OpeningLine key={row.on} row={row} />);
+    }
+  };
+  for (const e of sort.sorted(shown)) {
+    takeUntil(e.on);
+    lines.push(
+      <Fragment key={e.id}>
+        <MovementRow entry={e} voci={voceChoices} methods={methodChoices} actions={actions} selected={panel?.id === e.id} onUpdate={update} onOpen={open} onRemove={remove} />
+        {panel?.id === e.id && rowAction(e)}
+      </Fragment>,
+    );
+  }
+  takeUntil(null);
+
+  const header = (
+    <PageHeader
+      title="CASH REGISTER"
+      description={
+        season
+          ? "The movements of the team's money (Cassa, Banca, Paypal) in the season chosen next to the title, September to August. The balances are those of the whole register: a row has the same Progressivo as in its calendar year, and the season starts from the balance of 31 August, worked out. An opening typed for 1 January is a row among the movements, where it falls. The seasons are made in Settings; the sheet of the treasury is by calendar year."
+          : "The movements of the team's money (Cassa, Banca, Paypal), as in the sheet of the treasury, a calendar year at a time; Sep–Aug shows the season chosen in the site instead. New movement adds one; click a box of a row to change it, the pencil changes the whole movement. The balances are worked out from the movements and are those of the whole register, even when a filter hides rows. New year opens a year before it has anything. The funds of the sponsors are not here."
+      }
+      add={{ label: "New movement", draftKey: "cash-movement:new", form: (close) => <MovementForm key={data.period.name} period={data.period} categories={voci} methods={methods.data} onClose={close} /> }}
+      actions={
+        <>
+          <PeriodChoice value={by} onChange={setBy} />
+          {!season && <Button variant="ghost" icon={faCalendarPlus} onClick={newYear.toggle}>{newYear.adding ? "Close" : "New year"}</Button>}
+          <Button variant="ghost" icon={faFileExcel} onClick={() => setImporting(!importing)}>{importing ? "Close import" : "Import from Excel"}</Button>
+        </>
+      }
+      // by calendar year, as the sheet of the treasury, each year is a view of the page; by season, the season is chosen next to the title
+      tabs={season ? undefined : <Tabs label="Year" value={data.period.name} onChange={(y) => setYear(Number(y))} tabs={data.years.map((y) => ({ key: String(y), label: String(y) }))} />}
+    />
+  );
+
   return (
     <>
-      <PageHeader
-        title="CASH REGISTER"
-        description="The movements of the team's money (Cassa, Banca, Paypal), as in the sheet of the treasury. New movement adds one; click a box of a row to change it, the pencil changes the whole movement. The balances are worked out from the movements and are those of the whole year, even when a filter hides rows. The funds of the sponsors are not here."
-        add={{ label: "New movement", draftKey: "cash-movement:new", form: (close) => <MovementForm categories={voci} methods={methods.data} onClose={close} /> }}
-        actions={<Button variant="ghost" icon={faFileExcel} onClick={() => setImporting(!importing)}>{importing ? "Close import" : "Import from Excel"}</Button>}
-        // the register is kept a year at a time, as the sheet of the treasury: each year is a view of the page
-        tabs={<Tabs label="Year" value={String(data.year)} onChange={(y) => setYear(Number(y))} tabs={data.years.map((y) => ({ key: String(y), label: String(y) }))} />}
-      />
+      {season ? <PageScope.Provider value={<SeasonSwitcher />}>{header}</PageScope.Provider> : header}
+      {newYear.adding && !season && (
+        <DraftGuardContext.Provider value={newYear.report}>
+          <NewYear
+            years={data.years}
+            onDone={(added) => {
+              newYear.hide();
+              setYear(added);
+            }}
+            onCancel={newYear.hide}
+          />
+        </DraftGuardContext.Provider>
+      )}
       {importing && <CashImport categories={voci} methods={methods.data} onClose={() => setImporting(false)} />}
       <Cards>
         {accounts.map((a) => <MoneyCard key={a.value} caption={a.label} cents={data.closing[a.value]} />)}
@@ -289,7 +395,7 @@ export function CashRegisterPage() {
           <Field label="Month" htmlFor="register-month">
             <select id="register-month" className="input small" value={month} onChange={(e) => setMonth(e.target.value)}>
               <option value="">All</option>
-              {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>)}
+              {monthsOf(data.period.from).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
           </Field>
           <Field label="Voce" htmlFor="register-voce">
@@ -303,7 +409,7 @@ export function CashRegisterPage() {
 
         {sort.state && <p className="hint">Sorted by a column: the Progressivo columns follow the order of the days, so they add up row by row only in the original order (click the header again to get it back).</p>}
 
-        <TableBox title={`Cash register ${data.year}`}>
+        <TableBox title={`Cash register ${data.period.name}`}>
           <Table className="register">
             <thead>
               <tr>
@@ -331,24 +437,14 @@ export function CashRegisterPage() {
               </tr>
             </thead>
             <tbody>
-              <OpeningRow register={data} />
-              {sort.sorted(shown).map((e) => (
-                <Fragment key={e.id}>
-                  <MovementRow
-                    entry={e}
-                    voci={voceChoices}
-                    methods={methodChoices}
-                    actions={actions}
-                    selected={panel?.id === e.id}
-                    onUpdate={update}
-                    onOpen={open}
-                    onRemove={remove}
-                  />
-                  {panel?.id === e.id && rowAction(e)}
-                </Fragment>
-              ))}
+              {lines}
               {shown.length === 0 && (
-                <tr><td colSpan={17} className="empty">{data.entries.length === 0 ? "No movements in this year yet" : "No movement matches the filters"}</td></tr>
+                <tr>
+                  <td colSpan={17} className="empty">
+                    {data.entries.length > 0 ? "No movement matches the filters" : season ? "No movements in this season yet" : "No movements in this year yet"}
+                    {data.removable && <Button small variant="ghost" onClick={removeYear}>Remove this year</Button>}
+                  </td>
+                </tr>
               )}
             </tbody>
           </Table>

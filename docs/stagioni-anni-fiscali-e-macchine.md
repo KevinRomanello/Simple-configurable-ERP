@@ -8,6 +8,7 @@
   - `chosen` (selettore e, se serve, striscia): HOME, le aree, CASH FROM, CASH FLOW, GANTT, ANALYSES, TO PAY, PENDING, INVENTORY STATS;
   - `used` (solo la striscia, quando la stagione non è quella di oggi): CASH REGISTER, per le righe a cui si collega un movimento; INVENTORY, la pagina di un articolo e quella di un componente, per i progetti a cui si può destinare un movimento;
   - niente: BOUGHT FROM (i fornitori sono di tutte le stagioni), TOTAL (ha la sua scelta), FINANCIAL STATEMENT, anagrafiche, Users, Settings, History.
+  - **CASH REGISTER e FINANCIAL STATEMENT si guardano anche per stagione** (1 dicembre 2026): con la loro scelta «Calendar year | Sep–Aug» (ognuna la sua, nel browser) la pagina mostra la stagione scelta nel sito, da settembre ad agosto, e mette lei stessa il selettore accanto al titolo; per anno solare resta com'era. Il manifesto non cambia (`used` e niente): la stagione la usano solo in quella vista ([registro-di-cassa.md](registro-di-cassa.md), §4 e §5.5).
   - La scelta resta in quel browser (`localStorage`, chiave `erp.season`).
   - Scegliendo la stagione di oggi, la scelta si dimentica: il settembre successivo il sito passa da solo alla stagione nuova.
 - **La striscia gialla.** In cima alle pagine in cui la stagione conta compare quando si guarda una stagione diversa da quella di oggi: «You're looking at the season 2025-2026 (Car EG-25)», con il pulsante **Back to 2026-2027**. Compare anche quando la stagione è in sola lettura, e lo dice.

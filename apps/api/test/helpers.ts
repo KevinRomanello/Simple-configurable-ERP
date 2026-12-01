@@ -179,7 +179,7 @@ async function restoreSettings() {
 export async function resetData() {
   // the register's lists first: the categories of the budget point to them (their default Voce), so emptying them
   // takes the categories along (truncate ... cascade); the settings are put back right after
-  await ownerPool.query("truncate table cash_entry, cash_opening, cash_category, cash_method restart identity cascade");
+  await ownerPool.query("truncate table cash_entry, cash_opening, cash_category, cash_method, cash_year restart identity cascade");
   for (const [index, c] of CASH_CATEGORIES.entries()) {
     await ownerPool.query("insert into cash_category (name, position, sponsorship, scope) values ($1, $2, $3, $4)", [c.name, index + 1, c.sponsorship, c.scope]);
   }

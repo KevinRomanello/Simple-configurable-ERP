@@ -162,18 +162,18 @@
       "hash": "2f437f9a8a"
     },
     "treasury: register": {
-      "medianMs": 7.5,
-      "p95Ms": 8.13,
-      "minMs": 7.09,
-      "bytes": 359901,
-      "hash": "8b6fb7ecde"
+      "medianMs": 7.92,
+      "p95Ms": 8.52,
+      "minMs": 7.54,
+      "bytes": 360037,
+      "hash": "cdbd70a559"
     },
     "treasury: financial statement": {
-      "medianMs": 5.07,
-      "p95Ms": 5.53,
-      "minMs": 4.84,
-      "bytes": 8820,
-      "hash": "e39afcb986"
+      "medianMs": 5.32,
+      "p95Ms": 5.95,
+      "minMs": 5.15,
+      "bytes": 8883,
+      "hash": "2bcff90acc"
     },
     "treasury\u00d7budget: TO PAY": {
       "medianMs": 31.23,
@@ -395,18 +395,18 @@
       "hash": "d78c18eaa2"
     },
     "treasury: register": {
-      "medianMs": 34.36,
-      "p95Ms": 48.75,
-      "minMs": 32.53,
-      "bytes": 1826148,
-      "hash": "84bef0e3d5"
+      "medianMs": 36.71,
+      "p95Ms": 47.87,
+      "minMs": 33.51,
+      "bytes": 1826285,
+      "hash": "f563462bd1"
     },
     "treasury: financial statement": {
-      "medianMs": 26.25,
-      "p95Ms": 28.11,
-      "minMs": 25.19,
-      "bytes": 8895,
-      "hash": "c9a9ca1e6a"
+      "medianMs": 27.32,
+      "p95Ms": 132.07,
+      "minMs": 25.93,
+      "bytes": 8958,
+      "hash": "8c557d57be"
     },
     "treasury\u00d7budget: TO PAY": {
       "medianMs": 113.24,

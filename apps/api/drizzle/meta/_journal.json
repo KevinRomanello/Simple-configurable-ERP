@@ -330,6 +330,13 @@
       "when": 1796066219193,
       "tag": "0046_labels_and_priorities",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796121924517,
+      "tag": "0047_cash_years",
+      "breakpoints": true
     }
   ]
 }

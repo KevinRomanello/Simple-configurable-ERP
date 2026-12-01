@@ -4,21 +4,28 @@ import {
   orderCashCategories, orderCashMethods, renameCashMethod, updateCashCategory,
 } from "./cash-lists.service";
 import { applyImport, previewImport } from "./cash-import.service";
-import { applyInput, createEntryInput, previewInput, entryParam, listInput, openingInput, orderInput, registerQuery, updateEntryInput, updateListInput } from "./cash.schema";
-import { assertCanManageCash, createEntry, deleteEntry, getRegister, setOpening, updateEntry } from "./cash.service";
+import { applyInput, createEntryInput, previewInput, entryParam, listInput, openingInput, orderInput, registerQuery, updateEntryInput, updateListInput, yearInput, yearParam } from "./cash.schema";
+import { addYear, assertCanManageCash, createEntry, deleteEntry, getRegister, removeYear, setOpening, updateEntry } from "./cash.service";
 import { getStatement } from "./statement.service";
 
 // The register of the team's money, and its two lists, under /api/treasury (app.ts gives the prefix). Only the treasury and the admins (every service checks it).
 export async function cashRoutes(app: FastifyInstance) {
-  app.get("/register", (request) => getRegister(registerQuery.parse(request.query).year));
+  // a calendar year (?year=2026, default this one) or the season chosen in the site (?by=season)
+  app.get("/register", (request) => getRegister(registerQuery.parse(request.query)));
   app.post("/entries", async (request, reply) => reply.code(201).send(await createEntry(createEntryInput.parse(request.body))));
   app.patch("/entries/:id", (request) => updateEntry(entryParam.parse(request.params).id, updateEntryInput.parse(request.body)));
   app.delete("/entries/:id", async (request, reply) => {
     await deleteEntry(entryParam.parse(request.params).id);
     return reply.code(204).send();
   });
-  // the financial statement of a year, as the sheet of the treasury works it out
-  app.get("/statement", (request) => getStatement(registerQuery.parse(request.query).year));
+  // the financial statement of a period, as the sheet of the treasury works it out
+  app.get("/statement", (request) => getStatement(registerQuery.parse(request.query)));
+  // the years added by hand, so that a year can be opened before it has anything
+  app.post("/years", async (request, reply) => reply.code(201).send(await addYear(yearInput.parse(request.body))));
+  app.delete("/years/:year", async (request, reply) => {
+    await removeYear(yearParam.parse(request.params).year);
+    return reply.code(204).send();
+  });
   app.put("/openings", async (request, reply) => {
     await setOpening(openingInput.parse(request.body));
     return reply.code(204).send();

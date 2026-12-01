@@ -92,3 +92,6 @@ export const cashOpening = pgTable(
   },
   (t) => [unique("cash_opening_year_account_uq").on(t.year, t.account)],
 );
+
+/** A year of the register added by hand, so that it can be opened before it has anything; a year with a movement or an opening is there anyway. */
+export const cashYear = pgTable("cash_year", { id: id(), year: integer().notNull().unique() }, (t) => [check("cash_year_range", sql`${t.year} between 2000 and 2100`)]);

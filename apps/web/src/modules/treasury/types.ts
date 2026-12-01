@@ -2,9 +2,17 @@
 import type { CashScope, StatementRow } from "@erp/calc";
 
 /** GET /api/treasury/statement: the financial statement of a calendar year (the table of the sheet). */
+/** The stretch of the register a page shows: a calendar year, or the season chosen in the site (September to August). */
+export interface Period {
+  by: "year" | "season";
+  /** "2026", or the name of the season, "2026-2027". */
+  name: string;
+  from: string;
+  to: string;
+}
 export interface Statement {
-  year: number;
-  /** The years of the register, the current one included, newest first. */
+  period: Period;
+  /** The calendar years of the register, the current one included, newest first. */
   years: number[];
   rows: StatementRow[];
 }
@@ -42,14 +50,26 @@ export interface CashEntryRow {
   lines: { lineId: number; item: string; cents: number }[];
 }
 /** GET /api/treasury/register */
+/** A row of the balances among the movements: the start of the period, or a 1 January inside it with an opening typed. */
+export interface OpeningRow {
+  on: string;
+  balances: CashBalances;
+  total: number;
+  /** Which accounts have an opening typed on that day; null when none can be typed there (the start of a season). */
+  typed: Record<CashAccount, boolean> | null;
+  /** For the typed accounts, how much they differ from where the year before ended; null when none does. */
+  gap: Partial<CashBalances> | null;
+}
 export interface CashRegister {
-  year: number;
+  period: Period;
+  /** The calendar years of the register: this one, the ones with data, the ones added; newest first. */
   years: number[];
-  opening: CashBalances;
-  /** The accounts whose opening was typed for this year; the others carry over from the year before. */
-  openingSet: Record<CashAccount, boolean>;
+  /** In the order they go among the movements: the start of the period first. */
+  openings: OpeningRow[];
   closing: CashBalances;
   total: { opening: number; closing: number };
+  /** The year shown was added by hand and has nothing in it: it can be taken away. */
+  removable: boolean;
   entries: CashEntryRow[];
 }
 /** What the form of a movement sends: the amount typed positive, the direction apart. */

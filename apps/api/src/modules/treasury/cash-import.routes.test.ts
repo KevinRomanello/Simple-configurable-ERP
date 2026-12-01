@@ -96,7 +96,7 @@ describe("adding what is missing", () => {
       ["2026-01-13", "Commissione sepa", -25],
       ["2026-01-20", "No Voce", 2_800],
     ]);
-    expect(r.opening).toEqual({ cash: 38_500, bank: 1_000_000, paypal: 0 });
+    expect(r.openings[0].balances).toEqual({ cash: 38_500, bank: 1_000_000, paypal: 0 });
     expect(r.closing).toEqual({ cash: 40_500, bank: 1_000_000 - 851 + 500_000 - 12_000 - 50, paypal: 2_800 });
     // the sponsorship box follows the Voce of the sheet: 6.1 is sponsorship, the membership fee is not
     expect(r.entries.map((e: any) => e.sponsorship)).toEqual([false, true, false, false, false, false, false]);
@@ -127,7 +127,7 @@ describe("adding what is missing", () => {
     const r = await entries();
     expect(r.entries).toHaveLength(8);
     expect(r.entries.find((e: any) => e.description === "Typed in the site")).toBeTruthy();
-    expect(r.opening.bank).toBe(500); // the opening typed in the site stays
+    expect(r.openings[0].balances.bank).toBe(500); // the opening typed in the site stays
     expect(r.entries.find((e: any) => e.description === "bollo").categoryId).toBeNull(); // changed rows are left as they are...
   });
 
@@ -177,7 +177,7 @@ describe("replacing the year", () => {
     const r = await entries();
     expect(r.entries.map((e: any) => e.description)).not.toContain("Will go");
     expect(r.entries).toHaveLength(7);
-    expect(r.opening).toEqual({ cash: 38_500, bank: 1_000_000, paypal: 0 });
+    expect(r.openings[0].balances).toEqual({ cash: 38_500, bank: 1_000_000, paypal: 0 });
     expect((await entries(2025)).entries.map((e: any) => e.description)).toEqual(["Last year"]);
     // and the check of the same sheet now finds everything
     expect((await api.post("/api/treasury/import/preview", sheet(sample()))).body).toMatchObject({ same: 7, addedCount: 0 });

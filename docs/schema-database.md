@@ -23,7 +23,7 @@ Dentro un gruppo le tabelle sono unite da chiavi esterne (sezioni 2–6). **Fra 
 flowchart LR
   bud["<b>Budget</b><br/>season, area, project,<br/>budget_line, line_figures,<br/>line_fund, supplier"]
   fon["<b>Fondi e CASH FLOW</b><br/>fund, fund_contract,<br/>team_inflow, bank_snapshot"]
-  reg["<b>Registro di cassa</b><br/>cash_entry, cash_entry_line,<br/>cash_opening, cash_category,<br/>cash_method"]
+  reg["<b>Registro di cassa</b><br/>cash_entry, cash_entry_line,<br/>cash_opening, cash_year, cash_category,<br/>cash_method"]
   inv["<b>Inventario</b><br/>inventory_item, item_type,<br/>item_type_param, item_param_value,<br/>item_image, item_datasheet,<br/>item_datasheet_file,<br/>stock_movement, component_part"]
   acc["<b>Accesso e storico</b><br/>app_user, user_area, user_flag, audit_log"]
   set["<b>Impostazioni e liste</b><br/>category, category_field,<br/>vat_rate, unit, location, setting"]
@@ -234,6 +234,10 @@ erDiagram
     cash_account account
     numeric amount "saldo al 1 gennaio"
   }
+  cash_year {
+    integer id PK
+    integer year "aggiunto a mano, unico"
+  }
   cash_entry_line {
     integer id PK
     integer entry_id FK
@@ -260,6 +264,7 @@ erDiagram
 ```
 
 - `cash_opening` non ha chiavi esterne: è una riga per **anno e conto** (unica). Un anno senza saldo iniziale proprio riparte dalla chiusura dell'anno prima.
+- `cash_year` (migrazione `0047`, 1 dicembre 2026): un anno del registro **aggiunto a mano** («New year»), perché si possa aprire prima che abbia dati; unico, fra 2000 e 2100, senza chiavi esterne, nello storico. Un anno con un movimento o un saldo scritto c'è comunque, senza questa riga ([registro-di-cassa.md](registro-di-cassa.md), §4).
 - Un movimento ha **un solo conto** e un importo **mai zero**; la spunta Sponsorship ha senso solo se l'importo è positivo (due controlli del database).
 - `cash_entry_line`: l'importo è sempre sopra zero ed è unico per coppia uscita+voce. Le somme (non oltre l'uscita, non oltre la quota del fondo del team) le controlla l'API.
 - Cancellare un movimento cancella i suoi collegamenti alle voci (cascata) e libera l'eventuale inflow; cancellare una voce del budget cancella i collegamenti che la riguardano.

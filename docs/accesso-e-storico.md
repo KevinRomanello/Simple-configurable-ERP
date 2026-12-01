@@ -218,7 +218,7 @@ Per annullare con Ctrl+Z (§8.5 e §8.6) lo storico deve sapere quali righe sono
 | budget | `project`, `budget_line`, `line_figures`, `line_fund` | chi può cambiare l'area del progetto (`canWrite`), stagione aperta |
 | budget | `fund`, `fund_contract` | chi tiene gli sponsor (`canManageFunds`), stagione aperta |
 | budget | `team_inflow`, `bank_snapshot`, `supplier` | `canChangeInflows`, `canManageCash`, `canManageSuppliers`; stagione aperta per inflow e BANK |
-| tesoreria | `cash_entry`, `cash_opening`, `cash_category`, `cash_method` | `canManageCash` |
+| tesoreria | `cash_entry`, `cash_opening`, `cash_year`, `cash_category`, `cash_method` | `canManageCash` |
 | inventario | `inventory_item`, `stock_movement`, `component_part`, `item_param_value`, `item_type`, `item_type_param`, `category_field`, `unit`, `location` | `canManageInventory` |
 | anagrafiche | `reg_record`, `reg_link` | chi può modificare quel record (o la tabella, se il record non c'è più); rifiutato se il record tornerebbe con un file che non c'è più |
 | anagrafiche | `reg_table`, `reg_field`, `reg_view`, `reg_webhook` | chi gestisce la tabella; un admin se la tabella non c'è più |

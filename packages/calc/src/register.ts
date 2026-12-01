@@ -38,6 +38,8 @@ export interface RegisterRow {
 }
 
 export interface YearBalances {
+  /** What the year before ended with, before the openings typed for this one; null when there is nothing before. */
+  carried: Balances | null;
   opening: Balances;
   closing: Balances;
 }
@@ -60,16 +62,60 @@ export function registerTimeline(entries: RegisterEntry[], openings: Opening[]):
   const running = zeroBalances();
   const rows: RegisterRow[] = [];
   const years = new Map<number, YearBalances>();
-  for (const year of yearList) {
+  for (const [index, year] of yearList.entries()) {
+    const carried = index === 0 ? null : { ...running };
     for (const o of openings) if (o.year === year) running[o.account] = o.cents;
     const opening = { ...running };
     for (const entry of sorted.filter((e) => yearOf(e.on) === year)) {
       running[entry.account] += entry.cents;
       rows.push({ entry, balances: { ...running } });
     }
-    years.set(year, { opening, closing: { ...running } });
+    years.set(year, { carried, opening, closing: { ...running } });
   }
   return { rows, years };
+}
+
+// --- a stretch of the register: a calendar year or a season (September to August) ----------------------------------------------
+
+/** What the last year of the timeline before `year` ended with; zero when there is none. */
+function closingBefore(timeline: Timeline, year: number): Balances {
+  const before = [...timeline.years.keys()].filter((y) => y < year).sort((a, b) => a - b).at(-1);
+  return before === undefined ? zeroBalances() : { ...timeline.years.get(before)!.closing };
+}
+
+/** What the accounts held after the last movement of the year of `day` that `counts`; before any, what the year started with. */
+function balancesWithin(timeline: Timeline, day: string, counts: (on: string) => boolean): Balances {
+  const year = yearOf(day);
+  const last = timeline.rows.filter((r) => yearOf(r.entry.on) === year && counts(r.entry.on)).at(-1);
+  if (last) return { ...last.balances };
+  const opened = timeline.years.get(year);
+  return opened ? { ...opened.opening } : closingBefore(timeline, year);
+}
+
+/** The balances at the end of a day: its movements included. */
+export function balancesAtEnd(timeline: Timeline, day: string): Balances {
+  return balancesWithin(timeline, day, (on) => on <= day);
+}
+
+/** The balances at the start of a day: the openings typed for 1 January count on that day, its movements do not. */
+export function balancesAtStart(timeline: Timeline, day: string): Balances {
+  if (day.slice(5) === "01-01") {
+    const opened = timeline.years.get(yearOf(day));
+    return opened ? { ...opened.opening } : closingBefore(timeline, yearOf(day));
+  }
+  return balancesWithin(timeline, day, (on) => on < day);
+}
+
+/**
+ * A stretch of the register, from `from` to `to` (both included): what it starts and ends with, and its movements, whose balances are
+ * the ones of the whole register. A calendar year or a season are windows on the same chain: a row has the same balances in both.
+ */
+export function registerWindow(timeline: Timeline, from: string, to: string): { opening: Balances; closing: Balances; rows: RegisterRow[] } {
+  return {
+    opening: balancesAtStart(timeline, from),
+    closing: balancesAtEnd(timeline, to),
+    rows: timeline.rows.filter((r) => r.entry.on >= from && r.entry.on <= to),
+  };
 }
 
 /**

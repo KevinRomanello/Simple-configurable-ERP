@@ -22,7 +22,7 @@ async function move(voce: string | null, cents: number, over: { account?: string
   });
   expect(created.status).toBe(201);
 }
-const statement = async (year = 2026) => (await api.get(`/api/treasury/statement?year=${year}`)).body as { year: number; years: number[]; rows: Row[] };
+const statement = async (year = 2026) => (await api.get(`/api/treasury/statement?year=${year}`)).body as { period: { name: string }; years: number[]; rows: Row[] };
 const rowOf = (rows: Row[], row: number) => rows.find((r) => r.row === row)!;
 
 describe("who can see the financial statement", () => {
@@ -36,13 +36,13 @@ describe("who can see the financial statement", () => {
 
 describe("the financial statement of a year", () => {
   it("is the table of the sheet: its 70 rows (the two blank ones too) in the same order, and the result at the bottom", async () => {
-    const { rows, year } = await statement();
+    const { rows, period } = await statement();
     expect(rows).toHaveLength(70);
     expect(rows.map((r) => r.row)).toEqual(Array.from({ length: 70 }, (_, i) => i + 1));
     expect(rowOf(rows, 1)).toMatchObject({ kind: "title", label: "RICAVI" });
     expect(rowOf(rows, 27).label).toBe("TOTALE RICAVI");
     expect(rowOf(rows, 70)).toMatchObject({ label: "AVANZO O DISAVANZO DI GESTIONE", cents: null, partialCents: 0 });
-    expect(year).toBeGreaterThanOrEqual(2026);
+    expect(period).toEqual({ by: "year", name: "2026", from: "2026-01-01", to: "2026-12-31" });
   });
 
   it("adds each movement to the row of its Voce and the rows above it, and only those of the year", async () => {
@@ -130,5 +130,21 @@ describe("what the statement counts, and what it still copies from the sheet", (
     const { rows } = await statement();
     expect(rowOf(rows, 27).cents).toBe(0);
     expect(rowOf(rows, 68).cents).toBe(0);
+  });
+});
+
+describe("the statement by season (September to August)", () => {
+  it("counts only the movements of the season chosen in the site, with the same rows as the calendar year", async () => {
+    const created = await api.post("/api/seasons", { startYear: 2025, car: "Car 2025" });
+    const lastSeason = { "x-season": String(created.body.id) };
+    await move("2.1 da soci e tesserati", 1_000, { on: "2025-08-31" });
+    await move("2.1 da soci e tesserati", 2_000, { on: "2025-09-01" });
+    await move("2.1 da soci e tesserati", 4_000, { on: "2026-08-31" });
+    await move("2.1 da soci e tesserati", 8_000, { on: "2026-09-01" });
+    const season = (await api.get("/api/treasury/statement?by=season", lastSeason)).body as { period: { name: string }; rows: Row[] };
+    expect(season.period.name).toBe("2025-2026");
+    expect(rowOf(season.rows, 4).cents).toBe(6_000);
+    expect(season.rows).toHaveLength(70);
+    expect(rowOf((await statement(2026)).rows, 4).cents).toBe(12_000);
   });
 });

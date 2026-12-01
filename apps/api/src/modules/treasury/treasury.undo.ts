@@ -9,7 +9,7 @@ import { entryChanging } from "./treasury.links";
 // the register. A movement put back is told to whoever tied it to something, as when it is changed by hand (`entryChanging`): the
 // bridge refuses it if the budget lines it pays no longer fit in it.
 export const treasuryUndo: UndoRule = {
-  tables: ["cash_entry", "cash_opening", "cash_category", "cash_method"],
+  tables: ["cash_entry", "cash_opening", "cash_category", "cash_method", "cash_year"],
   check: undoNeeds("canManageCash", "Only the treasury and the admins can use the register"),
   after: async (tx, rows) => {
     const ids = undoIds(rows, "cash_entry");

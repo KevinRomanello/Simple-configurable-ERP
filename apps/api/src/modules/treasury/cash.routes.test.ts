@@ -113,7 +113,7 @@ describe("the register and its balances", () => {
     ]);
     expect(r.entries.at(-1).balances).toEqual({ cash: 6950, bank: 124975, paypal: 2800 });
     expect(r.entries.at(-1).total).toBe(131925);
-    expect(r.opening).toEqual({ cash: 10000, bank: 100000, paypal: 0 });
+    expect(r.openings[0].balances).toEqual({ cash: 10000, bank: 100000, paypal: 0 });
     expect(r.closing).toEqual({ cash: 6950, bank: 124975, paypal: 2800 });
     expect(r.total).toEqual({ opening: 110000, closing: 131925 });
   });
@@ -123,16 +123,16 @@ describe("the register and its balances", () => {
     await add({ on: "2025-12-30", direction: "in", amount: "100" });
     await add({ on: "2026-02-01", direction: "out", amount: "50" });
     let r = await register(2026);
-    expect(r.opening.bank).toBe(60000);
-    expect(r.openingSet.bank).toBe(false);
+    expect(r.openings[0].balances.bank).toBe(60000);
+    expect(r.openings[0].typed.bank).toBe(false);
     expect(r.closing.bank).toBe(55000);
     await api.put("/api/treasury/openings", { year: 2026, account: "bank", amount: "-20.5" }); // can be negative
     r = await register(2026);
-    expect(r.opening.bank).toBe(-2050);
-    expect(r.openingSet.bank).toBe(true);
+    expect(r.openings[0].balances.bank).toBe(-2050);
+    expect(r.openings[0].typed.bank).toBe(true);
     await api.put("/api/treasury/openings", { year: 2026, account: "bank", amount: null });
-    expect((await register(2026)).opening.bank).toBe(60000);
-    expect((await register(2027)).opening.bank).toBe(55000); // a year without movements carries over too
+    expect((await register(2026)).openings[0].balances.bank).toBe(60000);
+    expect((await register(2027)).openings[0].balances.bank).toBe(55000); // a year without movements carries over too
     expect((await register(2026)).years).toContain(2025);
   });
 
@@ -292,5 +292,130 @@ describe("the BANK of CASH FLOW from the register", () => {
     const view = (await api.get("/api/budget/views/cashflow", { "x-season": String(old.id) })).body;
     // 2025-2026 ended on 2026-08-31: the 500 of December is not in its BANK
     expect(view.bank).toEqual({ amountCents: 100_000, asOfDate: "2026-08-31" });
+  });
+});
+
+// --- the years of the register, and the two ways of dividing it (docs/registro-di-cassa.md, §4) -------------------------------------
+
+const thisYear = Number(today().slice(0, 4));
+const SPONSORS = { email: "sponsors@team.test", role: "pm" as const, sponsors: true };
+const addYear = (body: object, as: Pick<typeof api, "post"> = api) => as.post("/api/treasury/years", body);
+/** The season of September `startYear` to August of the year after, created for the test; its header asks the site for it. */
+async function seasonFrom(startYear: number) {
+  const created = await api.post("/api/seasons", { startYear, car: `Car ${startYear}` });
+  expect(created.status).toBe(201);
+  return { "x-season": String(created.body.id) };
+}
+
+describe("the years of the register", () => {
+  it("are added and taken away by the treasury and the admins only", async () => {
+    expect((await addYear({ year: 2090 }, api.as(TREASURER))).status).toBe(201);
+    for (const person of [PM, VIEWER, SPONSORS]) {
+      expect((await addYear({ year: 2091 }, api.as(person))).status).toBe(403);
+      expect((await api.as(person).del("/api/treasury/years/2090")).status).toBe(403);
+    }
+    expect((await api.as(TREASURER).del("/api/treasury/years/2090")).status).toBe(204);
+  });
+
+  it("can be opened from empty: the register and the statement list it, and it carries what the year before ended with", async () => {
+    await add({ on: `${thisYear}-03-10`, direction: "in", amount: "100" });
+    expect((await addYear({ year: 2090 })).status).toBe(201);
+    const empty = await register(2090);
+    expect(empty.years).toContain(2090);
+    expect(empty.entries).toEqual([]);
+    expect(empty.removable).toBe(true);
+    expect(empty.openings).toEqual([{ on: "2090-01-01", balances: { cash: 0, bank: 10_000, paypal: 0 }, total: 10_000, typed: { cash: false, bank: false, paypal: false }, gap: null }]);
+    expect((await api.get("/api/treasury/statement?year=2090")).body.years).toContain(2090);
+    expect((await register(thisYear)).removable).toBe(false); // this year is always there
+  });
+
+  it("writes the balances given for its 1 January, and refuses a year that is there already, this year, or one outside 2000–2100", async () => {
+    expect((await addYear({ year: 2089, openings: { bank: "1500.50", cash: "-2" } })).status).toBe(201);
+    const opened = await register(2089);
+    expect(opened.openings[0]).toMatchObject({ balances: { cash: -200, bank: 150_050, paypal: 0 }, typed: { cash: true, bank: true, paypal: false } });
+    expect(opened.removable).toBe(false); // it has opening balances
+
+    const again = await addYear({ year: 2089 });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe("2089 is already in the register");
+    expect((await addYear({ year: thisYear })).status).toBe(409);
+    await add({ on: "2088-05-01" });
+    expect((await addYear({ year: 2088 })).status).toBe(409); // it has a movement: it is there anyway
+    for (const year of [1999, 2101, 2090.5, "2090"]) expect((await addYear({ year })).status).toBe(400);
+    expect((await addYear({ year: 2090, openings: { bank: "1,5" } })).status).toBe(400);
+  });
+
+  it("is taken away only while it has nothing", async () => {
+    await addYear({ year: 2090 });
+    await add({ on: "2090-02-02" });
+    const moved = await api.del("/api/treasury/years/2090");
+    expect(moved.status).toBe(409);
+    expect(moved.body.error).toBe("2090 has 1 movement: it cannot be taken away");
+
+    await addYear({ year: 2091, openings: { cash: "5" } });
+    expect((await api.del("/api/treasury/years/2091")).body.error).toBe("2091 has an opening balance: it cannot be taken away");
+
+    await addYear({ year: 2092 });
+    expect((await api.del("/api/treasury/years/2092")).status).toBe(204);
+    expect((await register()).years).not.toContain(2092);
+    expect((await api.del("/api/treasury/years/2092")).status).toBe(404);
+  });
+
+  it("comes back with Ctrl+Z, and goes again", async () => {
+    const added = await addYear({ year: 2090 });
+    const ids = String(added.headers["x-change-ids"]).split(",").map(Number);
+    expect((await api.post("/api/changes/undo", { ids })).status).toBe(200);
+    expect((await register()).years).not.toContain(2090);
+
+    await addYear({ year: 2091 });
+    const removed = await api.del("/api/treasury/years/2091");
+    const undone = await api.post("/api/changes/undo", { ids: String(removed.headers["x-change-ids"]).split(",").map(Number) });
+    expect(undone.status).toBe(200);
+    expect((await register()).years).toContain(2091);
+  });
+
+  it("says how much an opening typed for 1 January differs from what the year before ended with, account by account", async () => {
+    await add({ on: "2025-06-01", account: "bank", direction: "in", amount: "100" });
+    await add({ on: "2025-06-01", account: "cash", direction: "in", amount: "20" });
+    await api.put("/api/treasury/openings", { year: 2026, account: "bank", amount: "112" });
+    expect((await register(2026)).openings[0].gap).toEqual({ bank: 1_200 }); // 112 typed, 100 carried; cash is not typed
+    await api.put("/api/treasury/openings", { year: 2026, account: "bank", amount: "100" });
+    expect((await register(2026)).openings[0].gap).toBeNull();
+    expect((await register(2025)).openings[0].gap).toBeNull(); // nothing before 2025
+  });
+});
+
+describe("the register by season (September to August)", () => {
+  it("shows the movements of the season chosen in the site, with the balances they have in their calendar year", async () => {
+    const lastSeason = await seasonFrom(2025);
+    await api.put("/api/treasury/openings", { year: 2025, account: "bank", amount: "1000" });
+    for (const [on, amount] of [["2025-08-20", "100"], ["2025-10-01", "-30"], ["2026-02-01", "50"], ["2026-09-05", "-10"]] as const) {
+      await add({ on, direction: amount.startsWith("-") ? "out" : "in", amount: amount.replace("-", "") });
+    }
+    const season = (await api.get("/api/treasury/register?by=season", lastSeason)).body;
+    expect(season.period).toEqual({ by: "season", name: "2025-2026", from: "2025-09-01", to: "2026-08-31" });
+    expect(season.entries.map((e: { on: string }) => e.on)).toEqual(["2025-10-01", "2026-02-01"]);
+    expect(season.removable).toBe(false);
+    // the start of a season is worked out, never typed; no 1 January row without an opening typed for it
+    expect(season.openings).toEqual([{ on: "2025-09-01", balances: { cash: 0, bank: 110_000, paypal: 0 }, total: 110_000, typed: null, gap: null }]);
+    const inYear = (await register(2026)).entries.find((e: { on: string }) => e.on === "2026-02-01");
+    expect(season.entries[1].balances).toEqual(inYear.balances);
+    expect(season.closing).toEqual({ cash: 0, bank: 112_000, paypal: 0 });
+
+    // an opening typed for the 1 January inside the season is a row among the movements, and the balances start from it
+    await api.put("/api/treasury/openings", { year: 2026, account: "bank", amount: "500" });
+    const typed = (await api.get("/api/treasury/register?by=season", lastSeason)).body;
+    expect(typed.openings.map((o: { on: string; typed: object | null }) => [o.on, o.typed])).toEqual([
+      ["2025-09-01", null],
+      ["2026-01-01", { cash: false, bank: true, paypal: false }],
+    ]);
+    expect(typed.openings[1].gap).toEqual({ bank: 50_000 - 107_000 });
+    expect(typed.closing.bank).toBe(55_000);
+  });
+
+  it("without a season header is the season of today, and refuses a year with it", async () => {
+    expect((await api.get("/api/treasury/register?by=season")).body.period.by).toBe("season");
+    expect((await api.get("/api/treasury/register?by=season&year=2026")).status).toBe(400);
+    expect((await api.get("/api/treasury/statement?by=season&year=2026")).status).toBe(400);
   });
 });

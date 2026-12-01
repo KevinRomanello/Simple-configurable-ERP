@@ -19,7 +19,7 @@ const ok = <T = any>(reply: { status: number; body: any }): T => {
 /** For each module and bridge, reads that go through what it asks of the others (the ports of the snapshot, of the register, of the statistics). */
 const READS: Record<string, string[]> = {
   budget: ["/api/budget/views/cashflow", "/api/budget/views/totals", "/api/budget/areas/mt-dmt/sheet"],
-  treasury: [`/api/treasury/register?year=${today().slice(0, 4)}`, "/api/treasury/statement"],
+  treasury: [`/api/treasury/register?year=${today().slice(0, 4)}`, "/api/treasury/register?by=season", "/api/treasury/statement", "/api/treasury/statement?by=season"],
   inventory: ["/api/inventory/items", "/api/inventory/stats"],
   registry: ["/api/registry/tables"],
   "treasury-budget": ["/api/treasury-budget/to-pay"],

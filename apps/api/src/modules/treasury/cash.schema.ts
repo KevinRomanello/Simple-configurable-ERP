@@ -39,17 +39,24 @@ export const updateEntryInput = z
 export type UpdateEntryInput = z.infer<typeof updateEntryInput>;
 
 /** An opening balance can be negative; no amount removes it (the year then starts from the year before). */
-export const openingInput = z.object({
-  year: z.number().int().min(2000).max(2100),
-  account,
-  amount: z
-    .union([z.string().max(20), z.number()])
-    .transform(String)
-    .pipe(z.string().max(20).regex(/^-?\d{1,12}(\.\d{1,2})?$/, "Expected a number with at most 2 decimals"))
-    .nullable(),
-});
+/** An amount of money as typed for a balance: at most 2 decimals, signed. */
+const balanceAmount = z
+  .union([z.string().max(20), z.number()])
+  .transform(String)
+  .pipe(z.string().max(20).regex(/^-?\d{1,12}(\.\d{1,2})?$/, "Expected a number with at most 2 decimals"));
 
-export const registerQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() });
+const registerYear = z.number().int().min(2000).max(2100);
+
+export const openingInput = z.object({ year: registerYear, account, amount: balanceAmount.nullable() });
+
+/** The period of the register or of the statement: a calendar year (`year`, default this one) or the season chosen in the site. */
+export const registerQuery = z
+  .object({ by: z.enum(["year", "season"]).default("year"), year: z.coerce.number().int().min(2000).max(2100).optional() })
+  .refine((q) => q.by === "year" || q.year === undefined, { message: "A season is the one chosen in the site: it takes no year", path: ["year"] });
+
+/** A year added to the register, with the balances of its 1 January for the accounts that have one (the others carry over). */
+export const yearInput = z.object({ year: registerYear, openings: z.object({ cash: balanceAmount, bank: balanceAmount, paypal: balanceAmount }).partial().optional() });
+export const yearParam = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
 export const entryParam = z.object({ id });
 export const listInput = z.object({ name: shortText(100), sponsorship: z.boolean().optional(), scope: z.enum(CASH_SCOPES).optional() });

@@ -1,31 +1,28 @@
 import { financialStatement, type StatementEntry, type StatementSpec } from "@erp/calc";
-import { today } from "../../core/today";
 import { db } from "../../db/client";
 import { cashCategory } from "../../db/schema/treasury";
-import { assertCanManageCash, loadRegister } from "./cash.service";
+import { assertCanManageCash, loadAddedYears, loadRegister, registerYears } from "./cash.service";
+import { periodOf } from "./period";
 
-// The financial statement of a calendar year, worked out from the register as the sheet of the treasury does
-// (docs/registro-di-cassa.md). The rows are the ones of getStatementLayout (below; until G6 it was in the core); the calculation is in @erp/calc.
+// The financial statement of a period, worked out from the register as the sheet of the treasury does (docs/registro-di-cassa.md): a
+// calendar year, as the sheet, or the season chosen in the site. The rows are the ones of getStatementLayout (below; until G6 it was in
+// the core); the calculation is in @erp/calc, and does not know about periods.
 
-/** The statement of a year (default: the current one). */
-export async function getStatement(year?: number) {
+/** The statement of a period: a calendar year (default: the current one) or the season chosen in the site. */
+export async function getStatement(query: { by?: "year" | "season"; year?: number }) {
   await assertCanManageCash();
-  const thisYear = Number(today().slice(0, 4));
-  const shown = year ?? thisYear;
-  const [{ entries }, categories, layout] = await Promise.all([
+  const [period, register, categories, layout, added] = await Promise.all([
+    periodOf(query),
     loadRegister(),
     db.select({ id: cashCategory.id, name: cashCategory.name }).from(cashCategory),
     getStatementLayout(),
+    loadAddedYears(),
   ]);
   const nameOf = new Map(categories.map((c) => [c.id, c.name]));
-  const ofYear: StatementEntry[] = entries
-    .filter((e) => e.on.startsWith(String(shown)))
+  const inPeriod: StatementEntry[] = register.entries
+    .filter((e) => e.on >= period.from && e.on <= period.to)
     .map((e) => ({ voce: e.categoryId === null ? null : (nameOf.get(e.categoryId) ?? null), account: e.account, cents: e.cents }));
-  return {
-    year: shown,
-    years: [...new Set([thisYear, ...entries.map((e) => Number(e.on.slice(0, 4)))])].sort((a, b) => b - a),
-    rows: financialStatement(ofYear, layout),
-  };
+  return { period, years: registerYears(register, added), rows: financialStatement(inPeriod, layout) };
 }
 
 /**
