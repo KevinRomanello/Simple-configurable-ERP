@@ -229,7 +229,7 @@ describe("an account of the sheet that the register does not have (docs/registro
   });
 
   it("created: a new account at the end of the list, which counts in the total, with its movements and its opening", async () => {
-    expect((await apply({ Satispay: "new" })).status).toBe(200);
+    expect((await apply({ Satispay: ":new" })).status).toBe(200);
     const created = (await api.get("/api/treasury/accounts")).body.at(-1);
     expect(created).toMatchObject({ key: "satispay", name: "Satispay", inTotal: true, closed: false, usedBy: 3 });
     const r = await entries();
@@ -237,6 +237,13 @@ describe("an account of the sheet that the register does not have (docs/registro
     expect(r.accounts.map((a: { key: string }) => a.key)).toEqual(["cash", "bank", "paypal", "satispay"]);
     // the check of the same sheet now finds everything, Satispay included
     expect(await check()).toMatchObject({ unknownAccounts: [], addedCount: 0, same: 9 });
+  });
+
+  it("an account called «New» is an account like the others, not the choice to create one", async () => {
+    await api.post("/api/treasury/accounts", { name: "New" });
+    expect((await apply({ Satispay: "new" })).status).toBe(200);
+    expect((await entries()).closing.new).toBe(1_300);
+    expect((await api.get("/api/treasury/accounts")).body).toHaveLength(4);
   });
 
   it("mapped: its movements go on an account the register has", async () => {

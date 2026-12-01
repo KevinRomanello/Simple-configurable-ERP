@@ -49,7 +49,7 @@ Descritto in [registro-di-cassa.md](registro-di-cassa.md) (§2 e §6). Non blocc
 
 1. **Le 6 righe di maggio 2025** dentro il foglio del 2026 e la scritta **«saldo al 01/01/2025»**: sono errori di battitura (2026) o dati veri? Contate nel 2026 i saldi del foglio tornano al centesimo; lasciate fuori la Banca differisce di quanto valgono. Dal 1 dicembre 2026 il 2025 **si può aprire** anche vuoto («New year» in CASH REGISTER, [registro-di-cassa.md](registro-di-cassa.md), §4), con i suoi saldi al 1° gennaio: se sono dati veri si possono scrivere lì (l'import li carica nel loro anno con «Load them in their own year»).
 2. **Le Voci 9.4 (Pec aruba) e 9.5 (saldo fattura)**, 42 righe, non compaiono nel rendiconto del foglio («voci di ricavocosto»): è voluto? Il rendiconto del sito è uguale al foglio e le segnala: vedi D11.
-3. **Il Paypal** non è nel «Progressivo cumulato» del foglio (che è Cassa + Banca): è voluto? Il sito fa come il foglio.
+3. **Il Paypal** non è nel «Progressivo cumulato» del foglio (che è Cassa + Banca): è voluto? Il sito fa come il foglio. Nel foglio nuovo che la tesoreria sta provando, invece, il Progressivo parte dalla somma di **tutti** i conti, Paypal compreso: nel sito è la spunta «Counts in the total» del conto (Settings › Register), ma cambia anche il BANK di CASH FLOW.
 
 ### D11. Il rendiconto uguale al foglio: i suoi difetti, per la tesoreria e il commercialista
 
@@ -119,3 +119,6 @@ Il tag `0.1` non ha fatto partire il workflow, che aspetta tag che iniziano con 
 
 Il 13 novembre 2026, sul server, `setup` si è fermato su `db:roles` perché l'utente dell'API esisteva già e il proprietario delle tabelle non è un superutente ([ruolo-database-setup.md](ruolo-database-setup.md)). A mano si risolve (§4 del documento), ma a ogni aggiornamento tornerebbe. La correzione proposta è in §6 dello stesso documento: `ensureAppRole` non ripete gli attributi se l'utente li ha già, prova a rimettere la password senza fermarsi se non può, e tiene permessi e `REVOKE` su `audit_log` come oggi. **Aspetta il via**: tocca il codice che dà i permessi al database, quindi non l'ho fatta da solo. **Aggirata sul server il 17 novembre 2026**: il proprietario del database è diventato superutente ([ruolo-database-setup.md](ruolo-database-setup.md), §7), quindi non è più urgente; la correzione nel codice resta come difesa per i server dove SUPERUSER non si può dare.
 
+### D15. CASH REGISTER o CASH LEDGER
+
+Dal 1 dicembre 2026 gli stessi movimenti si vedono in due modi: CASH REGISTER (entrate, uscite e progressivo per ogni conto) e CASH LEDGER (una colonna per il conto, come il foglio nuovo della tesoreria). Da decidere **quale tenere**; l'altra si toglie ([registro-di-cassa.md](registro-di-cassa.md), §4 «La seconda vista»). Se resta CASH LEDGER, serve l'import del foglio nuovo e un posto per Sponsorship, se la si vuole vedere nella tabella.

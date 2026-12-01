@@ -141,15 +141,17 @@ export function testApp(
 // The tests run as the API's limited user, which cannot truncate: emptying the tables is done as the owner.
 const ownerPool = new pg.Pool({ connectionString: testOwnerUrl });
 
+/** Many rows for one insert: `($1, $2), ($3, $4)` and their values. */
+const values = (rows: unknown[][]) => {
+  const params = rows.flat();
+  const width = rows[0]!.length;
+  return { text: rows.map((_, i) => `(${Array.from({ length: width }, (_, j) => `$${i * width + j + 1}`).join(", ")})`).join(", "), params };
+};
+
 /** Empties everything a test can create, keeping the seed (season, areas, team fund) and the users. */
 /** Puts back the lists and the switches of the Settings page as they start (a test may have changed them). */
 async function restoreSettings() {
   const d = LOOKUP_DEFAULTS;
-  const values = (rows: unknown[][]) => {
-    const params = rows.flat();
-    const width = rows[0]!.length;
-    return { text: rows.map((_, i) => `(${Array.from({ length: width }, (_, j) => `$${i * width + j + 1}`).join(", ")})`).join(", "), params };
-  };
   await ownerPool.query("truncate table category, category_field, vat_rate, unit, location, setting restart identity cascade");
   const categories = values(d.categories.map((c, i) => [c.name, i + 1]));
   await ownerPool.query(`insert into category (name, position) values ${categories.text}`, categories.params);
@@ -183,13 +185,15 @@ export async function resetData() {
   for (const [index, c] of CASH_CATEGORIES.entries()) {
     await ownerPool.query("insert into cash_category (name, position, sponsorship, scope) values ($1, $2, $3, $4)", [c.name, index + 1, c.sponsorship, c.scope]);
   }
-  for (const [index, name] of CASH_METHODS.entries()) await ownerPool.query("insert into cash_method (name, position) values ($1, $2)", [name, index + 1]);
+  for (const [index, m] of CASH_METHODS.entries()) await ownerPool.query("insert into cash_method (name, position) values ($1, $2)", [m.name, index + 1]);
   for (const [index, a] of CASH_ACCOUNTS.entries()) {
     await ownerPool.query("insert into cash_account (key, name, position, in_total) values ($1, $2, $3, $4)", [a.key, a.name, index + 1, a.inTotal]);
   }
   await restoreSettings(); // its history rows go with the truncate below
-  // the colours of the accounts, as migration 0048 writes them (after the settings, which empty the labels)
-  for (const [index, a] of CASH_ACCOUNTS.entries()) await ownerPool.query("insert into label (kind, key, color) values ('account', $1, $2)", [String(index + 1), a.color]);
+  // the colours of the sheet for the lists of the register, as migration 0049 writes them (after the settings, which empty the labels)
+  const colours = [["account", CASH_ACCOUNTS], ["voce", CASH_CATEGORIES], ["cash-method", CASH_METHODS]] as const;
+  const rows = values(colours.flatMap(([kind, list]) => list.map((entry: { color: string }, index: number) => [kind, String(index + 1), entry.color])));
+  await ownerPool.query(`insert into label (kind, key, color) values ${rows.text}`, rows.params);
   await ownerPool.query(
     "truncate table line_figures, budget_line, project, fund_contract, team_inflow, bank_snapshot, supplier, audit_log, stock_movement, component_part, item_image, inventory_item, item_type, purchase_order restart identity cascade",
   );

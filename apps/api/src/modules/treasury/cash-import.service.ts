@@ -92,15 +92,18 @@ function accountNamed(title: string, accounts: Account[]): Account | undefined {
 /** Every title of the sheet: the ones of its movements and of its opening balances. */
 const titlesOf = (input: SheetInput) => [...new Set([...input.rows.map((r) => r.account), ...Object.keys(input.opening?.cents ?? {})])];
 
+/** What the person chooses for a title to create its account: no key is like it (a key never has a colon). */
+const CREATE = ":new";
+
 /**
- * The key of the account of each title: by its name, or as the person chose for a title that is no account (the key of one, or "new" to
- * create it); null while it is neither.
+ * The key of the account of each title: by its name, or as the person chose for a title that is no account (the key of one, or `CREATE`);
+ * null while it is neither.
  */
 function accountKeys(input: SheetInput, accounts: Account[], chosen: Record<string, string>): Map<string, string | null> {
   return new Map(
     titlesOf(input).map((title) => {
       const pick = chosen[title];
-      return [title, accountNamed(title, accounts)?.key ?? (pick === "new" || accounts.some((a) => a.key === pick) ? pick! : null)];
+      return [title, accountNamed(title, accounts)?.key ?? (pick === CREATE || accounts.some((a) => a.key === pick) ? pick! : null)];
     }),
   );
 }
@@ -128,7 +131,7 @@ export async function previewImport(sheet: SheetInput, options: { year?: number;
   const keys = accountKeys(sheet, register.accounts, options.accountMap);
   const keyOf = (title: string) => {
     const key = keys.get(title);
-    return key && key !== "new" ? key : placeholder(title);
+    return key && key !== CREATE ? key : placeholder(title);
   };
   const input = withKeys(sheet, keyOf);
   const rows = rowsFor(input, year, options.outside);
@@ -272,7 +275,7 @@ async function resolveAccounts(tx: Tx, sheet: ApplyInput): Promise<(title: strin
   const keys = accountKeys(sheet, await loadAccounts(tx), sheet.accountMap);
   for (const [title, key] of keys) {
     if (key === null) throw invalid(`Choose the account of the columns "${title}" of the sheet: one of the register, or a new one`);
-    if (key === "new") keys.set(title, (await insertAccount(tx, { name: title.trim().slice(0, 40) })).key);
+    if (key === CREATE) keys.set(title, (await insertAccount(tx, { name: title.trim().slice(0, 40) })).key);
   }
   return (title) => keys.get(title)!;
 }

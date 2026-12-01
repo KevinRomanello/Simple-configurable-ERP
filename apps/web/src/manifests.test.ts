@@ -78,7 +78,7 @@ describe("the menu and the pages, from the manifests", () => {
         .filter((e) => e.group === "treasury" && (e.shown?.(me) ?? true))
         .sort(byOrder)
         .map((e) => (e.element as { props: { to: string } }).props.to);
-    expect(treasuryEntries(person("admin", ALL))).toEqual(["/register", "/to-pay", "/statement"]);
+    expect(treasuryEntries(person("admin", ALL))).toEqual(["/register", "/ledger", "/to-pay", "/statement"]);
     expect(treasuryEntries(person("pm", { canSeeToPay: true, canGroupOrders: true }))).toEqual(["/to-pay"]);
     expect(treasuryEntries(person("viewer", {}))).toEqual([]); // the group is not drawn at all
   });
@@ -136,7 +136,7 @@ describe("the season of a page, from the manifests", () => {
   });
 
   it("is only said where something uses it, and does not matter anywhere else (TOTAL chooses its own)", () => {
-    for (const path of ["/register", "/inventory", "/inventory/items/3", "/inventory/components/3"]) expect([path, seasonAt(path)]).toEqual([path, "used"]);
+    for (const path of ["/register", "/ledger", "/inventory", "/inventory/items/3", "/inventory/components/3"]) expect([path, seasonAt(path)]).toEqual([path, "used"]);
     for (const path of ["/total/season", "/bought-from", "/statement", "/registry/4", "/settings/app", "/users"]) expect([path, seasonAt(path)]).toEqual([path, undefined]);
   });
 });

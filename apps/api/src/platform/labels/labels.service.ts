@@ -13,6 +13,12 @@ import "./labels.kinds";
 
 type Row = typeof label.$inferSelect;
 
+/** The colour an entry of a list starts with: the same at every reading, and another one for the entry after it. */
+function startColor(key: string): LabelColor {
+  const wheel: LabelColor[] = ["blue", "amber", "green", "violet", "orange", "teal", "pink", "lime", "sky", "red", "purple"];
+  return wheel[(Number(key) - 1) % wheel.length]!;
+}
+
 /** The values of a kind as the site shows them: `key` names one to change it, `ref` is what the rows that use it hold. */
 async function valuesOf(kind: LabelKind, chosen: Map<string, Row>) {
   if (kind.fixed) {
@@ -21,11 +27,11 @@ async function valuesOf(kind: LabelKind, chosen: Map<string, Row>) {
       return { key: v.key, ref: v.key, name: row?.name ?? v.name, color: row?.color ?? v.color };
     });
   }
-  const refs = kind.refs && (await kind.refs(db));
   // an entry that is gone leaves its colour behind: it is not told (and the names of a list are the list's to tell)
-  return [...chosen.values()].flatMap((row) => {
-    const ref = refs ? refs.get(row.key) : row.key;
-    return ref === undefined || row.color === null ? [] : [{ key: row.key, ref, name: null, color: row.color }];
+  const refs = kind.refs ? [...(await kind.refs(db))] : [];
+  return refs.map(([key, ref]) => {
+    const row = chosen.get(key);
+    return { key, ref, name: null, color: row ? row.color : startColor(key) };
   });
 }
 
@@ -45,7 +51,7 @@ export async function listLabels() {
 }
 
 export interface LabelInput {
-  /** null: the colour it starts with (a list starts with none). */
+  /** null: the colour it starts with, for a state; no colour, for an entry of a list. */
   color?: LabelColor | null;
   /** null: the name it starts with. */
   name?: string | null;
@@ -61,12 +67,19 @@ export async function setLabel(kind: string, key: string, input: LabelInput) {
   if (input.name != null && !declared.fixed) throw invalid("The name of an entry is changed in its list");
   await runWrite(actor, async (tx) => {
     const same = and(eq(label.kind, kind), eq(label.key, key));
+    const keep = (next: { name: string | null; color: string | null }) =>
+      tx.insert(label).values({ kind, key, ...next }).onConflictDoUpdate({ target: [label.kind, label.key], set: next });
+    if (!value) {
+      // an entry of a list: having no colour is a choice too, kept like a colour
+      if (input.color !== undefined) await keep({ name: null, color: input.color });
+      return;
+    }
     const [current] = await tx.select().from(label).where(same).for("update");
     const name = input.name === undefined ? (current?.name ?? null) : input.name;
     const color = input.color === undefined ? (current?.color ?? null) : input.color;
     // what is as its owner declares it has no row
-    const next = { name: name === value?.name ? null : name, color: color === (value?.color ?? null) ? null : color };
+    const next = { name: name === value.name ? null : name, color: color === value.color ? null : color };
     if (next.name === null && next.color === null) await tx.delete(label).where(same);
-    else await tx.insert(label).values({ kind, key, ...next }).onConflictDoUpdate({ target: [label.kind, label.key], set: next });
+    else await keep(next);
   });
 }

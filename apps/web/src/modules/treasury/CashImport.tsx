@@ -41,7 +41,7 @@ function UnknownAccounts({ items, map, onChange }: { items: { name: string; rows
         <Field key={item.name} label={`${item.name} (${many(item.rows, "movement")})`}>
           <select className="input small" value={map[item.name] ?? ""} onChange={(e) => onChange(item.name, e.target.value)}>
             <option value="">Choose…</option>
-            <option value="new">Create it: a new account «{item.name}»</option>
+            <option value=":new">Create it: a new account «{item.name}»</option>
             {accounts.map((a) => <option key={a.key} value={a.key}>{a.name}{a.closed ? " (closed)" : ""}</option>)}
           </select>
         </Field>

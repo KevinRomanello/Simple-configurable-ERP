@@ -1699,6 +1699,14 @@ textarea.input {
 .pill.c-violet { background: var(--label-violet); color: var(--label-violet-text); }
 .pill.c-purple { background: var(--label-purple); color: var(--label-purple-text); }
 .pill.c-pink { background: var(--label-pink); color: var(--label-pink-text); }
+.pill.c-deep-grey { background: var(--label-deep-grey); color: var(--label-deep-grey-text); }
+.pill.c-deep-red { background: var(--label-deep-red); color: var(--label-deep-red-text); }
+.pill.c-deep-orange { background: var(--label-deep-orange); color: var(--label-deep-orange-text); }
+.pill.c-deep-amber { background: var(--label-deep-amber); color: var(--label-deep-amber-text); }
+.pill.c-deep-green { background: var(--label-deep-green); color: var(--label-deep-green-text); }
+.pill.c-deep-teal { background: var(--label-deep-teal); color: var(--label-deep-teal-text); }
+.pill.c-deep-blue { background: var(--label-deep-blue); color: var(--label-deep-blue-text); }
+.pill.c-deep-violet { background: var(--label-deep-violet); color: var(--label-deep-violet-text); }
 /* the colours to choose a label among (Settings) */
 .swatches {
   display: flex;
@@ -1730,6 +1738,14 @@ textarea.input {
 .swatch-btn.c-violet { background: var(--label-violet); }
 .swatch-btn.c-purple { background: var(--label-purple); }
 .swatch-btn.c-pink { background: var(--label-pink); }
+.swatch-btn.c-deep-grey { background: var(--label-deep-grey); }
+.swatch-btn.c-deep-red { background: var(--label-deep-red); }
+.swatch-btn.c-deep-orange { background: var(--label-deep-orange); }
+.swatch-btn.c-deep-amber { background: var(--label-deep-amber); }
+.swatch-btn.c-deep-green { background: var(--label-deep-green); }
+.swatch-btn.c-deep-teal { background: var(--label-deep-teal); }
+.swatch-btn.c-deep-blue { background: var(--label-deep-blue); }
+.swatch-btn.c-deep-violet { background: var(--label-deep-violet); }
 .pill.teal { background: var(--bg-soft); color: var(--text-sub); }
 /* a budget line (or an arrival) bought for the car of another season */
 .pill.car { background: var(--warning-soft); color: var(--warning-strong); }
@@ -2263,6 +2279,31 @@ textarea.input {
 .search-list li.none {
   color: var(--text-soft);
   cursor: default;
+}
+/* «Edit colours», for who may: it stays at the bottom of the list while the choices scroll */
+.search-list li.recolor {
+  position: sticky;
+  bottom: calc(-1 * var(--space-2xs));
+  margin: var(--space-2xs) calc(-1 * var(--space-2xs)) calc(-1 * var(--space-2xs));
+  padding: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--stroke-sub);
+  background: var(--bg-null);
+}
+.search-list li.recolor button {
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  border: 0;
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.search-list li.recolor button:hover,
+.search-list li.recolor button[aria-pressed="true"] {
+  background: var(--bg-soft);
+  color: var(--text-strong);
 }
 /* in the grid the editor is its own popup: the list is part of it, not floating over it */
 .search-editor {
@@ -2816,6 +2857,27 @@ body.no-scroll {
 .data-table.register td input.input[type="number"] {
   width: 96px;
   text-align: right;
+}
+/* a label takes the whole cell, as in the sheet */
+.data-table.register td.choice {
+  min-width: 112px;
+  padding-inline: var(--space-xs);
+}
+.data-table.register td.choice.wide {
+  min-width: 172px;
+}
+.data-table.register td.choice .edit-cell {
+  padding-inline: 1px;
+  margin-inline: 0;
+}
+.data-table.register td.choice .pill,
+.data-table.register td.num > .pill {
+  display: block;
+}
+/* what the account of a movement holds after it (CASH LEDGER), in the colour of the account */
+.data-table.register td.num > .pill {
+  margin-inline: calc(-1 * var(--space-xs));
+  font-size: inherit;
 }
 /* the balances at the start of the year, like the row of the sheet */
 .data-table.register tr.opening td {

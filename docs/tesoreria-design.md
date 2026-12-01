@@ -60,7 +60,7 @@ Nasce dal feedback della tesoreria (11 novembre 2026): tre richieste, che chiudo
 
 ## 1. Il gruppo «Treasury» del menù
 
-Un gruppo a tendina come gli altri, visibile a chi gestisce i soldi del team (`canManageCash`: admin e pm con la spunta Treasury). Contiene **CASH REGISTER** (che lascia il gruppo Cash), **TO PAY** e **FINANCIAL STATEMENT**. L'ordine del menù diventa: Budget, Views, Cash, **Treasury**, Total, Inventory, Admin.
+Un gruppo a tendina come gli altri, visibile a chi gestisce i soldi del team (`canManageCash`: admin e pm con la spunta Treasury). Contiene **CASH REGISTER** (che lascia il gruppo Cash), **TO PAY** e **FINANCIAL STATEMENT** (dal 1 dicembre 2026 anche **CASH LEDGER**, per confrontare due viste del registro). L'ordine del menù diventa: Budget, Views, Cash, **Treasury**, Total, Inventory, Admin.
 
 ## 2. TO PAY (richiesta 1)
 

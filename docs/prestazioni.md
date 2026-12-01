@@ -135,7 +135,7 @@ Il server non era il collo di bottiglia, il sito sì: CASH REGISTER con i suoi 8
 | Cosa | Dove |
 | --- | --- |
 | una riga del registro si ridisegna **solo quando cambia qualcosa di suo** | `modules/treasury/MovementRow.tsx` (`memo`). Ciò che riceve resta lo stesso oggetto fra un disegno e l'altro: le scelte (`useMemo`) e le funzioni (`useCallback`) della pagina, i punti di aggancio (`useSlot` in `core/slots.tsx`, `useManifests`, i `fills` della `Shell`) |
-| la ricerca nel registro non aspetta le righe | `useDeferredValue` in `CashRegisterPage.tsx` |
+| la ricerca nel registro non aspetta le righe | `useDeferredValue` in `RegisterPage.tsx` |
 | una casella o una spunta **mostra subito il valore nuovo** mentre si salva, e torna da sola a quello di prima se il salvataggio è rifiutato | `core/useSaving.ts`, usato da `EditCell` e `CheckCell` (`core/`). I totali non si anticipano mai: li calcola il server |
 | un salvataggio è «finito» quando i dati nuovi sono **disegnati** | `core/useAction.ts` |
 | un solo confronto di testi per tutti gli ordinamenti | `core/sort.ts` (`Intl.Collator`) |
@@ -154,6 +154,7 @@ Il server non era il collo di bottiglia, il sito sì: CASH REGISTER con i suoi 8
 | JavaScript della prima pagina (gzip) | | | **701 KB** | **176 KB** |
 | HOME pronta (`DOMContentLoaded`, sullo stesso computer) | | | 194 ms | 65 ms |
 
+- **Una regressione trovata e corretta il 1 dicembre 2026.** Con i conti come lista, le colonne della pagina si ricalcolavano a ogni risposta del registro (`useMemo` su `register.data`), quindi ogni salvataggio dava a tutte le 815 righe un oggetto nuovo: spuntare «Check fattura» fermava il browser 257–324 ms in sviluppo. Ora dipendono da `register.data.accounts`, che resta lo stesso finché non cambia un conto: 0–63 ms, in CASH REGISTER e in CASH LEDGER. Lezione: ciò che si passa alle righe non deve dipendere da un oggetto che cambia con ogni movimento.
 - Salvare un **importo o una data** ridisegna le righe dopo, perché il loro PROGRESSIVO cambia davvero: è il caso che resta come prima. Non si sente, perché il valore nuovo è già nella casella.
 - Aprire la pagina resta come prima: disegna 815 righe. Se un anno ne avesse qualche migliaio, la mossa dopo è disegnare solo le righe in vista, ma Download e la ricerca del browser leggono la tabella intera.
 - Provato e **scartato**: icone disegnate a mano al posto di Font Awesome (−15% sul salvataggio in sviluppo; non vale cambiare 30 punti del sito).

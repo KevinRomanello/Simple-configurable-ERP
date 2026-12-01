@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { contracts } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
 import { inventoryItem, itemType, location } from "../../db/schema/inventory";
-import { auditLabels, auditText, categoryCreated, labelKinds, lookupRenamed, moduleInfo, permissionRules, undoRules, usedBy } from "../../platform/platform.public";
+import { auditLabels, auditText, categoryCreated, labelIds, labelKinds, lookupRenamed, moduleInfo, permissionRules, undoRules, usedBy } from "../../platform/platform.public";
 import { inventoryUndo } from "./inventory.undo";
 import { placeLabel, startCategoryFields } from "./lists.service";
 
@@ -48,7 +48,7 @@ contracts.declare(auditLabels, "inventory", {
 
 // the values of the inventory the site shows as labels (docs/etichette.md): an item holds the id of its type; the pages know a
 // place by its name
-contracts.declare(labelKinds, "inventory", { kind: "item-type", title: "Item types" });
+contracts.declare(labelKinds, "inventory", { kind: "item-type", title: "Item types", refs: async (db) => labelIds(await db.select({ id: itemType.id }).from(itemType)) });
 contracts.declare(labelKinds, "inventory", {
   kind: "location",
   title: "Places",

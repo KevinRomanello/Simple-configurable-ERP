@@ -3,13 +3,16 @@
 /** The hue of each colour, as the HSL of a screen colour counts it; grey has none. */
 const HUES: Record<string, number> = { red: 0, orange: 25, amber: 42, lime: 70, green: 135, teal: 170, sky: 198, blue: 222, violet: 255, purple: 285, pink: 330 };
 
+/** Every name of the palette: the colours, and the strong tones (`deep`) of the ones that have one. */
+const NAMES = new Set(["grey", ...Object.keys(HUES), ...["grey", "red", "orange", "amber", "green", "teal", "blue", "violet"].map((c) => `deep-${c}`)]);
+
 /**
  * The colour of the palette nearest to one written as `#rrggbb` (the choices of a registry may come from elsewhere): by its hue, so that
  * it reads in light and in dark whatever it was. A name of the palette stays as it is; anything else is no colour.
  */
 export function paletteColor(color: string | null | undefined): string | undefined {
   if (!color) return undefined;
-  if (color === "grey" || color in HUES) return color;
+  if (NAMES.has(color)) return color;
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color);
   if (!hex) return undefined;
   const [r, g, b] = hex.slice(1, 4).map((part) => parseInt(part, 16) / 255) as [number, number, number];

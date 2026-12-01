@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { platformApi } from "./api";
 import type { LabelsView, LabelValue } from "./types";
-import type { Choice } from "../core/SearchSelect";
+import { useMe } from "./auth";
+import type { Choice, Recolor } from "../core/SearchSelect";
 import { Tag } from "../core/Tag";
+import { useAction } from "../core/useAction";
 
 // The labels of the site (docs/etichette.md): the names of the states and the colours of every value an admin coloured. They are read
 // once, here, and every page asks this: a table of hundreds of rows does not ask the server, nor the cache, for each of them.
@@ -11,7 +13,7 @@ import { Tag } from "../core/Tag";
 export interface Labels {
   /** The colours there are to choose. */
   colors: string[];
-  /** What the site calls and how it colours a value, by what the rows that use it hold; nothing for an entry of a list without a colour. */
+  /** What the site calls and how it colours a value, by what the rows that use it hold. */
   of: (kind: string, ref: string) => LabelValue | undefined;
   /** The same, by what names the value to change it (the id of an entry, the state). */
   byKey: (kind: string, key: string) => LabelValue | undefined;
@@ -19,20 +21,30 @@ export interface Labels {
   states: LabelsView["kinds"];
   /** The values of a state, in their order, to choose from. */
   fixed: (kind: string) => Choice[];
-  /** An entry of a list to choose: its colour is the one of the label. */
+  /** An entry of a list to choose: its colour is the one of the label, and an admin changes it from the menu. */
   choice: (kind: string, value: string, label: string) => Choice;
 }
 
-export function labelsOf(view: LabelsView | undefined): Labels {
+/** Saves the colour of a value. */
+type SaveColor = (kind: string, key: string, color: string | null) => void;
+
+/** `save` is there for who may change the colours. */
+export function labelsOf(view: LabelsView | undefined, save?: SaveColor): Labels {
   const byKind = new Map((view?.kinds ?? []).map((k) => [k.kind, new Map(k.values.map((v) => [v.ref, v]))]));
   const of = (kind: string, ref: string) => byKind.get(kind)?.get(ref);
+  const colors = view?.colors ?? [];
+  const recolor = (kind: string, value: LabelValue | undefined, none: string): Recolor | undefined =>
+    save && value && { colors, none, save: (color) => save(kind, value.key, color) };
   return {
-    colors: view?.colors ?? [],
+    colors,
     of,
     byKey: (kind, key) => view?.kinds.find((k) => k.kind === kind)?.values.find((v) => v.key === key),
     states: (view?.kinds ?? []).filter((k) => k.fixed),
-    fixed: (kind) => [...(byKind.get(kind)?.values() ?? [])].map((v) => ({ value: v.ref, label: v.name ?? v.ref, color: v.color })),
-    choice: (kind, value, label) => ({ value, label, color: of(kind, value)?.color }),
+    fixed: (kind) => [...(byKind.get(kind)?.values() ?? [])].map((v) => ({ value: v.ref, label: v.name ?? v.ref, color: v.color, recolor: recolor(kind, v, "Default") })),
+    choice: (kind, value, label) => {
+      const found = of(kind, value);
+      return { value, label, color: found?.color, recolor: recolor(kind, found, "No colour") };
+    },
   };
 }
 
@@ -41,7 +53,12 @@ const LabelsContext = createContext<Labels>(labelsOf(undefined));
 /** Reads the labels for the pages below it (the Shell does it). */
 export function LabelsProvider({ children }: { children: ReactNode }) {
   const view = useQuery({ queryKey: ["labels"], queryFn: platformApi.labels });
-  const labels = useMemo(() => labelsOf(view.data), [view.data]);
+  const act = useAction();
+  const { canManageSettings } = useMe().permissions;
+  const labels = useMemo(
+    () => labelsOf(view.data, canManageSettings ? (kind, key, color) => void act(() => platformApi.setLabel(kind, key, { color })) : undefined),
+    [view.data, canManageSettings, act],
+  );
   return <LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider>;
 }
 

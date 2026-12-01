@@ -99,7 +99,7 @@ const importOptions = z.object({
    * own year, `year` counts them in the year of the sheet (the same day and month).
    */
   outside: z.enum(["skip", "own", "year"]).default("skip"),
-  /** For a title of the sheet that is no account of the register: the key of the account it is, or "new" to create it. */
+  /** For a title of the sheet that is no account of the register: the key of the account it is, or ":new" to create it. */
   accountMap: z.record(z.string().max(200), z.string().max(40)).default({}),
 });
 export const previewInput = sheetInput.and(importOptions);

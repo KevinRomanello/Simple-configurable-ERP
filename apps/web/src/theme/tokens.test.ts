@@ -44,10 +44,10 @@ describe("the colours of the labels", () => {
     const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
     return (high! + 0.05) / (low! + 0.05);
   };
-  const names = declarations(":root").map((d) => /^--label-([a-z]+):/.exec(d)?.[1]).filter((n) => n !== undefined);
+  const names = declarations(":root").map((d) => /^--label-([a-z-]+):/.exec(d)?.[1]).filter((n) => n !== undefined && !n.endsWith("-text"));
 
   it("read on their own text, in light and in dark", () => {
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(20);
     for (const selector of [":root", ':root[data-theme="dark"]']) {
       for (const name of names) expect([name, contrast(value(selector, `--label-${name}`), value(selector, `--label-${name}-text`)) >= 4.5]).toEqual([name, true]);
     }

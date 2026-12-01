@@ -28,7 +28,7 @@ export interface LabelValue {
   name: string | null;
   color: string | null;
 }
-/** GET /api/labels: the states (`fixed`) with all their values, and what was coloured of each list. */
+/** GET /api/labels: the states (`fixed`) and the lists, each with all its values and their colours. */
 export interface LabelsView {
   colors: string[];
   kinds: { kind: string; title: string; fixed: boolean; values: LabelValue[] }[];

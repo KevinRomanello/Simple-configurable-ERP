@@ -1,7 +1,10 @@
+import { faCheck, faPalette } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { CustomCellEditorProps } from "ag-grid-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { scrollToReveal } from "./listScroll";
+import { Swatches } from "./Swatches";
 import { Tag } from "./Tag";
 
 /** The width of the list of a grid cell, as in `.search-editor` (theme/components.css). */
@@ -13,6 +16,32 @@ export interface Choice {
   label: string;
   /** The colour of its label, when it has one. */
   color?: string | null;
+  /** Changes that colour from the menu itself, for who may («Edit colours»). */
+  recolor?: Recolor;
+}
+
+/** The colours a choice can have, what not choosing one is called, and how the one chosen is saved. */
+export interface Recolor {
+  colors: string[];
+  none: string;
+  save: (color: string | null) => void;
+}
+
+/** The colours of a menu being changed: while they are, a choice opens its colours instead of being chosen. */
+function useRecolor(choices: Choice[]) {
+  const [on, setOn] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  return {
+    can: choices.some((c) => c.recolor),
+    on,
+    opened,
+    toggle: () => {
+      setOn(!on);
+      setOpened(null);
+    },
+    open: (choice: Choice) => setOpened(choice.recolor && choice.value !== opened ? choice.value : null),
+    stop: () => setOn(false),
+  };
 }
 
 /** The choices whose text contains what was typed (any case), in their own order. */
@@ -28,14 +57,17 @@ function reveal(list: HTMLElement, index: number) {
   // the position inside the list's content: from the screen positions, because the option's offsetTop
   // depends on which ancestor is positioned (the list is absolute in a form and static in a grid cell)
   const top = option.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop;
-  list.scrollTop = scrollToReveal(list.scrollTop, list.clientHeight, top, top + option.offsetHeight);
+  // «Edit colours» covers the bottom of the list
+  const covered = list.querySelector<HTMLElement>(".recolor")?.offsetHeight ?? 0;
+  list.scrollTop = scrollToReveal(list.scrollTop, list.clientHeight - covered, top, top + option.offsetHeight);
 }
 
 /**
  * The list under the box: the arrows move, Enter and a click choose. The highlighted option always stays in
- * sight: when the arrows (or a new search) move it out of the visible part, the list scrolls to it.
+ * sight: when the arrows (or a new search) move it out of the visible part, the list scrolls to it. Under the choices, for who may
+ * change their colours, «Edit colours» (with the keyboard they are changed in Settings).
  */
-function Options({ shown, active, query, value, onPick, onHover, listId, floating }: {
+function Options({ shown, active, query, value, onPick, onHover, listId, recolor, floating }: {
   shown: Choice[];
   active: number;
   query: string;
@@ -43,6 +75,7 @@ function Options({ shown, active, query, value, onPick, onHover, listId, floatin
   onPick: (choice: Choice) => void;
   onHover: (index: number) => void;
   listId: string;
+  recolor: ReturnType<typeof useRecolor>;
   /** Where to draw it on the screen, when it floats over the page instead of sitting under its box. */
   floating?: CSSProperties;
 }) {
@@ -54,6 +87,11 @@ function Options({ shown, active, query, value, onPick, onHover, listId, floatin
     if (byMouse.current) byMouse.current = false;
     else if (list.current) reveal(list.current, active);
   }, [active, query]);
+  // the colours that open under a choice are in sight too
+  const colouring = shown.findIndex((c) => c.value === recolor.opened);
+  useEffect(() => {
+    if (list.current && colouring >= 0) reveal(list.current, colouring);
+  }, [colouring]);
   return (
     // mouse-down on the list itself (its scroll bar) must not take the focus from the box either: the list would close
     <ul id={listId} ref={list} role="listbox" className={`search-list${floating ? " floating" : ""}`} style={floating} onMouseDown={(e) => e.preventDefault()}>
@@ -77,9 +115,27 @@ function Options({ shown, active, query, value, onPick, onHover, listId, floatin
           }}
         >
           {c.label ? <Tag color={c.color}>{c.label}</Tag> : "—"}
+          {c.recolor && c.value === recolor.opened && (
+            // a press on a colour is not a press on the choice, and leaves the focus in the box
+            <div
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <Swatches colors={c.recolor.colors} value={c.color} name={c.label} none={c.recolor.none} onChoose={c.recolor.save} />
+            </div>
+          )}
         </li>
       ))}
       {shown.length === 0 && <li className="none">Nothing found</li>}
+      {recolor.can && (
+        <li role="presentation" className="recolor">
+          <button type="button" tabIndex={-1} aria-pressed={recolor.on} onClick={recolor.toggle}>
+            <FontAwesomeIcon icon={recolor.on ? faCheck : faPalette} /> {recolor.on ? "Done" : "Edit colours"}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
@@ -158,8 +214,10 @@ export function SearchSelect({ id, value, choices, onChange, disabled, label, cl
   const place = useFloatingPlace(open, input);
   const shown = useMemo(() => matching(choices, query), [choices, query]);
   const current = choices.find((c) => c.value === value);
+  const recolor = useRecolor(choices);
 
   const pick = (choice: Choice) => {
+    if (recolor.on) return recolor.open(choice);
     onChange(choice.value);
     setOpen(false);
     setQuery("");
@@ -193,6 +251,7 @@ export function SearchSelect({ id, value, choices, onChange, disabled, label, cl
         onClick={openList}
         onBlur={() => {
           setOpen(false);
+          recolor.stop();
           onClose?.();
         }}
         onChange={(e) => {
@@ -211,7 +270,7 @@ export function SearchSelect({ id, value, choices, onChange, disabled, label, cl
       />
       {/* a box of text cannot show a label: it is drawn over it */}
       {tagged && <span className="search-tag"><Tag color={current!.color}>{current!.label}</Tag></span>}
-      {open && place && createPortal(<Options shown={shown} active={active} query={query} value={value} onPick={pick} onHover={setActive} listId={listId} floating={place} />, document.body)}
+      {open && place && createPortal(<Options shown={shown} active={active} query={query} value={value} onPick={pick} onHover={setActive} listId={listId} recolor={recolor} floating={place} />, document.body)}
     </div>
   );
 }
@@ -243,7 +302,9 @@ export function SearchSelectEditor({ value, values, choices: given, onValueChang
     };
   });
 
+  const recolor = useRecolor(choices);
   const pick = (choice: Choice) => {
+    if (recolor.on) return recolor.open(choice);
     onValueChange(choice.value);
     // the grid reads the value when the editor closes: let it take this one first
     setTimeout(() => stopEditing(), 0);
@@ -264,7 +325,7 @@ export function SearchSelectEditor({ value, values, choices: given, onValueChang
         }}
         onKeyDown={onKey}
       />
-      <Options shown={shown} active={active} query={query} value={String(value ?? "")} onPick={pick} onHover={setActive} listId={listId} />
+      <Options shown={shown} active={active} query={query} value={String(value ?? "")} onPick={pick} onHover={setActive} listId={listId} recolor={recolor} />
     </div>
   );
 }

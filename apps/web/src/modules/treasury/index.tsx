@@ -1,8 +1,9 @@
-import { faBookOpen, faFileInvoiceDollar } from "@fortawesome/free-solid-svg-icons";
+import { faBookOpen, faFileInvoiceDollar, faTableList } from "@fortawesome/free-solid-svg-icons";
 import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import { HomeBalances } from "./HomeBalances";
 
+const CashLedgerPage = lazyPage(() => import("./CashLedgerPage"), "CashLedgerPage");
 const CashListsPanel = lazyPage(() => import("./CashListsPanel"), "CashListsPanel");
 const CashRegisterPage = lazyPage(() => import("./CashRegisterPage"), "CashRegisterPage");
 const StatementPage = lazyPage(() => import("./StatementPage"), "StatementPage");
@@ -13,13 +14,15 @@ export const treasuryManifest: Manifest = {
   routes: [
     // the lines a movement can be tied to are those of the season
     { path: "register", season: "used", element: <CashRegisterPage /> },
+    { path: "ledger", season: "used", element: <CashLedgerPage /> },
     { path: "statement", element: <StatementPage /> },
   ],
   // the team's own money: the register and the financial statement are the treasury's and the admins'; TO PAY (the bridge to the budget)
   // is for who keeps the budget too, so the group shows to whoever sees one of its entries
-  menuGroups: [{ id: "treasury", title: "Treasury", order: 40, paths: ["/register", "/statement"] }],
+  menuGroups: [{ id: "treasury", title: "Treasury", order: 40, paths: ["/register", "/ledger", "/statement"] }],
   menu: [
     { group: "treasury", order: 10, shown: (me) => me.permissions.canManageCash, element: <MenuLink to="/register" icon={faBookOpen}>CASH REGISTER</MenuLink> },
+    { group: "treasury", order: 15, shown: (me) => me.permissions.canManageCash, element: <MenuLink to="/ledger" icon={faTableList}>CASH LEDGER</MenuLink> },
     { group: "treasury", order: 30, shown: (me) => me.permissions.canManageCash, element: <MenuLink to="/statement" icon={faFileInvoiceDollar}>FINANCIAL STATEMENT</MenuLink> },
   ],
   settings: [

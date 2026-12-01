@@ -68,32 +68,49 @@
   --total-negative: #b20000;
   --total-positive: #0b6b2e;
 
-  /* The labels (docs/etichette.md): the colours an admin chooses among, each with the text that goes on it (computed from OKLCH: the same
-     lightness and chroma for every hue, 6.8:1 or more in both themes). The names are the ones of the server (LABEL_COLORS). */
+  /* The labels (docs/etichette.md): the colours an admin chooses among, each with the text that goes on it (4.5:1 or more in both themes). The
+     names are the ones of the server (LABEL_COLORS). Red, orange, amber, green, teal, blue and violet, and their strong tones (`deep`),
+     are those of the sheet of the treasury; on a dark ground the strong tone is the light one. */
   --label-grey: #ecece8;
   --label-grey-text: #484842;
-  --label-red: #ffd3d3;
-  --label-red-text: #7f1f2c;
-  --label-orange: #fed6bf;
-  --label-orange-text: #713401;
-  --label-amber: #fcdb9f;
-  --label-amber-text: #5d4201;
-  --label-lime: #dae8a8;
-  --label-lime-text: #444e02;
-  --label-green: #b8f0c2;
-  --label-green-text: #005725;
-  --label-teal: #9ef3e4;
-  --label-teal-text: #05544a;
+  --label-red: #ffcfc9;
+  --label-red-text: #b10202;
+  --label-orange: #ffc8aa;
+  --label-orange-text: #753800;
+  --label-amber: #ffe5a0;
+  --label-amber-text: #473821;
+  --label-lime: #e3ea7c;
+  --label-lime-text: #4a4c00;
+  --label-green: #d4edbc;
+  --label-green-text: #11734b;
+  --label-teal: #c6dbe1;
+  --label-teal-text: #215a6c;
   --label-sky: #aaecff;
   --label-sky-text: #045160;
-  --label-blue: #cae2ff;
-  --label-blue-text: #024887;
-  --label-violet: #dedbff;
-  --label-violet-text: #493687;
-  --label-purple: #f6d1fe;
-  --label-purple-text: #652a72;
+  --label-blue: #bfe1f6;
+  --label-blue-text: #0a53a8;
+  --label-violet: #e6cff2;
+  --label-violet-text: #5a3286;
+  --label-purple: #f5bdf0;
+  --label-purple-text: #6b1f6c;
   --label-pink: #fed1e5;
   --label-pink-text: #772151;
+  --label-deep-grey: #3d3d39;
+  --label-deep-grey-text: #ecece8;
+  --label-deep-red: #b10202;
+  --label-deep-red-text: #ffcfc9;
+  --label-deep-orange: #753800;
+  --label-deep-orange-text: #ffc8aa;
+  --label-deep-amber: #473822;
+  --label-deep-amber-text: #ffe5a0;
+  --label-deep-green: #11734b;
+  --label-deep-green-text: #d4edbc;
+  --label-deep-teal: #215a6c;
+  --label-deep-teal-text: #c6dbe1;
+  --label-deep-blue: #0a53a8;
+  --label-deep-blue-text: #bfe1f6;
+  --label-deep-violet: #5a3286;
+  --label-deep-violet-text: #e6cff2;
 
   /* Series colours for charts (Figma "Utility") */
   --utility-1: #00aeed;
@@ -214,6 +231,22 @@
     --label-purple-text: #fbecff;
     --label-pink: #793458;
     --label-pink-text: #feecf4;
+    --label-deep-grey: #d3d4cd;
+    --label-deep-grey-text: #33332f;
+    --label-deep-red: #ffb8b0;
+    --label-deep-red-text: #8c0202;
+    --label-deep-orange: #ffc8aa;
+    --label-deep-orange-text: #753800;
+    --label-deep-amber: #ffe5a0;
+    --label-deep-amber-text: #473821;
+    --label-deep-green: #b9e39a;
+    --label-deep-green-text: #0b5436;
+    --label-deep-teal: #c6dbe1;
+    --label-deep-teal-text: #215a6c;
+    --label-deep-blue: #bfe1f6;
+    --label-deep-blue-text: #0a53a8;
+    --label-deep-violet: #e6cff2;
+    --label-deep-violet-text: #5a3286;
     --utility-1: #00f5f1;
     --utility-2: #ff40d9;
     --utility-3: #2fff00;
@@ -295,6 +328,22 @@
   --label-purple-text: #fbecff;
   --label-pink: #793458;
   --label-pink-text: #feecf4;
+  --label-deep-grey: #d3d4cd;
+  --label-deep-grey-text: #33332f;
+  --label-deep-red: #ffb8b0;
+  --label-deep-red-text: #8c0202;
+  --label-deep-orange: #ffc8aa;
+  --label-deep-orange-text: #753800;
+  --label-deep-amber: #ffe5a0;
+  --label-deep-amber-text: #473821;
+  --label-deep-green: #b9e39a;
+  --label-deep-green-text: #0b5436;
+  --label-deep-teal: #c6dbe1;
+  --label-deep-teal-text: #215a6c;
+  --label-deep-blue: #bfe1f6;
+  --label-deep-blue-text: #0a53a8;
+  --label-deep-violet: #e6cff2;
+  --label-deep-violet-text: #5a3286;
   --utility-1: #00f5f1;
   --utility-2: #ff40d9;
   --utility-3: #2fff00;

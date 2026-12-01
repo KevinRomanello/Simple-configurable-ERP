@@ -274,6 +274,7 @@ erDiagram
 ```
 
 - `cash_account` (migrazione `0048`, 1 dicembre 2026): i conti, una lista di Settings. I movimenti e i saldi tengono la sua **`key`** (non l'id: le risposte dell'API danno i saldi per chiave), che non cambia mai; le due chiavi esterne puntano a `key`. Era l'enum `cash_account` (`cash`, `bank`, `paypal`): la migrazione è scritta a mano perché enum e tabella hanno lo stesso nome ([registro-di-cassa.md](registro-di-cassa.md), §4 «I dati»).
+- `label` (migrazione `0046`, nel nucleo): il nome e il colore che un admin ha scelto per un valore (`kind`, `key` unici insieme; `name` solo per gli stati; `color` vuoto in una lista vuol dire «nessun colore», scelto). Senza chiavi esterne: una voce cancellata lascia la sua riga, che non si mostra. La migrazione `0049` ci scrive i colori di partenza di Voci, metodi e conti ([etichette.md](etichette.md)). `priority` (migrazione `0046`, del budget): le priorità, nome unico e `position`; le righe del budget ne tengono il nome.
 - `cash_opening` è una riga per **anno e conto** (unica). Un anno senza saldo iniziale proprio riparte dalla chiusura dell'anno prima.
 - `cash_year` (migrazione `0047`, 1 dicembre 2026): un anno del registro **aggiunto a mano** («New year»), perché si possa aprire prima che abbia dati; unico, fra 2000 e 2100, senza chiavi esterne, nello storico. Un anno con un movimento o un saldo scritto c'è comunque, senza questa riga ([registro-di-cassa.md](registro-di-cassa.md), §4).
 - Un movimento ha **un solo conto** e un importo **mai zero**; la spunta Sponsorship ha senso solo se l'importo è positivo (due controlli del database).
@@ -600,7 +601,7 @@ Alcuni elenchi si scrivono **come testo** nelle altre tabelle e si controllano n
 | Dove | Cosa contiene | Con quale elenco deve coincidere |
 | --- | --- | --- |
 | `budget_line.category`, `inventory_item.category` | il nome della categoria | `category.name` |
-| `budget_line.priority` | High, Medium, Low | valori fissi nel codice |
+| `budget_line.priority` | il nome di una riga di `priority` | la lista di Settings › Budget (dalla `0046`) |
 | `line_figures.vat_rate`, `fund.vat_rate` | l'aliquota in percento | un valore di `vat_rate.rate` |
 | `inventory_item.unit` | pcs, m, kg… | `unit.name` |
 | `stock_movement.location`, `to_location` | il **codice** del posto (`s1-r2`) | `location.code` (non cambia mai) |

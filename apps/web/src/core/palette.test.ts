@@ -13,6 +13,6 @@ describe("the colour of the palette for a colour written elsewhere", () => {
   });
 
   it("keeps a name of the palette, and takes nothing else", () => {
-    expect([paletteColor("teal"), paletteColor("grey"), paletteColor("tomato"), paletteColor(""), paletteColor(undefined)]).toEqual(["teal", "grey", undefined, undefined, undefined]);
+    expect([paletteColor("teal"), paletteColor("grey"), paletteColor("deep-red"), paletteColor("deep-lime"), paletteColor("tomato"), paletteColor(""), paletteColor(undefined)]).toEqual(["teal", "grey", "deep-red", undefined, undefined, undefined, undefined]);
   });
 });

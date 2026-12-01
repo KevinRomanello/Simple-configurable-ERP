@@ -53,7 +53,7 @@ Trovato leggendolo (l'import lo segnala):
 I conti non sono più tre valori del codice: sono una **lista di Settings › Register**, «Register: accounts», accanto alle Voci e ai metodi, e si aggiungono quando il team ne apre uno **senza toccare niente di ciò che c'è**.
 
 - **Chi li tiene:** la tesoreria e gli admin (`canManageCash`), come Voci e metodi; il **colore** (l'etichetta, [etichette.md](etichette.md)) resta dell'admin.
-- **Ogni conto ha** nome, ordine (trascinando), colore, **«Counts in the total»** e **«Closed»**. Partono **CASSA** e **BANCA** (contano nel totale) e **PAYPAL** (non conta), con i colori verde, blu e viola.
+- **Ogni conto ha** nome, ordine (trascinando), colore, **«Counts in the total»** e **«Closed»**. Partono **CASSA** e **BANCA** (contano nel totale) e **PAYPAL** (non conta), con i colori del foglio (arancio, ambra e blu; [etichette.md](etichette.md)).
 - **Il conto di un movimento è una chiave** (`cash`, `bank`, `paypal`, e per un conto nuovo una chiave fatta dal nome: «Conto Satispay» → `conto-satispay`, con `-2` in coda se è già presa) che **non cambia mai**: rinominare un conto non tocca i movimenti, e la chiave di un conto tolto non torna mai a un altro, perché lo storico dei suoi movimenti la ricorda. Così le risposte dell'API (i saldi per chiave) sono rimaste quelle di prima.
 - **Aggiungere** un conto lo fa comparire in CASH REGISTER (le sue tre colonne, nell'ordine della lista), in «New movement», in Pay e «Mark as received», nei saldi di HOME, in «New year» e nell'import. Un conto nuovo parte con «Counts in the total» acceso.
 - **«Counts in the total»** decide se il conto entra in «Totale», nel Progressivo cumulato e nel **BANK di CASH FLOW**. Cambiarlo chiede conferma, perché cambia il BANK. La scheda del totale dice «Totale (cassa + banca)» con i nomi dei conti che contano, se sono al massimo tre; altrimenti «Totale».
@@ -82,6 +82,17 @@ I conti non sono più tre valori del codice: sono una **lista di Settings › Re
 - Il pulsante **Download** di ogni pagina dà l'Excel o il PDF.
 - Sul telefono la tabella scorre di lato (prima versione; non c'è una scheda per riga).
 - Non progettata su Figma: le tabelle del sito ([stile-interfaccia.md](stile-interfaccia.md)).
+
+### La seconda vista («Treasury › CASH LEDGER», 1 dicembre 2026)
+
+La tesoreria sta provando un foglio con **una colonna sola per il conto**; CASH LEDGER mostra i movimenti così, e serve a **confrontare le due viste**: quando si è scelto quale tenere, l'altra si toglie ([da-decidere.md](da-decidere.md), D15).
+
+- **Colonne**, nell'ordine del foglio nuovo: Data, Descrizione, Voce, Metodo di pagamento, Check fattura, **Forma** (il conto, come etichetta), Entrate, Uscite, **Progressivo** (i conti che contano nel totale: lo stesso numero del Progressivo cumulato di CASH REGISTER), poi **Progressivi**, una colonna per conto.
+- **Il conto e il suo cumulativo sono legati**: su ogni riga c'è quanto ha ciascun conto dopo il movimento, e quello del conto della riga è nel **colore del conto**, lo stesso di Forma; gli altri sono in grigio. Nel foglio nuovo quelle colonne sono vuote.
+- **Forma si cambia con un clic** (`PATCH /api/treasury/entries/:id { account }`): il movimento passa all'altro conto e i cumulativi si ricalcolano. Un conto chiuso è offerto solo ai movimenti che sono già lì.
+- **Sono gli stessi movimenti**: stesse API, stesse autorizzazioni (`canManageCash`), stessi filtri, periodi, moduli, import e Download; ciò che si cambia in una pagina cambia nell'altra. **Sponsorship** nel foglio non c'è: sta nella matita (e parte dalla Voce, come sempre).
+- **Una cornice, due tabelle**: `RegisterPage` tiene tutto ciò che è in comune e riceve la tabella (`RegisterTable`: intestazioni, riga dei saldi, riga di un movimento); `CashRegisterPage` e `CashLedgerPage` hanno solo la propria. Togliere una delle due è togliere il suo file e la sua voce nel manifesto.
+- **Non c'è**: l'import del foglio nuovo (quello con Forma): «Import from Excel» legge ancora solo il foglio con un gruppo di colonne per conto.
 
 ### I dati
 
@@ -241,14 +252,14 @@ La pagina **FINANCIAL STATEMENT** (gruppo **Treasury**, solo `canManageCash`) è
 | inflow ricevuti, ACTUAL dal registro, ritardo | `loadInflows` in `apps/api/src/modules/budget/cashflow.service.ts` (chiede le porte `inflowReceipts` e `registerSponsorship`); `receiveInflow`, `unreceiveInflow`, `listReceivable` in `bridges/treasury-budget/receipts.service.ts`; i pagamenti (porta `linePayments`) e il giorno dopo il BANK entrano nello snapshot in `apps/api/src/snapshot.ts` |
 | spese fuori budget (area ADMINISTRATION) | [spese-fuori-budget.md](spese-fuori-budget.md), §5: `packages/calc/src/outside.ts`, `apps/api/src/bridges/treasury-budget/outside-budget.service.ts` (porta `outsideBudgetOf`) |
 | rendiconto | `packages/calc/src/statement.ts` (`financialStatement`), la struttura in `getStatementLayout` (`apps/api/src/modules/treasury/statement.service.ts`), `apps/api/src/modules/treasury/statement.service.ts`, `apps/web/src/modules/treasury/StatementPage.tsx` |
-| la pagina del registro | `apps/web/src/modules/treasury/CashRegisterPage.tsx`; ogni riga è `MovementRow.tsx`, che si ridisegna solo quando cambia qualcosa di suo: ciò che la pagina le passa viene da `useMemo` e `useCallback` ([prestazioni.md](prestazioni.md), §7) |
+| le due pagine del registro | `apps/web/src/modules/treasury/RegisterPage.tsx` (la cornice), `CashRegisterPage.tsx` e `CashLedgerPage.tsx` (le due tabelle); le righe sono `MovementRow.tsx` e quella di CASH LEDGER, con le celle comuni in `MovementCells.tsx`, e si ridisegnano solo quando cambia qualcosa di loro: ciò che la pagina passa viene da `useMemo` e `useCallback` ([prestazioni.md](prestazioni.md), §7); il modulo è `MovementForm.tsx` |
 | pagamenti nel calcolo | `packages/calc/src/lines.ts` (`paidCents`, `teamFundDueCents`, `cashDate`), `cashflow.ts`, `gantt.ts` |
 | BANK dal registro | `bankOf` in `apps/api/src/modules/budget/cashflow.service.ts` (la porta `registerBank`, a cui risponde il ponte), usato da `getBank` e da `loadSnapshot` |
 | permessi | `canManageCash` e `canManageFunds` in `apps/api/src/platform/auth/auth.service.ts` |
 | ordini di TO PAY (fase D) | server: `apps/api/src/bridges/treasury-budget/orders.service.ts` (tabelle `purchase_order` e `order_line` in `db/schema/treasury-budget.ts`, migrazione `0043`); sito: `bridges/treasury-budget/toPayOrders.ts` (le righe d'ordine, funzione pura con la sua prova), `OrderForms.tsx` («Group as one order», «Add to order…»), `ToPayPage.tsx`, e i gruppi per ordine in `PayLines.tsx` |
 | lettura del foglio | `apps/web/src/modules/treasury/cashSheet.ts` |
 | periodi e anni | `registerWindow`, `balancesAtStart`, `balancesAtEnd` in `packages/calc/src/register.ts`; `periodOf` in `apps/api/src/modules/treasury/period.ts`; `getRegister`, `registerYears`, `addYear`, `removeYear` in `cash.service.ts`; nel sito `modules/treasury/period.ts` (mesi, giorno di partenza), `PeriodChoice.tsx` (le scelte, `usePeriodChoice`), `NewYear.tsx` |
-| pagina, import, liste | `apps/web/src/modules/treasury/CashRegisterPage.tsx`, `modules/treasury/CashImport.tsx`, `modules/treasury/CashListsPanel.tsx`; la Voce di partenza per categoria è del ponte (`bridges/treasury-budget/CategoryVoci.tsx`), nel punto di aggancio `treasury.settings.panels` |
+| import, liste | `modules/treasury/CashImport.tsx`, `modules/treasury/CashListsPanel.tsx`; la Voce di partenza per categoria è del ponte (`bridges/treasury-budget/CategoryVoci.tsx`), nel punto di aggancio `treasury.settings.panels` |
 | inflow ricevuti e righe pagate | `apps/web/src/bridges/treasury-budget/ReceiveInflow.tsx` e `DeleteInflow.tsx` (in CASH FLOW dal punto di aggancio `budget.cashflow.inflowActions`), `bridges/treasury-budget/PayLines.tsx` (nel registro da `treasury.register.rowActions`); le azioni sono in `bridges/treasury-budget/rowActions.tsx` ([moduli-architettura.md](moduli-architettura.md), §7.4) |
 
 | Metodo | Percorso | Cosa |
@@ -260,7 +271,7 @@ La pagina **FINANCIAL STATEMENT** (gruppo **Treasury**, solo `canManageCash`) è
 | `PUT` | `/api/treasury/openings` | il saldo iniziale di un conto in un anno (`amount: null` lo toglie) |
 | `GET` `POST` `PATCH` `DELETE` `PUT order` | `/api/treasury/categories`, `/api/treasury/methods` | le due liste |
 | `GET` `POST` `PATCH` `DELETE` `PUT order` | `/api/treasury/accounts`, `/api/treasury/accounts/:id`, `/api/treasury/accounts/order` | i conti: l'elenco dà `id`, `key`, `name`, `inTotal`, `closed`, `usedBy` (movimenti + saldi scritti), `lastIn` e `lastOut` (ha l'entrata o l'uscita più recente: il conto proposto); `POST { name, inTotal? }`, `PATCH { name?, inTotal?, closed? }`; `DELETE` `409` se usato |
-| `POST` | `/api/treasury/import/preview`, `/api/treasury/import` | il controllo e l'applicazione del foglio; le righe e i saldi iniziali hanno il **titolo** del conto, `accountMap` (`{ titolo: chiave | "new" }`) sceglie per i titoli sconosciuti; il controllo dà anche `accounts` (le colonne dei saldi) e `unknownAccounts` |
+| `POST` | `/api/treasury/import/preview`, `/api/treasury/import` | il controllo e l'applicazione del foglio; le righe e i saldi iniziali hanno il **titolo** del conto, `accountMap` (`{ titolo: chiave | ":new" }`) sceglie per i titoli sconosciuti; il controllo dà anche `accounts` (le colonne dei saldi) e `unknownAccounts` |
 | `GET` | `/api/budget/bank` | ora dice anche `source` (`register` o `typed`) |
 | `GET` `POST` `DELETE` | `/api/treasury-budget/inflows/receivable`, `/api/treasury-budget/inflows/:id/receive` | le entrate che possono ricevere un inflow; segnare un inflow come ricevuto o no (§5.2) |
 | `GET` `PUT` | `/api/treasury-budget/payable-lines`, `/api/treasury-budget/entries/:id/lines` | le righe ACTUAL pagate dal fondo del team; le righe che un'uscita ha pagato (§5.3) |

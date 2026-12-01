@@ -106,8 +106,11 @@ export const auditLabels = defineDeclaration<Record<string, (row: AuditRow) => s
 
 // --- the labels ----------------------------------------------------------------------------------
 
-/** The colours of a label: names, that the site gives a shade for its light and its dark look (theme/tokens.css). */
-export const LABEL_COLORS = ["grey", "red", "orange", "amber", "lime", "green", "teal", "sky", "blue", "violet", "purple", "pink"] as const;
+/** The colours of a label: names, that the site gives a shade for its light and its dark look (theme/tokens.css). The `deep` ones are the strong tone of a colour. */
+export const LABEL_COLORS = [
+  "grey", "red", "orange", "amber", "lime", "green", "teal", "sky", "blue", "violet", "purple", "pink",
+  "deep-grey", "deep-red", "deep-orange", "deep-amber", "deep-green", "deep-teal", "deep-blue", "deep-violet",
+] as const;
 export type LabelColor = (typeof LABEL_COLORS)[number];
 
 /** A kind of value the site shows as a coloured label (docs/etichette.md): a list, or the states of something. */
@@ -117,9 +120,12 @@ export interface LabelKind {
   title: string;
   /** The values that are in the code (the states): an admin changes their names and colours, not which they are. */
   fixed?: { key: string; name: string; color: LabelColor }[];
-  /** For a list, by the id of each entry, what the rows that use it hold when it is not the id itself (the name of a category). */
+  /** For a list: its entries by id, with what the rows that use them hold (the id itself, or the name of a category). */
   refs?: (db: Db) => Promise<Map<string, string>>;
 }
+
+/** `refs` of a list whose rows are held by id. */
+export const labelIds = (entries: { id: number }[]) => new Map(entries.map((e) => [String(e.id), String(e.id)]));
 
 /** Each owner declares the kinds of values of its own; the core keeps what an admin chose for them (`label`). */
 export const labelKinds = defineDeclaration<LabelKind>("labelKinds");

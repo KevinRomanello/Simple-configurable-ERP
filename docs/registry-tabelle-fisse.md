@@ -80,7 +80,7 @@ export const fixedTables = defineDeclaration<FixedTable>("fixedTables");
 | Proprietario | Tabella (chiave) | Colonne di base |
 | --- | --- | --- |
 | tesoreria | Movements (`cash-entry`) | Data, **Descrizione**, Voce, Metodo, Conto, Importo (con segno), Check fattura, Sponsorship, Progressivo del conto *(calc.)*, Progressivo cumulato *(calc.)*, Inflow ricevuto *(calc.)*, Righe pagate *(calc.)* |
-| tesoreria | Voci (`voce`), Payment methods (`cash-method`), Accounts (`cash-account`, se c'è già la lista dei conti: [istruzioni-conti-e-colori.md](istruzioni-conti-e-colori.md)) | nome e quel che hanno, usato da *(calc.)* |
+| tesoreria | Voci (`voce`), Payment methods (`cash-method`), Accounts (`cash-account`, la lista dei conti c'è: [registro-di-cassa.md](registro-di-cassa.md), §4 «I conti») | nome e quel che hanno, usato da *(calc.)* |
 | tesoreria | Statement rows (`statement-row`, §7) | etichetta, tipo, Voce, cosa somma |
 | budget | Budget lines (`budget-line`) | Season, Area, Project, **Item**, Brand, Model, Category, Priority, Car, Note; per EXPECTED e ACTUAL: Qty, Net unit cost, Net, VAT, Outflow, Cash from, Bought from, VAT %, Purchase date, Arrival date; Paid *(ACTUAL)*. Non le righe dell'area derivata ADMINISTRATION, che non hanno una riga vera |
 | budget | Projects (`project`), Sponsors (`fund`), Suppliers (`supplier`), Inflows (`team-inflow`) | come nelle loro pagine, con la Season |
@@ -141,7 +141,7 @@ Le pagine non conoscono REGISTRY, e devono funzionare anche se è spento. Quindi
 
 ## 6. Prima di cominciare
 
-- Controlla `git status` e `git log`: il 1° dicembre il ramo era pulito su `0091aae`, con 47 migrazioni. [istruzioni-conti-e-colori.md](istruzioni-conti-e-colori.md) tocca gli stessi file della tesoreria: **non farli in contemporanea**. L'ordine consigliato all'utente è: conti e colori, poi §7, poi le tappe.
+- Controlla `git status` e `git log`: il 1° dicembre il ramo era pulito su `0091aae`, con 47 migrazioni. Il lavoro sui conti e sui colori ([etichette.md](etichette.md)) tocca gli stessi file della tesoreria: **non farli in contemporanea**. L'ordine consigliato all'utente è: conti e colori, poi §7, poi le tappe.
 - **Regole del progetto:** piano già approvato in chat («si vai», 1° dicembre); se qualcosa va cambiato ci si ferma e si chiede. I commit li fa solo l'utente. Italiano con l'utente e nei documenti, inglese nel codice. Niente dati reali nei file tracciati. Soldi in centesimi. La soluzione più piccola che funziona.
 - **L'utente deve ancora dire** quali richieste ha fatto la tesoreria (il suo foglio non è accessibile). Se arriva una copia in `fonti/`, controllare che ogni richiesta rientri in §1 prima di iniziare la tappa 2.
 - Fra le tappe ci si ferma e si fa vedere all'utente.

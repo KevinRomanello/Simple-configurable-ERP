@@ -1,6 +1,6 @@
 import { contracts } from "../../core/contracts";
-import { cashAccount } from "../../db/schema/treasury";
-import { auditLabels, auditText, labelKinds, moduleInfo, permissionRules, undoRules, userFlags } from "../../platform/platform.public";
+import { cashAccount, cashCategory, cashMethod } from "../../db/schema/treasury";
+import { auditLabels, auditText, labelIds, labelKinds, moduleInfo, permissionRules, undoRules, userFlags } from "../../platform/platform.public";
 import { treasuryUndo } from "./treasury.undo";
 
 // What the register of the team's money gives the core: the Treasury box of a person and the names the History gives its rows. It is read when the server starts (wiring.ts).
@@ -27,8 +27,8 @@ contracts.declare(permissionRules, "treasury", {
 
 // the values of the register the site shows as labels (docs/etichette.md): a movement holds the id of its Voce and of its method, and the
 // key of its account (its colour is kept by the id of the account, like every entry of a list)
-contracts.declare(labelKinds, "treasury", { kind: "voce", title: "Voci" });
-contracts.declare(labelKinds, "treasury", { kind: "cash-method", title: "Payment methods" });
+contracts.declare(labelKinds, "treasury", { kind: "voce", title: "Voci", refs: async (db) => labelIds(await db.select({ id: cashCategory.id }).from(cashCategory)) });
+contracts.declare(labelKinds, "treasury", { kind: "cash-method", title: "Payment methods", refs: async (db) => labelIds(await db.select({ id: cashMethod.id }).from(cashMethod)) });
 contracts.declare(labelKinds, "treasury", {
   kind: "account",
   title: "Accounts",
