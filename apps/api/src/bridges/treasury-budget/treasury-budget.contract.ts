@@ -1,8 +1,7 @@
-import { totalOf } from "@erp/calc";
 import { contracts } from "../../core/contracts";
 import { auditLabels, auditText, bridgeInfo, labelKinds, permissionRules, undoRules } from "../../platform/platform.public";
 import { inflowDeleting, inflowReceipts, linePayments, outsideBudgetOf, registerBank, registerSponsorship } from "../../modules/budget/budget.public";
-import { entryChanging, entryLinks, registerBalanceAt, sponsorshipMoneyBetween } from "../../modules/treasury/treasury.public";
+import { entryChanging, entryLinks, registerTotalAt, sponsorshipMoneyBetween } from "../../modules/treasury/treasury.public";
 import { assertCanDeleteInflow, assertLinksHold, linksOfEntries, paymentsOfLines, receiptsOf } from "./links.service";
 import { loadOutsideBudget } from "./outside-budget.service";
 import { treasuryBudgetUndo } from "./treasury-budget.undo";
@@ -16,9 +15,10 @@ const OWNER = "treasury-budget";
 
 // --- what the budget asks of the register ----------------------------------------------------------
 
+// the BANK is the money of the accounts that count in the total (Settings › Register › Accounts)
 contracts.fill(registerBank, OWNER, async (reader, { day }) => {
-  const held = await registerBalanceAt(reader, day);
-  return held ? { amountCents: totalOf(held) } : null;
+  const total = await registerTotalAt(reader, day);
+  return total === null ? null : { amountCents: total };
 });
 contracts.fill(inflowReceipts, OWNER, (reader, { inflowIds }) => receiptsOf(reader, inflowIds));
 contracts.fill(registerSponsorship, OWNER, async (reader, range) =>

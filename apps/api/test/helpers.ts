@@ -1,4 +1,4 @@
-import { CASH_CATEGORIES, CASH_METHODS } from "../src/modules/treasury/defaults";
+import { CASH_ACCOUNTS, CASH_CATEGORIES, CASH_METHODS } from "../src/modules/treasury/defaults";
 import { eq, sql } from "drizzle-orm";
 import pg from "pg";
 import type { FastifyInstance } from "fastify";
@@ -179,12 +179,17 @@ async function restoreSettings() {
 export async function resetData() {
   // the register's lists first: the categories of the budget point to them (their default Voce), so emptying them
   // takes the categories along (truncate ... cascade); the settings are put back right after
-  await ownerPool.query("truncate table cash_entry, cash_opening, cash_category, cash_method, cash_year restart identity cascade");
+  await ownerPool.query("truncate table cash_entry, cash_opening, cash_category, cash_method, cash_year, cash_account restart identity cascade");
   for (const [index, c] of CASH_CATEGORIES.entries()) {
     await ownerPool.query("insert into cash_category (name, position, sponsorship, scope) values ($1, $2, $3, $4)", [c.name, index + 1, c.sponsorship, c.scope]);
   }
   for (const [index, name] of CASH_METHODS.entries()) await ownerPool.query("insert into cash_method (name, position) values ($1, $2)", [name, index + 1]);
+  for (const [index, a] of CASH_ACCOUNTS.entries()) {
+    await ownerPool.query("insert into cash_account (key, name, position, in_total) values ($1, $2, $3, $4)", [a.key, a.name, index + 1, a.inTotal]);
+  }
   await restoreSettings(); // its history rows go with the truncate below
+  // the colours of the accounts, as migration 0048 writes them (after the settings, which empty the labels)
+  for (const [index, a] of CASH_ACCOUNTS.entries()) await ownerPool.query("insert into label (kind, key, color) values ('account', $1, $2)", [String(index + 1), a.color]);
   await ownerPool.query(
     "truncate table line_figures, budget_line, project, fund_contract, team_inflow, bank_snapshot, supplier, audit_log, stock_movement, component_part, item_image, inventory_item, item_type, purchase_order restart identity cascade",
   );

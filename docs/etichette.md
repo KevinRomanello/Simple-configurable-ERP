@@ -6,12 +6,14 @@
 
 | Cosa | Dove | Che cosa |
 | --- | --- | --- |
-| categorie, aliquote IVA, Voci, metodi di pagamento, tipi di articolo, posti | nella loro lista di Settings, colonna **COLOUR** | il colore («No colour» = testo semplice) |
+| categorie, aliquote IVA, Voci, metodi di pagamento, **conti** (dal 1 dicembre 2026), tipi di articolo, posti | nella loro lista di Settings, colonna **COLOUR** | il colore («No colour» = testo semplice) |
 | **priorità**: ora una lista vera | Settings › Budget, «Priorities» | nomi, ordine (la prima è la più alta), aggiungere, togliere se non usata, colore |
-| conti, stati di una riga, di un pagamento, di un arrivo, di un inflow, cosa dà uno sponsor, «made» | Settings › App, «States» | nome e colore; i valori no, li calcola il sito |
+| stati di una riga, di un pagamento, di un arrivo, di un inflow, cosa dà uno sponsor, «made» | Settings › App, «States» | nome e colore; i valori no, li calcola il sito |
 | scelte dei campi delle anagrafiche | nel campo, «Their colours» | il colore (chi può cambiare la tabella) |
 
 Non hanno etichetta: fornitori, sponsor, progetti, aree.
+
+I **conti** del registro erano uno stato (`fixed`, nome e colore in «States»); dal 1 dicembre 2026 sono una lista di Settings › Register ([registro-di-cassa.md](registro-di-cassa.md), §4 «I conti»): il tipo `account` dichiara `refs` (id del conto → la sua chiave, che tengono i movimenti), il colore si tiene sull'id come per ogni lista, e il nome è quello della lista. La migrazione `0048` ha portato i colori di partenza (verde, blu, viola) e un nome cambiato in «States» nelle righe nuove.
 
 ## Come funziona
 

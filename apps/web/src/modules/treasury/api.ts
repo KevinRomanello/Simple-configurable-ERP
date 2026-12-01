@@ -1,7 +1,7 @@
 // The calls of treasury to the API (split from api/client.ts in G7: docs/moduli-architettura.md, §7.1).
 import { del, get, patch, post, put } from "../../core/api";
 import type { CashScope } from "../../core/calcTypes";
-import type { ApplyBody, CashAccount, CashEntryBody, CashListItem, CashRegister, ImportBody, ImportPreview, ImportResult, Statement } from "./types";
+import type { ApplyBody, CashAccount, CashAccountItem, CashEntryBody, CashListItem, CashRegister, ImportBody, ImportPreview, ImportResult, Statement } from "./types";
 
 /** What a page asks for: a calendar year (default: this one) or the season chosen in the site. */
 export interface PeriodAsked {
@@ -19,7 +19,7 @@ export const treasuryApi = {
   /** FINANCIAL STATEMENT: the table of income and costs of a period, as the sheet of the treasury works it out. */
   cashStatement: (period: PeriodAsked = {}) => get<Statement>(`/treasury/statement${periodQuery(period)}`),
   /** A year of the register added by hand, with the balances of its 1 January that are given; taken away while it has nothing. */
-  addCashYear: (body: { year: number; openings?: Partial<Record<CashAccount, string>> }) => post<{ year: number }>("/treasury/years", body),
+  addCashYear: (body: { year: number; openings?: Record<CashAccount, string> }) => post<{ year: number }>("/treasury/years", body),
   removeCashYear: (year: number) => del(`/treasury/years/${year}`),
   setCashOpening: (body: { year: number; account: CashAccount; amount: string | null }) => put("/treasury/openings", body),
   previewCashImport: (body: ImportBody) => post<ImportPreview>("/treasury/import/preview", body),
@@ -34,4 +34,9 @@ export const treasuryApi = {
   renameCashMethod: (id: number, name: string) => patch(`/treasury/methods/${id}`, { name }),
   deleteCashMethod: (id: number) => del(`/treasury/methods/${id}`),
   orderCashMethods: (ids: number[]) => put("/treasury/methods/order", { ids }),
+  cashAccounts: () => get<CashAccountItem[]>("/treasury/accounts"),
+  createCashAccount: (name: string) => post("/treasury/accounts", { name }),
+  updateCashAccount: (id: number, body: { name?: string; inTotal?: boolean; closed?: boolean }) => patch(`/treasury/accounts/${id}`, body),
+  deleteCashAccount: (id: number) => del(`/treasury/accounts/${id}`),
+  orderCashAccounts: (ids: number[]) => put("/treasury/accounts/order", { ids }),
 };

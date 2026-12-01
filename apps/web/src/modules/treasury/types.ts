@@ -18,8 +18,27 @@ export interface Statement {
 }
 // --- the register of the team's money (docs/registro-di-cassa.md) -----------------------------------
 
-export type CashAccount = "cash" | "bank" | "paypal";
+/** The key of an account ("cash", "bank", "paypal", or one added in Settings): it never changes, the name does. */
+export type CashAccount = string;
+/** What each account holds, by key: every account of the register is there. */
 export type CashBalances = Record<CashAccount, number>;
+/** An account as the register gives it: `shown` when its columns are in the period (an open one, or a closed one with something there). */
+export interface RegisterAccount {
+  id: number;
+  key: CashAccount;
+  name: string;
+  /** It is part of the total and of the BANK of CASH FLOW. */
+  inTotal: boolean;
+  /** Not offered any more for a new movement. */
+  closed: boolean;
+  shown: boolean;
+}
+/** An account as Settings lists it: with how many movements and opening balances use it, and whether it has the newest money in or out. */
+export interface CashAccountItem extends Omit<RegisterAccount, "shown"> {
+  usedBy: number;
+  lastIn: boolean;
+  lastOut: boolean;
+}
 /** A Voce or a payment method, as Settings and the register form list them. */
 export interface CashListItem {
   id: number;
@@ -64,6 +83,8 @@ export interface CashRegister {
   period: Period;
   /** The calendar years of the register: this one, the ones with data, the ones added; newest first. */
   years: number[];
+  /** Every account, in the order of Settings. */
+  accounts: RegisterAccount[];
   /** In the order they go among the movements: the start of the period first. */
   openings: OpeningRow[];
   closing: CashBalances;
@@ -87,6 +108,10 @@ export interface CashEntryBody {
 /** POST /api/treasury/import/preview: what the sheet holds against what the register holds, nothing saved. */
 export interface ImportPreview {
   year: number;
+  /** The columns of the balances: the accounts of the register, then the titles of the sheet that are none of them (key "new:<title>"). */
+  accounts: { key: string; name: string }[];
+  /** Titles of the sheet that are no account of the register by name: they are mapped to one, or created. */
+  unknownAccounts: { name: string; rows: number }[];
   years: { year: number; rows: number }[];
   rows: { total: number; used: number; outsideYear: number };
   outside: { row: number; on: string; description: string; account: CashAccount; cents: number }[];
@@ -117,11 +142,15 @@ export interface ImportResult {
 /** What is sent to check or apply a sheet: the rows already read, and how to treat them. */
 export interface ImportBody {
   sheetName: string;
-  opening: { label: string | null; cents: CashBalances } | null;
-  rows: { row: number; on: string; description: string; category: string | null; method: string | null; invoiceChecked: boolean; account: CashAccount; cents: number }[];
+  /** The opening balances by the title of the columns of each account. */
+  opening: { label: string | null; cents: Record<string, number> } | null;
+  /** `account` is the title of the columns of the account in the sheet ("Cassa contanti"). */
+  rows: { row: number; on: string; description: string; category: string | null; method: string | null; invoiceChecked: boolean; account: string; cents: number }[];
   year?: number;
   /** Rows of another year: left out, loaded in their own year, or counted in the year of the sheet. */
   outside: "skip" | "own" | "year";
+  /** For a title that is no account of the register: the key of the account it is, or "new" to create it. */
+  accountMap: Record<string, string>;
 }
 export interface ApplyBody extends ImportBody {
   mode: "add" | "replace";

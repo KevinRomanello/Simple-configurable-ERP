@@ -162,11 +162,11 @@
       "hash": "2f437f9a8a"
     },
     "treasury: register": {
-      "medianMs": 7.92,
-      "p95Ms": 8.52,
-      "minMs": 7.54,
-      "bytes": 360037,
-      "hash": "cdbd70a559"
+      "medianMs": 8.04,
+      "p95Ms": 8.9,
+      "minMs": 7.67,
+      "bytes": 360294,
+      "hash": "8d27f9f877"
     },
     "treasury: financial statement": {
       "medianMs": 5.32,
@@ -395,11 +395,11 @@
       "hash": "d78c18eaa2"
     },
     "treasury: register": {
-      "medianMs": 36.71,
-      "p95Ms": 47.87,
-      "minMs": 33.51,
-      "bytes": 1826285,
-      "hash": "f563462bd1"
+      "medianMs": 37.09,
+      "p95Ms": 49.18,
+      "minMs": 34.73,
+      "bytes": 1826542,
+      "hash": "65623577fb"
     },
     "treasury: financial statement": {
       "medianMs": 27.32,

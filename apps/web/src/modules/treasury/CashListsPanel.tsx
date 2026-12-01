@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { treasuryApi } from "./api";
-import type { CashListItem } from "./types";
+import type { CashAccountItem, CashListItem } from "./types";
 import type { CashScope } from "../../core/calcTypes";
 import { CommitInput } from "../../core/CommitInput";
 import { DeleteButton } from "../../core/ListButtons";
@@ -11,7 +11,8 @@ import { colorColumn } from "../../platform/LabelSettings";
 import { Slot } from "../../core/slots";
 import { registerSettings } from "./slots";
 
-// Settings: the two lists of the register of the team's money, kept by the treasury and the admins.
+// Settings: the three lists of the register of the team's money, kept by the treasury and the admins: the Voci, the payment methods and
+// the accounts.
 // Not designed in Figma: the lists of Settings. docs/registro-di-cassa.md
 
 const CASH_SCOPES: { value: CashScope; label: string }[] = [
@@ -80,9 +81,52 @@ function Methods() {
   );
 }
 
+/** The accounts the team's money is kept in (docs/registro-di-cassa.md, §4.1): a movement holds the key of its account, so nothing here touches one. */
+function Accounts() {
+  const act = useAction();
+  const accounts = useQuery({ queryKey: ["cash-accounts"], queryFn: treasuryApi.cashAccounts });
+  const countInTotal = (a: CashAccountItem, inTotal: boolean) => {
+    const what = inTotal ? "counts in the total" : "stops counting in the total";
+    if (window.confirm(`${a.name} ${what}: the Totale of the register and the BANK of CASH FLOW change with it. Go on?`)) void act(() => treasuryApi.updateCashAccount(a.id, { inTotal }));
+  };
+  const columns: Column<CashAccountItem>[] = [
+    { key: "name", header: "ACCOUNT", cell: (a) => <CommitInput value={a.name} label={`Name of ${a.name}`} onCommit={(name) => name !== "" && act(() => treasuryApi.updateCashAccount(a.id, { name }))} /> },
+    colorColumn<CashAccountItem>("account", (a) => a.name),
+    {
+      key: "inTotal",
+      header: "COUNTS IN THE TOTAL",
+      cell: (a) => <input type="checkbox" aria-label={`${a.name}: counts in the total`} checked={a.inTotal} onChange={(e) => countInTotal(a, e.target.checked)} />,
+    },
+    {
+      key: "closed",
+      header: "CLOSED",
+      cell: (a) => <input type="checkbox" aria-label={`${a.name}: closed`} checked={a.closed} onChange={(e) => act(() => treasuryApi.updateCashAccount(a.id, { closed: e.target.checked }))} />,
+    },
+    usedBy<CashAccountItem>(),
+    { key: "delete", header: "", num: true, cell: (a) => <DeleteButton label={a.name} usedBy={a.usedBy} onDelete={() => act(() => treasuryApi.deleteCashAccount(a.id))} /> },
+  ];
+  return (
+    <Panel title="Register: accounts" help={<>
+        <p>
+          Where the team's money is kept: the cash box, the bank account, Paypal… Each account has its columns in CASH REGISTER, in the order of
+          this list, and is offered in New movement, Pay and Mark as received. Renaming an account does not touch its movements.
+        </p>
+        <p>
+          <strong>Counts in the total</strong>: the account is part of the Totale of the register and of the BANK of CASH FLOW (in the sheet, Cassa
+          and Banca are, Paypal is not). <strong>Closed</strong>: no new movement can go on it, and its columns show only where it has a movement or
+          money; its movements stay. An account with movements cannot be deleted: close it.
+        </p>
+      </>}>
+      <DataTable title="Accounts" columns={columns} rows={accounts.data} rowKey={(a) => a.id} empty="No accounts" reorder={{ label: (a) => a.name, onOrder: (order) => act(() => treasuryApi.orderCashAccounts(order)) }} />
+      <QuickAdd id="new-account" noun="account" label="Name" onAdd={(name) => act(() => treasuryApi.createCashAccount(name))} />
+    </Panel>
+  );
+}
+
 export function CashListsPanel() {
   return (
     <>
+      <Accounts />
       <Voci />
       <Methods />
       {/* what the others keep about the register here: the Voce of a payment by budget category (the bridge to the budget) */}

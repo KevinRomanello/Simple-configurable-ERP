@@ -1,14 +1,18 @@
 import type { FastifyInstance } from "fastify";
 import {
-  createCashCategory, createCashMethod, deleteCashCategory, deleteCashMethod, listCashCategories, listCashMethods,
-  orderCashCategories, orderCashMethods, renameCashMethod, updateCashCategory,
+  createCashAccount, createCashCategory, createCashMethod, deleteCashAccount, deleteCashCategory, deleteCashMethod, listCashAccounts,
+  listCashCategories, listCashMethods, orderCashAccounts, orderCashCategories, orderCashMethods, renameCashMethod, updateCashAccount,
+  updateCashCategory,
 } from "./cash-lists.service";
 import { applyImport, previewImport } from "./cash-import.service";
-import { applyInput, createEntryInput, previewInput, entryParam, listInput, openingInput, orderInput, registerQuery, updateEntryInput, updateListInput, yearInput, yearParam } from "./cash.schema";
+import {
+  accountInput, applyInput, createEntryInput, previewInput, entryParam, listInput, openingInput, orderInput, registerQuery, updateAccountInput,
+  updateEntryInput, updateListInput, yearInput, yearParam,
+} from "./cash.schema";
 import { addYear, assertCanManageCash, createEntry, deleteEntry, getRegister, removeYear, setOpening, updateEntry } from "./cash.service";
 import { getStatement } from "./statement.service";
 
-// The register of the team's money, and its two lists, under /api/treasury (app.ts gives the prefix). Only the treasury and the admins (every service checks it).
+// The register of the team's money, and its three lists, under /api/treasury (app.ts gives the prefix). Only the treasury and the admins (every service checks it).
 export async function cashRoutes(app: FastifyInstance) {
   // a calendar year (?year=2026, default this one) or the season chosen in the site (?by=season)
   app.get("/register", (request) => getRegister(registerQuery.parse(request.query)));
@@ -33,8 +37,8 @@ export async function cashRoutes(app: FastifyInstance) {
 
   // the sheet of the treasury: a check that saves nothing, then the two ways of applying it
   app.post("/import/preview", { bodyLimit: 5_000_000 }, (request) => {
-    const { year, outside, ...sheet } = previewInput.parse(request.body);
-    return previewImport(sheet, { year, outside });
+    const { year, outside, accountMap, ...sheet } = previewInput.parse(request.body);
+    return previewImport(sheet, { year, outside, accountMap });
   });
   app.post("/import", { bodyLimit: 5_000_000 }, (request) => applyImport(applyInput.parse(request.body)));
 
@@ -65,6 +69,22 @@ export async function cashRoutes(app: FastifyInstance) {
   });
   app.put("/methods/order", async (request, reply) => {
     await orderCashMethods(orderInput.parse(request.body).ids);
+    return reply.code(204).send();
+  });
+
+  // the accounts (Cassa, Banca, Paypal and the ones added): a movement holds the key of its account, never its id
+  app.get("/accounts", async () => (await assertCanManageCash(), listCashAccounts()));
+  app.post("/accounts", async (request, reply) => reply.code(201).send(await createCashAccount(accountInput.parse(request.body))));
+  app.patch("/accounts/:id", async (request, reply) => {
+    await updateCashAccount(entryParam.parse(request.params).id, updateAccountInput.parse(request.body));
+    return reply.code(204).send();
+  });
+  app.delete("/accounts/:id", async (request, reply) => {
+    await deleteCashAccount(entryParam.parse(request.params).id);
+    return reply.code(204).send();
+  });
+  app.put("/accounts/order", async (request, reply) => {
+    await orderCashAccounts(orderInput.parse(request.body).ids);
     return reply.code(204).send();
   });
 }

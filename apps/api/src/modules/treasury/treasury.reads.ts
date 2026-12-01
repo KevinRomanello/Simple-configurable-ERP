@@ -1,5 +1,4 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
-import type { CashAccount } from "@erp/calc";
 import type { Db } from "../../core/contracts";
 import { toCents } from "../../core/money";
 import { cashCategory, cashEntry } from "../../db/schema/treasury";
@@ -12,7 +11,8 @@ export interface EntryFact {
   id: number;
   on: string;
   description: string;
-  account: CashAccount;
+  /** The key of its account. */
+  account: string;
   amount: string;
   cents: number;
   categoryId: number | null;

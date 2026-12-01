@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { treasuryBudgetApi } from "./api";
-import { registerLists, type CashAccount } from "../../modules/treasury/public";
+import { registerLists, useAccountChoices, type CashAccount } from "../../modules/treasury/public";
 import type { ToPayRow } from "./types";
 import { SearchSelect } from "../../core/SearchSelect";
 import { choicesWithNone, useLabels } from "../../platform/labels";
@@ -22,6 +22,7 @@ const cents = (text: string) => Math.round(Number(text.replace(",", ".")) * 100)
 /** What is written in the form of a payment. */
 interface PayDraft {
   on: string;
+  /** Empty: the account of the newest payment, if it is open (the register proposes it). */
   account: CashAccount;
   methodId: string;
   voceId: string;
@@ -49,7 +50,7 @@ export function PayForm({ rows, lastMethodId, order, compact = false, onDone }: 
   const suggested = new Set(rows.map((r) => r.suggestedCategoryId));
   const [initial] = useState<PayDraft>(() => ({
     on: todayIso(),
-    account: "bank",
+    account: "",
     methodId: lastMethodId === null ? "" : String(lastMethodId),
     voceId: suggested.size === 1 && !suggested.has(null) ? String([...suggested][0]) : "",
     description: (order ?? `${suppliers.length > 0 ? `${suppliers.join(", ")} — ` : ""}${rows.map((r) => r.item).join(", ")}`).slice(0, 500),
@@ -57,7 +58,9 @@ export function PayForm({ rows, lastMethodId, order, compact = false, onDone }: 
   }));
   // what is written is kept while it is typed (the compact form and the full one are the same draft)
   const [form, setForm, saved] = useDraft<PayDraft>(`pay:${rows.map((r) => r.lineId).join(",")}`, initial);
-  const { on, account, methodId, voceId, description, amounts } = form;
+  const { on, methodId, voceId, description, amounts } = form;
+  const accounts = useAccountChoices("out");
+  const account = form.account || accounts.proposed;
   const setOn = (value: string) => setForm((f) => ({ ...f, on: value }));
   const setAccount = (value: CashAccount) => setForm((f) => ({ ...f, account: value }));
   const setMethodId = (value: string) => setForm((f) => ({ ...f, methodId: value }));
@@ -81,7 +84,7 @@ export function PayForm({ rows, lastMethodId, order, compact = false, onDone }: 
       title={payTitle(rows, order)}
       description={compact ? undefined : "The payment is made in the register, tied to the lines, and they leave this list. It covers the net first and then the VAT: lower an amount to pay a line in instalments."}
       submitLabel={`Pay ${money(total)}`}
-      canSubmit={total > 0 && !tooMuch && on !== ""}
+      canSubmit={total > 0 && !tooMuch && on !== "" && account !== ""}
       onSubmit={submit}
       onCancel={() => saved.leave(onDone)}
       layout="stack"
@@ -92,7 +95,7 @@ export function PayForm({ rows, lastMethodId, order, compact = false, onDone }: 
           <input id="pay-on" className="input small" type="date" min="2000-01-01" max="2100-12-31" value={on} onChange={(e) => setOn(e.target.value)} />
         </Field>
         <Field label="Conto" htmlFor="pay-account">
-          <SearchSelect id="pay-account" value={account} onChange={(value) => setAccount(value as CashAccount)} choices={labels.fixed("account")} />
+          <SearchSelect id="pay-account" value={account} onChange={setAccount} choices={accounts.choices} />
         </Field>
         {!compact && (
           <>

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { treasuryBudgetApi } from "./api";
-import { registerLists, type CashAccount } from "../../modules/treasury/public";
+import { registerLists, useAccountChoices, type CashAccount } from "../../modules/treasury/public";
 import type { Inflow } from "../../modules/budget/public";
 import { SearchSelect } from "../../core/SearchSelect";
 import { choicesWithNone, useLabels } from "../../platform/labels";
@@ -23,6 +23,7 @@ import { DraftNote } from "../../core/DraftNote";
 interface ReceiveInflowDraft {
   mode: "new" | "existing";
   on: string;
+  /** Empty: the account of the newest money in, if it is open (the register proposes it). */
   account: CashAccount;
   amount: string;
   categoryId: string;
@@ -36,10 +37,12 @@ export function ReceiveInflow({ inflow, compact = false, onClose }: { inflow: In
   const categories = useQuery({ queryKey: ["cash-categories"], queryFn: registerLists.voci });
   const methods = useQuery({ queryKey: ["cash-methods"], queryFn: registerLists.methods });
   const receivable = useQuery({ queryKey: ["receivable"], queryFn: treasuryBudgetApi.receivable });
-  const [initial] = useState<ReceiveInflowDraft>(() => ({ mode: "new", on: todayIso(), account: "bank", amount: inflow.amount, categoryId: "", methodId: "", entryId: "" }));
+  const [initial] = useState<ReceiveInflowDraft>(() => ({ mode: "new", on: todayIso(), account: "", amount: inflow.amount, categoryId: "", methodId: "", entryId: "" }));
   // what is written is kept while it is typed (the compact form and the full one are the same draft)
   const [form, setForm, saved] = useDraft<ReceiveInflowDraft>(`receive-inflow:${inflow.id}`, initial);
-  const { mode, on, account, amount, categoryId, methodId, entryId } = form;
+  const { mode, on, amount, categoryId, methodId, entryId } = form;
+  const accounts = useAccountChoices("in");
+  const account = form.account || accounts.proposed;
   const set = fieldSetter(setForm);
   const setMode = set("mode");
   const setOn = set("on");
@@ -76,7 +79,7 @@ export function ReceiveInflow({ inflow, compact = false, onClose }: { inflow: In
       title={`Mark as received: ${inflow.sourceName}`}
       description={compact ? undefined : `Expected ${moneyFromDecimal(inflow.amount)}${inflow.inflowDate ? ` on ${date(inflow.inflowDate)}` : ""}. From then on the cash flow counts the day and the amount of the movement, and the money is in the BANK.`}
       submitLabel="Mark as received"
-      canSubmit={mode === "existing" ? entryId !== "" : on !== "" && Number(amount) > 0}
+      canSubmit={mode === "existing" ? entryId !== "" : on !== "" && Number(amount) > 0 && account !== ""}
       onSubmit={submit}
       onCancel={() => saved.leave(onClose)}
       layout="stack"
@@ -100,7 +103,7 @@ export function ReceiveInflow({ inflow, compact = false, onClose }: { inflow: In
             <input id="receive-on" className="input small" type="date" min="2000-01-01" max="2100-12-31" value={on} onChange={(e) => setOn(e.target.value)} />
           </Field>
           <Field label="Conto" htmlFor="receive-account">
-            <SearchSelect id="receive-account" value={account} onChange={(value) => setAccount(value as CashAccount)} choices={labels.fixed("account")} />
+            <SearchSelect id="receive-account" value={account} onChange={setAccount} choices={accounts.choices} />
           </Field>
           <Field label="Importo (€)" htmlFor="receive-amount">
             <input id="receive-amount" className="input small" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />

@@ -1,5 +1,4 @@
-import { CASH_ACCOUNTS } from "@erp/calc";
-import type { CashEntryRow, CashListItem } from "./types";
+import type { CashAccount, CashEntryRow, CashListItem } from "./types";
 import type { SortAccessors } from "../../core/sort";
 
 /** The name of the item of a list with this id, or empty. */
@@ -10,11 +9,11 @@ export const nameIn = (list: CashListItem[], id: number | null) => list.find((i)
  * (both empty on a movement of another account) and its balance after the movement. Empty cells go last,
  * whatever the direction (the rule of every table).
  */
-export function registerSort(voci: CashListItem[], methods: CashListItem[]): SortAccessors<CashEntryRow> {
-  const accounts = CASH_ACCOUNTS.flatMap((account): [string, (e: CashEntryRow) => number | null][] => [
+export function registerSort(voci: CashListItem[], methods: CashListItem[], accounts: CashAccount[]): SortAccessors<CashEntryRow> {
+  const columns = accounts.flatMap((account): [string, (e: CashEntryRow) => number | null][] => [
     [`${account}.in`, (e) => (e.account === account && e.cents > 0 ? e.cents : null)],
     [`${account}.out`, (e) => (e.account === account && e.cents < 0 ? -e.cents : null)],
-    [`${account}.balance`, (e) => e.balances[account]],
+    [`${account}.balance`, (e) => e.balances[account] ?? 0],
   ]);
   return {
     on: (e) => e.on,
@@ -24,6 +23,6 @@ export function registerSort(voci: CashListItem[], methods: CashListItem[]): Sor
     invoice: (e) => (e.invoiceChecked ? 1 : 0),
     sponsorship: (e) => (e.sponsorship ? 1 : 0),
     total: (e) => e.total,
-    ...Object.fromEntries(accounts),
+    ...Object.fromEntries(columns),
   };
 }

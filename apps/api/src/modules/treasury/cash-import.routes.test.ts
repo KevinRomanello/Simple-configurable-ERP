@@ -5,12 +5,16 @@ const api = testApp();
 afterAll(() => api.close());
 beforeEach(resetData);
 
+/** The sheet names an account by the title above its columns: the register finds it by its name, also inside a longer title. */
+const TITLE: Record<string, string> = { cash: "Cassa contanti", bank: "Banca", paypal: "Conto Paypal" };
+const titled = (cents: Record<string, number>) => Object.fromEntries(Object.entries(cents).map(([key, n]) => [TITLE[key] ?? key, n]));
+
 let row = 5;
 const line = (on: string, description: string, account: string, cents: number, extra: object = {}) => ({
-  row: row++, on, description, category: null, method: null, invoiceChecked: false, account, cents, ...extra,
+  row: row++, on, description, category: null, method: null, invoiceChecked: false, account: TITLE[account] ?? account, cents, ...extra,
 });
-const sheet = (rows: object[], opening: object | null = { label: "saldo al 01/01/2026", cents: { cash: 38_500, bank: 1_000_000, paypal: 0 } }) => ({
-  sheetName: "movimenti cassa e banca", opening, rows,
+const sheet = (rows: object[], opening: { label: string; cents: Record<string, number> } | null = { label: "saldo al 01/01/2026", cents: { cash: 38_500, bank: 1_000_000, paypal: 0 } }) => ({
+  sheetName: "movimenti cassa e banca", opening: opening && { ...opening, cents: titled(opening.cents) }, rows,
 });
 const entries = async (year = 2026) => (await api.get(`/api/treasury/register?year=${year}`)).body;
 
@@ -74,7 +78,7 @@ describe("the check of a sheet (saves nothing)", () => {
     expect(await bad({ cents: 0 })).toBe(400);
     expect(await bad({ cents: 1.5 })).toBe(400);
     expect(await bad({ on: "2026-02-30" })).toBe(400);
-    expect(await bad({ account: "wallet" })).toBe(400);
+    expect(await bad({ account: "x".repeat(201) })).toBe(400);
     expect(await bad({ description: "x".repeat(2_001) })).toBe(400);
   });
 });
@@ -199,5 +203,46 @@ describe("replacing the year", () => {
     await replace();
     const second = await entries();
     expect(second.entries.map((e: any) => [e.on, e.description, e.cents, e.balances])).toEqual(first.entries.map((e: any) => [e.on, e.description, e.cents, e.balances]));
+  });
+});
+
+describe("an account of the sheet that the register does not have (docs/registro-di-cassa.md, «L'import»)", () => {
+  const withSatispay = () => [...sample(), line("2026-02-01", "Shop", "Satispay", 1_500), line("2026-02-02", "Coffee", "Satispay", -300)];
+  const satispaySheet = () => sheet(withSatispay(), { label: "saldo al 01/01/2026", cents: { cash: 38_500, bank: 1_000_000, paypal: 0, Satispay: 100 } });
+  const check = async (accountMap: object = {}) => (await api.post("/api/treasury/import/preview", { ...satispaySheet(), accountMap })).body;
+  const apply = (accountMap: object = {}) => api.post("/api/treasury/import", { ...satispaySheet(), mode: "add", accountMap });
+
+  it("is listed by the check, with its own column, and nothing is saved", async () => {
+    const p = await check();
+    expect(p.unknownAccounts).toEqual([{ name: "Satispay", rows: 2 }]);
+    expect(p.accounts.map((a: { name: string }) => a.name)).toEqual(["CASSA", "BANCA", "PAYPAL", "Satispay"]);
+    expect(p.balances.sheet["new:Satispay"]).toBe(1_300);
+    expect(p.addedCount).toBe(9);
+    expect((await api.get("/api/treasury/accounts")).body).toHaveLength(3);
+  });
+
+  it("cannot be applied until it is mapped to an account or created", async () => {
+    const refused = await apply();
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toContain("Satispay");
+    expect((await entries()).entries).toEqual([]);
+  });
+
+  it("created: a new account at the end of the list, which counts in the total, with its movements and its opening", async () => {
+    expect((await apply({ Satispay: "new" })).status).toBe(200);
+    const created = (await api.get("/api/treasury/accounts")).body.at(-1);
+    expect(created).toMatchObject({ key: "satispay", name: "Satispay", inTotal: true, closed: false, usedBy: 3 });
+    const r = await entries();
+    expect(r.closing.satispay).toBe(1_300);
+    expect(r.accounts.map((a: { key: string }) => a.key)).toEqual(["cash", "bank", "paypal", "satispay"]);
+    // the check of the same sheet now finds everything, Satispay included
+    expect(await check()).toMatchObject({ unknownAccounts: [], addedCount: 0, same: 9 });
+  });
+
+  it("mapped: its movements go on an account the register has", async () => {
+    expect((await apply({ Satispay: "paypal" })).status).toBe(200);
+    expect((await entries()).closing.paypal).toBe(100 + 2_800 + 1_200); // the two openings of the sheet add up
+    expect((await api.get("/api/treasury/accounts")).body).toHaveLength(3);
+    expect((await apply({ Satispay: "wallet" })).status).toBe(400); // an account that does not exist is no choice
   });
 });

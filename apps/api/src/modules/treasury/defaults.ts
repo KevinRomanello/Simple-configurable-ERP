@@ -1,6 +1,6 @@
 import type { CashScope } from "@erp/calc";
 
-// The lists a new register starts with: the Voci and the payment methods of the sheet of the treasury.
+// The lists a new register starts with: the Voci, the payment methods and the accounts of the sheet of the treasury.
 // The same values are inserted by the migration 0018; the tests put them back between one test and the next.
 
 /**
@@ -60,3 +60,13 @@ export const CASH_CATEGORIES: { name: string; sponsorship: boolean; scope: CashS
 ];
 
 export const CASH_METHODS: string[] = ["Completato bonifico", "Completato visa", "Cassa", "Paypal", "Automatico"];
+
+/**
+ * The accounts a new register starts with, as migration 0048 writes them (the tests put them back): the cash box and the bank count in
+ * the total, Paypal stays apart, as in the sheet. The colour is the one of their label.
+ */
+export const CASH_ACCOUNTS: { key: string; name: string; inTotal: boolean; color: string }[] = [
+  { key: "cash", name: "CASSA", inTotal: true, color: "green" },
+  { key: "bank", name: "BANCA", inTotal: true, color: "blue" },
+  { key: "paypal", name: "PAYPAL", inTotal: false, color: "violet" },
+];

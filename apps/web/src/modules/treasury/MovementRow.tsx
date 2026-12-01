@@ -1,7 +1,6 @@
 import { faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { Fragment, memo } from "react";
-import { ACCOUNTS } from "./accounts";
-import type { CashEntryBody, CashEntryRow } from "./types";
+import type { CashAccount, CashEntryBody, CashEntryRow } from "./types";
 import { IconButton } from "../../core/Button";
 import { CheckCell } from "../../core/CheckCell";
 import { EditCell } from "../../core/EditCell";
@@ -13,8 +12,10 @@ import type { RowActionFill } from "../../core/slots";
  * A movement in the register. A year has hundreds of them, so a row is drawn again only when something of it changes: everything it
  * is given is the same object until then (the lists and the functions come from `useMemo` and `useCallback` of the page).
  */
-export const MovementRow = memo(function MovementRow({ entry: e, voci, methods, actions, selected, onUpdate, onOpen, onRemove }: {
+export const MovementRow = memo(function MovementRow({ entry: e, accounts, voci, methods, actions, selected, onUpdate, onOpen, onRemove }: {
   entry: CashEntryRow;
+  /** The accounts whose columns the register shows, in their order. */
+  accounts: CashAccount[];
   /** The Voci and the payment methods, by id, with "" for none. */
   voci: Choice[];
   methods: Choice[];
@@ -47,7 +48,7 @@ export const MovementRow = memo(function MovementRow({ entry: e, voci, methods, 
       </td>
       <td><CheckCell label="Check fattura" checked={e.invoiceChecked} onCommit={(invoiceChecked) => update({ invoiceChecked })} /></td>
       <td><CheckCell label="Sponsorship" disabled={e.cents < 0} checked={e.sponsorship} onCommit={(sponsorship) => update({ sponsorship })} /></td>
-      {ACCOUNTS.map((a) => {
+      {accounts.map((a) => {
         const amount = e.account === a && (
           <EditCell kind="amount" value={decimalText(Math.abs(e.cents), 2)} display={moneyFromDecimal} label="the amount" onCommit={(v) => update({ amount: v })} />
         );
@@ -55,7 +56,7 @@ export const MovementRow = memo(function MovementRow({ entry: e, voci, methods, 
           <Fragment key={a}>
             <td className="num group-start">{e.cents > 0 && amount}</td>
             <td className="num">{e.cents < 0 && amount}</td>
-            <td className={`num sum${e.account === a ? "" : " muted"}`}>{money(e.balances[a])}</td>
+            <td className={`num sum${e.account === a ? "" : " muted"}`}>{money(e.balances[a] ?? 0)}</td>
           </Fragment>
         );
       })}

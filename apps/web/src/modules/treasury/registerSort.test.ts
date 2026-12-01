@@ -20,7 +20,7 @@ const rows = [
   entry(3, "2026-03-03", "bank", -300, { categoryId: 2, methodId: 1, invoiceChecked: true }),
   entry(4, "2026-03-04", "paypal", 800, { sponsorship: true }),
 ];
-const idsBy = (key: string, direction: 1 | -1 = 1) => sortRows(rows, registerSort(voci, methods), { key, direction }).map((e) => e.id);
+const idsBy = (key: string, direction: 1 | -1 = 1) => sortRows(rows, registerSort(voci, methods, ["cash", "bank", "paypal"]), { key, direction }).map((e) => e.id);
 
 describe("the register sorts by every column", () => {
   it("by day, and by text with the empty ones last in both directions", () => {
@@ -53,6 +53,6 @@ describe("the register sorts by every column", () => {
   });
 
   it("without a choice the rows are as they came", () => {
-    expect(sortRows(rows, registerSort(voci, methods), null).map((e) => e.id)).toEqual([1, 2, 3, 4]);
+    expect(sortRows(rows, registerSort(voci, methods, ["cash", "bank", "paypal"]), null).map((e) => e.id)).toEqual([1, 2, 3, 4]);
   });
 });

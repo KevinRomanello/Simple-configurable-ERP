@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { balancesAt, balancesAtEnd, balancesAtStart, matchRegister, normalizeText, registerTimeline, registerWindow, totalOf, type Opening, type RegisterEntry, type SheetEntry, type SiteEntry } from "./register";
 
+/** The three accounts the register started with; the total counts the first two (the sheet leaves Paypal apart). */
+const ACCOUNTS = ["cash", "bank", "paypal"];
+const COUNTED = ["cash", "bank"];
+
 let nextId = 1;
 const entry = (on: string, account: RegisterEntry["account"], cents: number, extra: Partial<RegisterEntry> = {}): RegisterEntry => ({
   id: nextId++, on, description: "", categoryId: null, methodId: null, account, cents, invoiceChecked: false, sponsorship: false, ...extra,
@@ -11,21 +15,21 @@ describe("registerTimeline", () => {
 
   it("runs each account on its own, by day and then by order of entry, from the opening balances", () => {
     const entries = [entry("2026-01-08", "bank", -25), entry("2026-01-02", "bank", -851), entry("2026-01-08", "paypal", 2_800), entry("2026-01-08", "cash", 2_500)];
-    const { rows } = registerTimeline(entries, openings);
+    const { rows } = registerTimeline(entries, openings, ACCOUNTS);
     expect(rows.map((r) => [r.entry.on, r.entry.account])).toEqual([["2026-01-02", "bank"], ["2026-01-08", "bank"], ["2026-01-08", "paypal"], ["2026-01-08", "cash"]]);
     expect(rows.at(-1)!.balances).toEqual({ cash: 41_000, bank: 6_059_050, paypal: 2_800 });
-    expect(totalOf(rows.at(-1)!.balances)).toBe(41_000 + 6_059_050); // Paypal stays apart
+    expect(totalOf(rows.at(-1)!.balances, COUNTED)).toBe(41_000 + 6_059_050); // Paypal stays apart
   });
 
   it("a year starts where the one before ended; an opening typed for an account replaces that account's carry-over only", () => {
     const entries = [entry("2025-06-01", "bank", 1_000), entry("2025-06-01", "cash", 500), entry("2026-02-01", "bank", -100)];
-    const { years } = registerTimeline(entries, [{ year: 2025, account: "bank", cents: 10_000 }, { year: 2026, account: "cash", cents: 0 }]);
+    const { years } = registerTimeline(entries, [{ year: 2025, account: "bank", cents: 10_000 }, { year: 2026, account: "cash", cents: 0 }], ACCOUNTS);
     expect(years.get(2025)).toEqual({ carried: null, opening: { cash: 0, bank: 10_000, paypal: 0 }, closing: { cash: 500, bank: 11_000, paypal: 0 } });
     expect(years.get(2026)).toEqual({ carried: { cash: 500, bank: 11_000, paypal: 0 }, opening: { cash: 0, bank: 11_000, paypal: 0 }, closing: { cash: 0, bank: 10_900, paypal: 0 } });
   });
 
   it("has nothing for no movements and no openings", () => {
-    expect(registerTimeline([], []).rows).toEqual([]);
+    expect(registerTimeline([], [], ACCOUNTS).rows).toEqual([]);
   });
 });
 
@@ -41,7 +45,7 @@ describe("a stretch of the register (a calendar year or a season)", () => {
     entry("2026-09-01", "bank", -400),
   ];
   const opened: Opening[] = [{ year: 2025, account: "bank", cents: 10_000 }];
-  const timeline = registerTimeline(entries, opened);
+  const timeline = registerTimeline(entries, opened, ACCOUNTS);
   const balanceOf = (rows: { entry: RegisterEntry; balances: object }[], id: number) => rows.find((r) => r.entry.id === id)?.balances;
 
   it("for a calendar year gives what the year starts and ends with, and its movements, as the years of the timeline", () => {
@@ -64,7 +68,7 @@ describe("a stretch of the register (a calendar year or a season)", () => {
   });
 
   it("starts from an opening typed for 1 January inside a season, not from the carry-over", () => {
-    const typed = registerTimeline(entries, [...opened, { year: 2026, account: "bank", cents: 5_000 }]);
+    const typed = registerTimeline(entries, [...opened, { year: 2026, account: "bank", cents: 5_000 }], ACCOUNTS);
     const season = registerWindow(typed, "2025-09-01", "2026-08-31");
     expect(season.closing).toEqual({ cash: 600, bank: 6_150, paypal: 0 }); // 5.000 - 50 + 1.200
     expect(balancesAtStart(typed, "2026-01-01")).toEqual({ cash: 700, bank: 5_000, paypal: 0 });
@@ -72,14 +76,14 @@ describe("a stretch of the register (a calendar year or a season)", () => {
   });
 
   it("starts at zero in a year with nothing before it, and counts the opening of 1 January of the next year", () => {
-    const later = registerTimeline([entry("2026-02-01", "cash", 100)], [{ year: 2026, account: "cash", cents: 1_000 }]);
+    const later = registerTimeline([entry("2026-02-01", "cash", 100)], [{ year: 2026, account: "cash", cents: 1_000 }], ACCOUNTS);
     const season = registerWindow(later, "2025-09-01", "2026-08-31");
     expect(season.opening).toEqual({ cash: 0, bank: 0, paypal: 0 });
     expect(season.closing).toEqual({ cash: 1_100, bank: 0, paypal: 0 });
   });
 
   it("sees an opening typed in a year without movements, inside the window", () => {
-    const quiet = registerTimeline([entry("2025-10-01", "bank", 100)], [{ year: 2026, account: "bank", cents: 900 }]);
+    const quiet = registerTimeline([entry("2025-10-01", "bank", 100)], [{ year: 2026, account: "bank", cents: 900 }], ACCOUNTS);
     expect(registerWindow(quiet, "2025-09-01", "2026-08-31").closing).toEqual({ cash: 0, bank: 900, paypal: 0 });
     // a year the timeline does not have carries the last one before it
     expect(balancesAtEnd(quiet, "2028-05-01")).toEqual({ cash: 0, bank: 900, paypal: 0 });
@@ -87,7 +91,7 @@ describe("a stretch of the register (a calendar year or a season)", () => {
   });
 
   it("knows what each year carried from the one before, skipping the years without anything", () => {
-    const { years } = registerTimeline([entry("2023-05-01", "cash", 300), entry("2026-02-01", "cash", 5)], [{ year: 2026, account: "cash", cents: 50 }]);
+    const { years } = registerTimeline([entry("2023-05-01", "cash", 300), entry("2026-02-01", "cash", 5)], [{ year: 2026, account: "cash", cents: 50 }], ACCOUNTS);
     expect(years.get(2023)!.carried).toBeNull();
     expect(years.get(2026)!.carried).toEqual({ cash: 300, bank: 0, paypal: 0 });
     expect(years.get(2026)!.opening).toEqual({ cash: 50, bank: 0, paypal: 0 });
@@ -104,17 +108,47 @@ describe("balancesAt", () => {
   const openings: Opening[] = [{ year: 2026, account: "bank", cents: 5_000 }];
 
   it("is what the accounts held at the end of the day, movements of that day included", () => {
-    expect(balancesAt(entries, openings, "2026-01-04")).toEqual({ cash: 0, bank: 5_000, paypal: 0 });
-    expect(balancesAt(entries, openings, "2026-03-01")).toEqual({ cash: 50, bank: 5_700, paypal: 0 });
-    expect(balancesAt(entries, openings, "2030-01-01")).toEqual({ cash: 50, bank: 5_700, paypal: 0 });
+    expect(balancesAt(entries, openings, "2026-01-04", ACCOUNTS)).toEqual({ cash: 0, bank: 5_000, paypal: 0 });
+    expect(balancesAt(entries, openings, "2026-03-01", ACCOUNTS)).toEqual({ cash: 50, bank: 5_700, paypal: 0 });
+    expect(balancesAt(entries, openings, "2030-01-01", ACCOUNTS)).toEqual({ cash: 50, bank: 5_700, paypal: 0 });
   });
 
   it("is null when the register cannot say, so a BANK written by hand stays in charge: before its first opening balance, or with none", () => {
-    expect(balancesAt(entries, openings, "2025-12-31")).toBeNull();
-    expect(balancesAt([], [], "2026-01-01")).toBeNull();
-    expect(balancesAt(entries, [], "2026-06-01")).toBeNull(); // movements with no opening balance are not a balance
-    expect(balancesAt([entry("2025-05-18", "bank", -999), ...entries], openings, "2025-12-31")).toBeNull(); // a stray movement of the year before
-    expect(balancesAt([], openings, "2026-01-01")).toEqual({ cash: 0, bank: 5_000, paypal: 0 });
+    expect(balancesAt(entries, openings, "2025-12-31", ACCOUNTS)).toBeNull();
+    expect(balancesAt([], [], "2026-01-01", ACCOUNTS)).toBeNull();
+    expect(balancesAt(entries, [], "2026-06-01", ACCOUNTS)).toBeNull(); // movements with no opening balance are not a balance
+    expect(balancesAt([entry("2025-05-18", "bank", -999), ...entries], openings, "2025-12-31", ACCOUNTS)).toBeNull(); // a stray movement of the year before
+    expect(balancesAt([], openings, "2026-01-01", ACCOUNTS)).toEqual({ cash: 0, bank: 5_000, paypal: 0 });
+  });
+});
+
+describe("an account added to the register (docs/registro-di-cassa.md, §4.1)", () => {
+  const FOUR = [...ACCOUNTS, "satispay"];
+  const entries = [entry("2025-03-01", "bank", 1_000), entry("2026-02-01", "satispay", 400), entry("2026-02-02", "bank", -100)];
+  const openings: Opening[] = [{ year: 2025, account: "bank", cents: 2_000 }, { year: 2026, account: "satispay", cents: 50 }];
+
+  it("is in every balance, with 0 while it has nothing, and does not change the others", () => {
+    const { years, rows } = registerTimeline(entries, openings, FOUR);
+    expect(years.get(2025)!.closing).toEqual({ cash: 0, bank: 3_000, paypal: 0, satispay: 0 });
+    // its opening typed for a year halfway through the history, the others carry over
+    expect(years.get(2026)!.opening).toEqual({ cash: 0, bank: 3_000, paypal: 0, satispay: 50 });
+    expect(rows.at(-1)!.balances).toEqual({ cash: 0, bank: 2_900, paypal: 0, satispay: 450 });
+    const three = registerTimeline(entries.filter((e) => e.account !== "satispay"), openings.filter((o) => o.account !== "satispay"), ACCOUNTS);
+    expect(three.years.get(2026)!.closing).toEqual({ cash: 0, bank: 2_900, paypal: 0 });
+  });
+
+  it("counts in the total only when it is one of the accounts that count", () => {
+    const last = registerTimeline(entries, openings, FOUR).rows.at(-1)!.balances;
+    expect(totalOf(last, COUNTED)).toBe(2_900);
+    expect(totalOf(last, [...COUNTED, "satispay"])).toBe(3_350);
+    expect(totalOf(last, [])).toBe(0);
+  });
+
+  it("starts the windows and the days with no movement at 0 too", () => {
+    const timeline = registerTimeline(entries, openings, FOUR);
+    expect(registerWindow(timeline, "2024-09-01", "2025-02-28").opening).toEqual({ cash: 0, bank: 0, paypal: 0, satispay: 0 });
+    expect(balancesAt(entries, openings, "2025-12-31", FOUR)).toEqual({ cash: 0, bank: 3_000, paypal: 0, satispay: 0 });
+    expect(balancesAt(entries, [], "2026-06-01", FOUR)).toBeNull();
   });
 });
 

@@ -1,10 +1,9 @@
 import type { CellValue, Workbook, Worksheet } from "exceljs";
-import type { CashAccount } from "./types";
 
 // Reading the sheet of the treasury ("2026_Registro cassa.xlsx") in the browser: what the rows of its
 // sheet "movimenti cassa e banca" say, as plain data for the API. Formulas are not followed (the
-// balances are worked out again by the site); their saved results are only used to check them.
-// docs/registro-di-cassa.md
+// balances are worked out again by the site); their saved results are only used to check them. An account is named by the title above
+// its columns, as written: the API finds the account of the register by it. docs/registro-di-cassa.md
 
 export interface SheetRow {
   /** The row of the sheet, to say where a problem is. */
@@ -14,7 +13,8 @@ export interface SheetRow {
   category: string | null;
   method: string | null;
   invoiceChecked: boolean;
-  account: CashAccount;
+  /** The title above the columns of its account ("Cassa contanti"). */
+  account: string;
   /** Positive for money in, negative for money out. */
   cents: number;
 }
@@ -26,7 +26,8 @@ export interface SheetProblem {
 
 /** The first row where the balance saved in the sheet is not the one its own movements give. */
 export interface BalanceMismatch {
-  account: CashAccount;
+  /** The title of the account. */
+  account: string;
   row: number;
   sheetCents: number;
   computedCents: number;
@@ -34,8 +35,8 @@ export interface BalanceMismatch {
 
 export interface SheetRead {
   sheetName: string;
-  /** The row of the opening balances ("saldo al 01/01/2025"). */
-  opening: { label: string | null; cents: Record<CashAccount, number> } | null;
+  /** The row of the opening balances ("saldo al 01/01/2025"), by the title of each account. */
+  opening: { label: string | null; cents: Record<string, number> } | null;
   rows: SheetRow[];
   /** Rows that were read but cannot be a movement; they are left out. */
   problems: SheetProblem[];
@@ -47,7 +48,6 @@ export interface SheetRead {
 }
 
 export const REGISTER_SHEET = "movimenti cassa e banca";
-const ACCOUNTS_IN_ORDER: CashAccount[] = ["cash", "bank", "paypal"];
 
 type Plain = string | number | boolean | Date | null;
 
@@ -81,6 +81,16 @@ export function centsOf(value: number): number | null {
   return Math.abs(value * 100 - cents) < 1e-6 ? cents : null;
 }
 
+/** The columns Entrate, Uscite and Progressivo of an account, under its title. */
+interface AccountColumns {
+  title: string | null;
+  in: number;
+  out: number;
+  balance: number;
+  /** Why its movements are not loaded: it has no title, or the same title as other columns. Never an account by position. */
+  problem: string | null;
+}
+
 interface Columns {
   header: number;
   on: number;
@@ -89,7 +99,7 @@ interface Columns {
   method: number;
   invoice: number;
   last: number;
-  accounts: { account: CashAccount; in: number; out: number; balance: number }[];
+  accounts: AccountColumns[];
 }
 
 /** The columns by their headings (Data, Descrizione, Voce... and the Entrate / Uscite / Progressivo of each account). */
@@ -104,11 +114,11 @@ function findColumns(sheet: Worksheet): Columns | null {
     const on = at("data");
     const description = at("descrizione");
     if (on === undefined || description === undefined) continue;
-    const groups = [...headings.entries()].filter(([, h]) => h === "entrate").map(([c]) => c);
-    const label = (c: number): CashAccount | undefined => {
-      const above = key(plain(sheet.getRow(r - 1).getCell(c).value));
-      return above.includes("cassa") ? "cash" : above.includes("banca") ? "bank" : above.includes("paypal") ? "paypal" : undefined;
-    };
+    // each account: Entrate, Uscite and Progressivo under the title written above them
+    const groups = [...headings.entries()].filter(([, h]) => h === "entrate").map(([c]) => ({ c, title: text(plain(sheet.getRow(r - 1).getCell(c).value)) || null }));
+    const twice = (title: string) => groups.filter((g) => g.title !== null && key(g.title) === key(title)).length > 1;
+    const problemOf = (c: number, title: string | null) =>
+      title === null ? `The columns Entrate, Uscite and Progressivo at column ${c} have no account written above them` : twice(title) ? `Two accounts are called «${title}»` : null;
     return {
       header: r,
       on,
@@ -117,7 +127,7 @@ function findColumns(sheet: Worksheet): Columns | null {
       method: at("metodo di pagamento") ?? 0,
       invoice: at("check fattura") ?? 0,
       last: Math.max(...headings.keys()),
-      accounts: groups.map((c, i) => ({ account: label(c) ?? ACCOUNTS_IN_ORDER[i] ?? "paypal", in: c, out: c + 1, balance: c + 2 })),
+      accounts: groups.map(({ c, title }) => ({ title, in: c, out: c + 1, balance: c + 2, problem: problemOf(c, title) })),
     };
   }
   return null;
@@ -128,7 +138,10 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
   const cols = findColumns(sheet);
   if (!cols) return null;
   const read: SheetRead = { sheetName: sheet.name, opening: null, rows: [], problems: [], mismatches: [], emptyRows: 0, notes: [] };
-  const running: Record<CashAccount, number> = { cash: 0, bank: 0, paypal: 0 };
+  // an account without a title, or with the title of another, is told once: its movements are not loaded
+  for (const a of cols.accounts) if (a.problem) read.problems.push({ row: cols.header - 1, message: `${a.problem}: their movements are not loaded` });
+  const good = cols.accounts.filter((a): a is AccountColumns & { title: string } => a.problem === null);
+  const running: Record<string, number> = Object.fromEntries(good.map((a) => [a.title, 0]));
 
   for (let r = cols.header + 1; r <= sheet.rowCount; r++) {
     const line = sheet.getRow(r);
@@ -141,15 +154,15 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
 
     const on = dayOf(value(r, cols.on));
     const description = text(value(r, cols.description));
-    const amounts = cols.accounts.map((a) => ({ ...a, in: value(r, a.in), out: value(r, a.out) }));
+    const amounts = cols.accounts.map((a) => ({ columns: a, in: value(r, a.in), out: value(r, a.out) }));
     const hasAmount = amounts.some((a) => [a.in, a.out].some((v) => v !== null && text(v) !== ""));
     const category = text(value(r, cols.category));
 
     if (on === null && /^saldo/i.test(description) && read.opening === null) {
-      const cents = { cash: 0, bank: 0, paypal: 0 };
-      for (const a of cols.accounts) {
+      const cents: Record<string, number> = {};
+      for (const a of good) {
         const saved = value(r, a.balance);
-        cents[a.account] = typeof saved === "number" ? (centsOf(saved) ?? 0) : 0;
+        cents[a.title] = typeof saved === "number" ? (centsOf(saved) ?? 0) : 0;
       }
       read.opening = { label: description, cents };
       Object.assign(running, cents);
@@ -165,17 +178,17 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
       continue;
     }
 
-    const used: { account: CashAccount; cents: number }[] = [];
+    const used: { columns: AccountColumns; cents: number }[] = [];
     let unreadable = false;
     for (const a of amounts) {
       for (const [side, v] of [["in", a.in], ["out", a.out]] as const) {
         if (v === null || text(v) === "") continue;
         const cents = typeof v === "number" ? centsOf(v) : null;
         if (cents === null) {
-          problem(`The ${side === "in" ? "Entrate" : "Uscite"} of ${a.account} is not a number with at most two decimals`);
+          problem(`The ${side === "in" ? "Entrate" : "Uscite"} of ${a.columns.title ?? `column ${a.columns.in}`} is not a number with at most two decimals`);
           unreadable = true;
         } else if (cents !== 0) {
-          used.push({ account: a.account, cents: side === "in" ? cents : -cents });
+          used.push({ columns: a.columns, cents: side === "in" ? cents : -cents });
         }
       }
     }
@@ -189,8 +202,13 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
       continue;
     }
 
-    const { account, cents } = used[0]!;
-    running[account] += cents;
+    const { columns, cents } = used[0]!;
+    if (columns.problem !== null || columns.title === null) {
+      problem(`The movement is in columns without an account of their own (${columns.problem})`);
+      continue;
+    }
+    const account = columns.title;
+    running[account] = (running[account] ?? 0) + cents;
     read.rows.push({
       row: r,
       on,
@@ -202,11 +220,12 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
       cents,
     });
     // the balance the sheet saved against the one its own movements give, the first time they part
-    for (const a of cols.accounts) {
+    for (const a of good) {
       const saved = value(r, a.balance);
-      if (typeof saved !== "number" || read.mismatches.some((m) => m.account === a.account)) continue;
+      if (typeof saved !== "number" || read.mismatches.some((m) => m.account === a.title)) continue;
       const sheetCents = centsOf(saved);
-      if (sheetCents !== null && sheetCents !== running[a.account]) read.mismatches.push({ account: a.account, row: r, sheetCents, computedCents: running[a.account] });
+      const computed = running[a.title] ?? 0;
+      if (sheetCents !== null && sheetCents !== computed) read.mismatches.push({ account: a.title, row: r, sheetCents, computedCents: computed });
     }
   }
   return read;

@@ -1,11 +1,12 @@
-import { CASH_ACCOUNTS, CASH_SCOPES } from "@erp/calc";
+import { CASH_SCOPES } from "@erp/calc";
 import { z } from "zod";
 import { decimal, id, isoDate, LIMITS, longText, shortText } from "../../core/validation";
 
 // Input shapes of the register endpoints (docs/registro-di-cassa.md). An amount is always typed
 // positive; `direction` says whether the money comes in or goes out.
 
-const account = z.enum(CASH_ACCOUNTS);
+/** The key of an account ("cash", "bank"…): the services check that it exists (accounts.service.ts). */
+const account = shortText(40);
 const direction = z.enum(["in", "out"]);
 const amount = decimal(2, LIMITS.money).refine((value) => Number(value) > 0, "The amount must be above zero");
 const text = longText.pipe(z.string().max(500));
@@ -38,8 +39,7 @@ export const updateEntryInput = z
   .partial();
 export type UpdateEntryInput = z.infer<typeof updateEntryInput>;
 
-/** An opening balance can be negative; no amount removes it (the year then starts from the year before). */
-/** An amount of money as typed for a balance: at most 2 decimals, signed. */
+/** An amount of money as typed for a balance: at most 2 decimals, signed. An opening balance can be negative. */
 const balanceAmount = z
   .union([z.string().max(20), z.number()])
   .transform(String)
@@ -55,13 +55,15 @@ export const registerQuery = z
   .refine((q) => q.by === "year" || q.year === undefined, { message: "A season is the one chosen in the site: it takes no year", path: ["year"] });
 
 /** A year added to the register, with the balances of its 1 January for the accounts that have one (the others carry over). */
-export const yearInput = z.object({ year: registerYear, openings: z.object({ cash: balanceAmount, bank: balanceAmount, paypal: balanceAmount }).partial().optional() });
+export const yearInput = z.object({ year: registerYear, openings: z.record(account, balanceAmount).optional() });
 export const yearParam = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
 export const entryParam = z.object({ id });
 export const listInput = z.object({ name: shortText(100), sponsorship: z.boolean().optional(), scope: z.enum(CASH_SCOPES).optional() });
 export const updateListInput = z.object({ name: shortText(100), sponsorship: z.boolean(), scope: z.enum(CASH_SCOPES) }).partial();
 export const orderInput = z.object({ ids: z.array(id).max(500) });
+export const accountInput = z.object({ name: shortText(40), inTotal: z.boolean().optional() });
+export const updateAccountInput = z.object({ name: shortText(40), inTotal: z.boolean(), closed: z.boolean() }).partial();
 
 // --- the import of the sheet of the treasury ----------------------------------------------------------
 // The browser reads the .xlsx and sends the rows it found; the API never opens the file.
@@ -73,15 +75,13 @@ const sheetRow = z.object({
   category: z.string().max(200).nullable(),
   method: z.string().max(100).nullable(),
   invoiceChecked: z.boolean(),
-  account,
+  /** The title of the columns of its account in the sheet ("Cassa contanti"): the API finds the account by it. */
+  account: z.string().max(200),
   cents: z.number().int().refine((n) => n !== 0 && Math.abs(n) <= LIMITS.money * 100, "The amount is out of range"),
 });
 
-const openingCents = z.object({
-  cash: z.number().int().min(-LIMITS.money * 100).max(LIMITS.money * 100),
-  bank: z.number().int().min(-LIMITS.money * 100).max(LIMITS.money * 100),
-  paypal: z.number().int().min(-LIMITS.money * 100).max(LIMITS.money * 100),
-});
+/** The opening balance of each account of the sheet, by the title of its columns. */
+const openingCents = z.record(z.string().max(200), z.number().int().min(-LIMITS.money * 100).max(LIMITS.money * 100));
 
 export const sheetInput = z.object({
   sheetName: z.string().max(200),
@@ -99,6 +99,8 @@ const importOptions = z.object({
    * own year, `year` counts them in the year of the sheet (the same day and month).
    */
   outside: z.enum(["skip", "own", "year"]).default("skip"),
+  /** For a title of the sheet that is no account of the register: the key of the account it is, or "new" to create it. */
+  accountMap: z.record(z.string().max(200), z.string().max(40)).default({}),
 });
 export const previewInput = sheetInput.and(importOptions);
 

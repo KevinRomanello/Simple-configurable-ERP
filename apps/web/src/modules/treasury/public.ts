@@ -4,6 +4,8 @@ import { treasuryApi } from "./api";
 
 export { registerRowActions, registerSettings } from "./slots";
 export type { CashAccount, CashEntryRow } from "./types";
+/** The accounts a payment or a receipt can go on, with their colours, and the one it starts on (the newest movement's of that kind). */
+export { useAccountChoices } from "./accounts";
 
 /** The lists of the register that a payment or a receipt chooses from: the Voci and the payment methods. */
 export const registerLists = { voci: treasuryApi.cashCategories, methods: treasuryApi.cashMethods };

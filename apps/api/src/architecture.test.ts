@@ -157,7 +157,7 @@ const PUBLIC_NAMES: Record<string, string[]> = {
     "MovementFact", "MovementTie", "ReceiptOfPurchaseInput", "StatsBudget", "assertCanManageInventory", "buildNeedsProject", "checkReceipt", "itemIdentities", "keepMakeProject", "keepMovementProject", "knownProjects", "lineCarsOfReceipts", "makeProjects", "movementTies", "movementsByIds", "receiptOfPurchaseInput", "receiveIn", "statsBudget",
   ],
   "modules/treasury/treasury.public": [
-    "CreateEntryInput", "DayRange", "EntryFact", "EntryLink", "OutsideFact", "assertCanManageCash", "assertListed", "deleteEntryIn", "entriesByIds", "entryChanging", "entryLinks", "getStatementLayout", "insertEntry", "lastPaymentMethodId", "moneyInBetween", "outsideBetween", "paymentsBetween", "registerBalanceAt", "sponsorshipMoneyBetween",
+    "CreateEntryInput", "DayRange", "EntryFact", "EntryLink", "OutsideFact", "assertCanManageCash", "assertListed", "deleteEntryIn", "entriesByIds", "entryChanging", "entryLinks", "getStatementLayout", "insertEntry", "lastPaymentMethodId", "moneyInBetween", "outsideBetween", "paymentsBetween", "registerTotalAt", "sponsorshipMoneyBetween",
   ],
   "platform/platform.public": [
     "AuditRow", "BridgeInfo", "LABEL_COLORS", "LabelColor", "LabelKind", "ModuleInfo", "PermissionRule", "UndoRow", "UndoRule", "UsageKind", "UsageRow", "UsageSubject", "UserFlag", "auditLabels", "auditNumber", "auditText", "bridgeInfo", "can", "categoryCreated", "currentActive", "declaredFlags", "everyFlag", "labelKinds", "lookupRenamed", "moduleInfo", "permissionRules", "seasonCreated", "totalUse", "undoIds", "undoNeeds", "undoRules", "usageOf", "usedBy", "userFlags",

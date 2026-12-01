@@ -337,6 +337,13 @@
       "when": 1796121924517,
       "tag": "0047_cash_years",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796124992851,
+      "tag": "0048_cash_accounts",
+      "breakpoints": true
     }
   ]
 }

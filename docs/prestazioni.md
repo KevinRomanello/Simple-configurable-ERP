@@ -31,7 +31,7 @@ docker compose exec api sh -c "cd /app/apps/api && BENCH=1 npx vitest run test/p
 
 **Cosa non misura:** più richieste insieme, la rete e il browser (la tabella e i grafici del sito: §7).
 
-## 3. I numeri di riferimento (baseline di fine G5, 27 novembre 2026; rinnovate solo le righe la cui risposta è cambiata apposta: `core: settings` in G6, `me` in G8, `me`, TO PAY e le righe da pagare nella fase D, `treasury: register` e `treasury: financial statement` con gli anni e i periodi del registro)
+## 3. I numeri di riferimento (baseline di fine G5, 27 novembre 2026; rinnovate solo le righe la cui risposta è cambiata apposta: `core: settings` in G6, `me` in G8, `me`, TO PAY e le righe da pagare nella fase D, `treasury: register` e `treasury: financial statement` con gli anni e i periodi del registro, di nuovo `treasury: register` con i conti come lista)
 
 Rispetto alla baseline di fine G4: **tutte le risposte identiche** tranne `core: settings`, che dalla tappa 2 di G5 non ha più unità, posti e campi (stanno nella pagina nuova `inventory: lists of Settings`); le pagine dentro il ±10% (la corsa salvata: lo snapshot +1% e -1%, PENDING -4% e +1%, l'elenco degli articoli +4% e +4%). Le pagine `core: units` e `core: places` si chiamano ora `inventory: units` e `inventory: places` (sono dell'inventario, a `/api/inventory/units` e `/locations`), e PENDING si misura a `/api/inventory-budget/pending`. Prima di G1 le pagine del budget, del registro e dell'inventario erano queste stesse, dentro il rumore.
 
@@ -62,7 +62,7 @@ Millisecondi, mediana di 15 richieste, su questo computer (Docker su Mac). **I n
 | budget: analysis of the suppliers | 35.42 | 48.63 | 68 | 152.91 | 183.65 | 69 |
 | budget: items view | 28.29 | 29.5 | 265 | 119.15 | 140.88 | 999 |
 | budget: inflows | 6.07 | 6.69 | 8 | 25.38 | 26.11 | 8 |
-| treasury: register | 7.5 | 8.13 | 351 | 34.36 | 48.75 | 1783 |
+| treasury: register | 8.04 | 8.9 | 352 | 37.09 | 49.18 | 1784 |
 | treasury: financial statement | 5.07 | 5.53 | 9 | 26.25 | 28.11 | 9 |
 | treasury×budget: TO PAY | 27.97 | 39.59 | 223 | 118.69 | 141.69 | 1257 |
 | treasury×budget: payments to tie | 1.21 | 1.33 | 4 | 2.37 | 2.6 | 20 |
@@ -105,6 +105,7 @@ Millisecondi, mediana di 15 richieste, su questo computer (Docker su Mac). **I n
 - **Fase D, tappa 1 (gli ordini nel server):** TO PAY e le righe da pagare portano l'ordine di ogni riga, e TO PAY anche se la persona può raggrupparla e gli ordini della stagione (due letture piccole in più, limitate alle stagioni mostrate). Cambiano apposta le risposte di `me` (due permessi nuovi), di TO PAY e delle righe da pagare: rinnovate solo quelle tre righe della baseline (la taglia grande misurata da sola, a computer più tranquillo). Con il controllo «può raggruppare» fatto una volta per area, TO PAY è a −4%…+9% e le righe da pagare a −1%…+6% nelle corse complete; le altre 63 risposte identiche. **Da sapere:** lanciare una taglia sola (`BENCH_SCALES=stress`) dà «DIFFERENT ANSWER» sulle risposte con gli id (lo snapshot, i fondi, il foglio di un'area), perché i dati di prova nascono con id diversi: le risposte si confrontano solo con le due taglie in fila, come è registrata la baseline.
 
 - **Dopo le fasi D e F** (30 novembre 2026, tre corse): tutte le risposte identiche alla baseline; alla taglia reale le pagine pesanti fra 28 e 37 ms (−8%…+10%). Nelle prime due corse CASH REGISTER era a +29% e +18% (9,7 e 8,9 ms contro 7,5): alla terza, a computer più libero, è a **8,0 ms (+6%)**. Era rumore, non c'è niente da correggere.
+- **I conti come lista** (1 dicembre 2026, [registro-di-cassa.md](registro-di-cassa.md), §4 «I conti»): il registro legge anche i conti (una query piccola, in parallelo alle altre) e la risposta dice `accounts`: «DIFFERENT ANSWER» solo per `treasury: register` alle due taglie, voluto, e rinnovate a mano solo quelle due righe; tutte le altre 50 risposte identiche, tempi nel rumore (`treasury: register` +2% e +1%, TO PAY −4% e +1%). Il BANK fa una query in più (i conti) a ogni lettura dello snapshot: non si vede.
 - **I salvataggi** (taglia reale, stessa corsa): una casella del registro **1,2 ms**, un movimento nuovo **0,9 ms**, una casella del budget **1,2 ms**, storico e numero per Ctrl+Z compresi. Il server non è ciò che si sente quando si modifica una riga.
 
 ## 5. La regola per i passi della fase G

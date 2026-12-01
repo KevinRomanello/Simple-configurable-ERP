@@ -1,11 +1,11 @@
-import { CASH_ACCOUNTS } from "@erp/calc";
 import { z } from "zod";
 import { decimal, id, isoDate, LIMITS, longText, shortText } from "../../core/validation";
 
 // Input shapes of the bridge endpoints: what pays the lines of the budget, what receives an inflow, and the Voce of a category. An amount is
 // always typed positive (the register's own forms say the same: modules/treasury/cash.schema.ts).
 
-const account = z.enum(CASH_ACCOUNTS);
+/** The key of an account of the register: the register checks it when it adds the movement. */
+const account = shortText(40);
 const amount = decimal(2, LIMITS.money).refine((value) => Number(value) > 0, "The amount must be above zero");
 const text = longText.pipe(z.string().max(500));
 

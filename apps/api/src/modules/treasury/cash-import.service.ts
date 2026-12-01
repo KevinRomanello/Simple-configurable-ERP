@@ -1,6 +1,6 @@
 import {
   matchRegister, normalizeText, registerTimeline, zeroBalances,
-  type Balances, type CashAccount, type Changed, type SheetEntry, type SiteEntry,
+  type Balances, type Changed, type SheetEntry, type SiteEntry,
 } from "@erp/calc";
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { invalid } from "../../core/errors";
@@ -8,7 +8,9 @@ import { fromCents, toCents } from "../../core/money";
 import { runWrite, type Tx } from "../../core/tx";
 import { db } from "../../db/client";
 import { cashCategory, cashEntry, cashMethod, cashOpening } from "../../db/schema/treasury";
-import { loadRegister, assertCanManageCash } from "./cash.service";
+import { loadAccounts, type Account } from "./accounts.service";
+import { insertAccount } from "./cash-lists.service";
+import { loadRegister, assertCanManageCash, timelineOf } from "./cash.service";
 import type { ApplyInput, SheetInput, SheetRowInput } from "./cash.schema";
 
 // Loading the sheet of the treasury into the register (docs/registro-di-cassa.md, "L'import"):
@@ -71,37 +73,87 @@ function unknownNames(names: (string | null)[], known: string[]): { name: string
 }
 
 /** What the sheet would give, year by year, with the balances worked out from its own rows. */
-function sheetBalances(input: SheetInput, rows: SheetRowInput[], year: number): Balances {
-  const opening = input.opening?.cents ?? zeroBalances();
+function sheetBalances(input: SheetInput, rows: SheetRowInput[], year: number, accounts: string[]): Balances {
+  const opening = { ...zeroBalances(accounts), ...input.opening?.cents };
   const entries = rows.map((r) => ({ id: r.row, on: r.on, description: "", categoryId: null, methodId: null, account: r.account, cents: r.cents, invoiceChecked: false, sponsorship: false }));
-  const { years } = registerTimeline(entries, (Object.keys(opening) as CashAccount[]).map((account) => ({ year, account, cents: opening[account] })));
+  const { years } = registerTimeline(entries, Object.entries(opening).map(([account, cents]) => ({ year, account, cents })), accounts);
   return years.get(year)?.closing ?? opening;
 }
 
+// --- the accounts of the sheet: the sheet names them by the title above their columns ---------------------------------------------
+
+/** The account a title of the sheet names: the one with that name, else the only one whose name is in it ("Cassa contanti" is CASSA). */
+function accountNamed(title: string, accounts: Account[]): Account | undefined {
+  const written = normalizeText(title);
+  const inside = accounts.filter((a) => written.includes(normalizeText(a.name)));
+  return accounts.find((a) => normalizeText(a.name) === written) ?? (inside.length === 1 ? inside[0] : undefined);
+}
+
+/** Every title of the sheet: the ones of its movements and of its opening balances. */
+const titlesOf = (input: SheetInput) => [...new Set([...input.rows.map((r) => r.account), ...Object.keys(input.opening?.cents ?? {})])];
+
+/**
+ * The key of the account of each title: by its name, or as the person chose for a title that is no account (the key of one, or "new" to
+ * create it); null while it is neither.
+ */
+function accountKeys(input: SheetInput, accounts: Account[], chosen: Record<string, string>): Map<string, string | null> {
+  return new Map(
+    titlesOf(input).map((title) => {
+      const pick = chosen[title];
+      return [title, accountNamed(title, accounts)?.key ?? (pick === "new" || accounts.some((a) => a.key === pick) ? pick! : null)];
+    }),
+  );
+}
+
+/** The sheet with the key of an account in place of each title; `keyOf` says which. Two titles of one account add up their openings. */
+function withKeys(input: SheetInput, keyOf: (title: string) => string): SheetInput {
+  const opening: Record<string, number> = {};
+  for (const [title, cents] of Object.entries(input.opening?.cents ?? {})) opening[keyOf(title)] = (opening[keyOf(title)] ?? 0) + cents;
+  return { ...input, rows: input.rows.map((r) => ({ ...r, account: keyOf(r.account) })), opening: input.opening && { ...input.opening, cents: opening } };
+}
+
+/** A title of the sheet that is not an account yet stands for itself in the check (a key never has a colon). */
+const placeholder = (title: string) => `new:${title}`;
+
 /** The check: what is in the sheet against what is in the register, saving nothing. */
-export async function previewImport(input: SheetInput, options: { year?: number; outside: Outside }) {
+export async function previewImport(sheet: SheetInput, options: { year?: number; outside: Outside; accountMap: Record<string, string> }) {
   await assertCanManageCash();
-  const year = options.year ?? usualYear(input.rows);
-  const rows = rowsFor(input, year, options.outside);
-  const outside = input.rows.filter((r) => yearOf(r.on) !== year);
-  const outsideEffect = zeroBalances();
-  for (const r of outside) outsideEffect[r.account] += r.cents;
+  const year = options.year ?? usualYear(sheet.rows);
   const [site, categories, methods, register] = await Promise.all([
     siteEntries(db, year),
     db.select({ name: cashCategory.name, sponsorship: cashCategory.sponsorship }).from(cashCategory),
     db.select({ name: cashMethod.name }).from(cashMethod),
     loadRegister(),
   ]);
+  const keys = accountKeys(sheet, register.accounts, options.accountMap);
+  const keyOf = (title: string) => {
+    const key = keys.get(title);
+    return key && key !== "new" ? key : placeholder(title);
+  };
+  const input = withKeys(sheet, keyOf);
+  const rows = rowsFor(input, year, options.outside);
+  const outside = input.rows.filter((r) => yearOf(r.on) !== year);
+  // the columns of the check: the accounts of the register, then the titles of the sheet that are none of them
+  const columns = [
+    ...register.accounts.map((a) => ({ key: a.key, name: a.name })),
+    ...titlesOf(sheet).filter((t) => keyOf(t) === placeholder(t)).map((t) => ({ key: placeholder(t), name: t })),
+  ];
+  const outsideEffect = zeroBalances(columns.map((c) => c.key));
+  for (const r of outside) outsideEffect[r.account] = (outsideEffect[r.account] ?? 0) + r.cents;
   const match = matchRegister(rows.filter((r) => yearOf(r.on) === year).map(asSheetEntry), site);
   const byRow = new Map(rows.map((r) => [r.row, r]));
   const siteById = new Map(site.map((s) => [s.id, s]));
   const defaultSponsorship = new Set(categories.filter((c) => c.sponsorship).map((c) => normalizeText(c.name)));
   const years = new Map<number, number>();
   for (const r of input.rows) years.set(yearOf(r.on), (years.get(yearOf(r.on)) ?? 0) + 1);
-  const closing = registerTimeline(register.entries, register.openings).years.get(year)?.closing ?? zeroBalances();
+  const closing = { ...zeroBalances(columns.map((c) => c.key)), ...(timelineOf(register).years.get(year)?.closing ?? {}) };
+  const rowsOf = (title: string) => sheet.rows.filter((r) => r.account === title).length;
 
   return {
     year,
+    accounts: columns,
+    /** Titles of the sheet that are no account of the register by name: they are mapped to one, or created. */
+    unknownAccounts: titlesOf(sheet).filter((t) => !accountNamed(t, register.accounts)).map((name) => ({ name, rows: rowsOf(name) })),
     years: [...years.entries()].map(([y, n]) => ({ year: y, rows: n })).sort((a, b) => a.year - b.year),
     rows: { total: input.rows.length, used: rows.length, outsideYear: outside.length },
     outside: outside.slice(0, 50).map((r) => ({ row: r.row, on: r.on, description: r.description, account: r.account, cents: r.cents })),
@@ -117,7 +169,7 @@ export async function previewImport(input: SheetInput, options: { year?: number;
     unknownCategories: unknownNames(rows.map((r) => r.category), categories.map((c) => c.name)),
     unknownMethods: unknownNames(rows.map((r) => r.method), methods.map((m) => m.name)),
     sponsorshipAdded: match.added.filter((row) => byRow.get(row)!.cents > 0 && defaultSponsorship.has(normalizeText(byRow.get(row)!.category))).length,
-    balances: { sheet: sheetBalances(input, rows.filter((r) => yearOf(r.on) === year), year), site: closing },
+    balances: { sheet: sheetBalances(input, rows.filter((r) => yearOf(r.on) === year), year, columns.map((c) => c.key)), site: closing },
     hasOpening: input.opening !== null,
   };
 }
@@ -161,13 +213,14 @@ async function resolveNames(
  * with something written differently are changed only if asked. `replace`: the year's movements are
  * deleted and the sheet is loaded as it is, with its opening balances. One transaction either way.
  */
-export async function applyImport(input: ApplyInput) {
+export async function applyImport(sheet: ApplyInput) {
   const actor = await assertCanManageCash();
-  const year = input.year ?? usualYear(input.rows);
-  if (input.mode === "replace" && input.confirmYear !== year) throw invalid(`Type the year ${year} to confirm that its movements are replaced`);
-  const rows = rowsFor(input, year, input.outside);
+  const year = sheet.year ?? usualYear(sheet.rows);
+  if (sheet.mode === "replace" && sheet.confirmYear !== year) throw invalid(`Type the year ${year} to confirm that its movements are replaced`);
 
   return runWrite(actor, async (tx) => {
+    const input = { ...sheet, ...withKeys(sheet, await resolveAccounts(tx, sheet)) };
+    const rows = rowsFor(input, year, input.outside);
     const categories = await resolveNames(tx, cashCategory, rows.map((r) => r.category), input.categoryMap);
     const methods = await resolveNames(tx, cashMethod, rows.map((r) => r.method), input.methodMap);
     const values = (r: SheetRowInput) => ({
@@ -211,6 +264,19 @@ export async function applyImport(input: ApplyInput) {
   }, { undoable: false }); // an import is not undone with Ctrl+Z (docs/accesso-e-storico.md, §8.4): it is redone with the same file
 }
 
+/**
+ * The key of the account of each title of the sheet, creating the ones the person chose to create. Refused while a title is no account of
+ * the register and nothing was chosen for it: its movements would have nowhere to go. A closed account takes the movements of its sheet too.
+ */
+async function resolveAccounts(tx: Tx, sheet: ApplyInput): Promise<(title: string) => string> {
+  const keys = accountKeys(sheet, await loadAccounts(tx), sheet.accountMap);
+  for (const [title, key] of keys) {
+    if (key === null) throw invalid(`Choose the account of the columns "${title}" of the sheet: one of the register, or a new one`);
+    if (key === "new") keys.set(title, (await insertAccount(tx, { name: title.trim().slice(0, 40) })).key);
+  }
+  return (title) => keys.get(title)!;
+}
+
 /** Rows of other years, one year at a time against the register: which ones it does not have. */
 async function siteEntriesOf(tx: Tx, rows: SheetRowInput[]): Promise<Map<number, SiteEntry[]>> {
   const years = [...new Set(rows.map((r) => yearOf(r.on)))];
@@ -240,12 +306,12 @@ async function updateChanged(
 async function setOpenings(tx: Tx, year: number, cents: Balances, overwrite: boolean): Promise<number> {
   const existing = new Set((await tx.select({ account: cashOpening.account }).from(cashOpening).where(eq(cashOpening.year, year))).map((o) => o.account));
   let written = 0;
-  for (const account of Object.keys(cents) as CashAccount[]) {
+  for (const account of Object.keys(cents)) {
     if (!overwrite && existing.has(account)) continue;
     await tx
       .insert(cashOpening)
-      .values({ year, account, amount: fromCents(cents[account]) })
-      .onConflictDoUpdate({ target: [cashOpening.year, cashOpening.account], set: { amount: fromCents(cents[account]) } });
+      .values({ year, account, amount: fromCents(cents[account]!) })
+      .onConflictDoUpdate({ target: [cashOpening.year, cashOpening.account], set: { amount: fromCents(cents[account]!) } });
     written += 1;
   }
   return written;

@@ -1,6 +1,6 @@
 // The register of the team's money (docs/registro-di-cassa.md): the movements, their Voci and methods, and the balances of the year's start.
 
-import { CASH_ACCOUNTS, type CashScope } from "@erp/calc";
+import type { CashScope } from "@erp/calc";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -9,7 +9,6 @@ import {
   index,
   integer,
   numeric,
-  pgEnum,
   pgTable,
   text,
   unique,
@@ -17,10 +16,26 @@ import {
 } from "drizzle-orm/pg-core";
 import { id } from "./columns";
 
-/** The three places the team's money is kept: the cash box, the bank account, the Paypal account. */
-export const cashAccountEnum = pgEnum("cash_account", CASH_ACCOUNTS);
-
 // --- the register of the team's money (docs/registro-di-cassa.md) -------------------------------
+
+/**
+ * The places the team's money is kept (the cash box, the bank account, Paypal…): a list of Settings. `key` is what the movements and the
+ * openings hold and never changes, the name does. A closed account is not offered any more; its movements stay.
+ */
+export const cashAccount = pgTable(
+  "cash_account",
+  {
+    id: id(),
+    key: text().notNull().unique(),
+    name: text().notNull(),
+    position: integer().notNull(),
+    /** It is part of the total of the register and of the BANK of CASH FLOW. */
+    inTotal: boolean().notNull().default(true),
+    /** Not offered any more: its movements stay. */
+    closed: boolean().notNull().default(false),
+  },
+  (t) => [uniqueIndex("cash_account_name_uq").on(sql`lower(${t.name})`)],
+);
 
 /** The "Voce" of a movement ("2.1 da soci e tesserati"): the lists live in Settings. */
 export const cashCategory = pgTable(
@@ -65,7 +80,9 @@ export const cashEntry = pgTable(
     categoryId: integer().references(() => cashCategory.id),
     methodId: integer().references(() => cashMethod.id),
     /** Where the money moved; the method says how it was paid (a Paypal payment can leave the bank account). */
-    account: cashAccountEnum().notNull(),
+    account: text()
+      .notNull()
+      .references(() => cashAccount.key),
     amount: numeric({ precision: 14, scale: 2 }).notNull(),
     /** The "Check fattura" box of the sheet. */
     invoiceChecked: boolean().notNull().default(false),
@@ -87,7 +104,9 @@ export const cashOpening = pgTable(
   {
     id: id(),
     year: integer().notNull(),
-    account: cashAccountEnum().notNull(),
+    account: text()
+      .notNull()
+      .references(() => cashAccount.key),
     amount: numeric({ precision: 14, scale: 2 }).notNull(),
   },
   (t) => [unique("cash_opening_year_account_uq").on(t.year, t.account)],

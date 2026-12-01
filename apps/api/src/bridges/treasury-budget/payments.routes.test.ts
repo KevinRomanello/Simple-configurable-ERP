@@ -449,3 +449,44 @@ describe("the addresses", () => {
     expect((await api.get("/api/treasury-budget/category-voci")).status).toBe(200);
   });
 });
+
+describe("an account added in Settings (docs/registro-di-cassa.md, §4.1)", () => {
+  async function bought(item = "Sensor") {
+    const { id } = (await api.post("/api/budget/projects", { areaCode: "mt-dmt", name: "Steering" })).body;
+    const team = (await api.get("/api/budget/funds")).body.find((f: { kind: string }) => f.kind === "team");
+    const created = await api.post(`/api/budget/projects/${id}/lines`, {
+      item,
+      category: "Asset",
+      figures: { actual: { quantity: 1, unitNetCost: "100", sponsorType: "none", vatRate: 22, fundIds: [team.id], purchaseDate: later(-3) } },
+    });
+    return created.body.id as number;
+  }
+  const satispay = async () => (await api.post("/api/treasury/accounts", { name: "Satispay" })).body as { id: number; key: string };
+
+  it("pays a line and receives an inflow; a closed one does neither", async () => {
+    const account = await satispay();
+    const lineId = await bought();
+    const paid = await api.post("/api/treasury-budget/to-pay/pay", { on: today(), account: account.key, lines: [{ lineId, amount: "122" }] });
+    expect(paid.status).toBe(201);
+    expect(paid.body).toMatchObject({ account: "satispay", cents: -12_200 });
+    const gala = await inflow({ amount: "50", sponsorship: false });
+    expect((await api.post(`/api/treasury-budget/inflows/${gala.id}/receive`, { on: later(-1), account: account.key })).status).toBe(204);
+    expect((await register()).closing.satispay).toBe(-12_200 + 5_000);
+
+    await api.patch(`/api/treasury/accounts/${account.id}`, { closed: true });
+    const other = await bought("Wheel");
+    expect((await api.post("/api/treasury-budget/to-pay/pay", { on: today(), account: account.key, lines: [{ lineId: other, amount: "1" }] })).status).toBe(409);
+    const late = await inflow({ amount: "60", sponsorship: false, sourceName: "Late" });
+    expect((await api.post(`/api/treasury-budget/inflows/${late.id}/receive`, { on: later(-1), account: account.key })).status).toBe(409);
+    expect((await api.post(`/api/treasury-budget/inflows/${late.id}/receive`, { on: later(-1), account: "wallet" })).status).toBe(400);
+  });
+
+  it("is in the BANK of CASH FLOW while it counts in the total", async () => {
+    await openRegister();
+    const account = await satispay();
+    await entry({ account: account.key, amount: "40" });
+    expect((await cashFlow()).bank.amountCents).toBe(100_000 + 4_000);
+    expect((await api.patch(`/api/treasury/accounts/${account.id}`, { inTotal: false })).status).toBe(204);
+    expect((await cashFlow()).bank.amountCents).toBe(100_000);
+  });
+});

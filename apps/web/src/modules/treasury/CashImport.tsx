@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { treasuryApi } from "./api";
-import type { ApplyBody, CashAccount, CashListItem, ImportBody, ImportPreview, ImportResult } from "./types";
+import { useAccounts } from "./accounts";
+import type { ApplyBody, CashListItem, ImportBody, ImportPreview, ImportResult } from "./types";
 import { readRegisterFile, type SheetRead } from "./cashSheet";
 import { date, money } from "../../core/format";
 import { useAction } from "../../core/useAction";
@@ -10,7 +11,6 @@ import { Card, Cards, Field, Panel, Table, TableScroll } from "../../core/ui";
 // "Import from Excel": the sheet of the treasury is read in the browser, checked against the register
 // (nothing is saved), then added to it or put in its place. docs/registro-di-cassa.md, "L'import"
 
-const ACCOUNT_NAME: Record<CashAccount, string> = { cash: "Cassa", bank: "Banca", paypal: "Paypal" };
 const FIELD_NAME: Record<string, string> = { description: "the text", category: "the Voce", method: "the method", invoiceChecked: "the invoice box" };
 
 /** "1 movement", "2 movements". */
@@ -18,13 +18,37 @@ const many = (n: number, one: string, other = `${one}s`) => `${n} ${n === 1 ? on
 
 type Outside = ImportBody["outside"];
 
-const bodyOf = (read: SheetRead, year: number | undefined, outside: Outside): ImportBody => ({
+const bodyOf = (read: SheetRead, year: number | undefined, outside: Outside, accountMap: Record<string, string>): ImportBody => ({
   sheetName: read.sheetName,
   opening: read.opening,
   rows: read.rows,
   year,
   outside,
+  accountMap,
 });
+
+/**
+ * The accounts of the sheet that the register does not have by name: each is mapped to an account of the register, or created. Unlike a
+ * Voce, nothing is chosen by itself: the sheet cannot be applied until each one is.
+ */
+function UnknownAccounts({ items, map, onChange }: { items: { name: string; rows: number }[]; map: Record<string, string>; onChange: (name: string, value: string) => void }) {
+  const accounts = useAccounts();
+  if (items.length === 0) return null;
+  return (
+    <div className="stack tight">
+      <p><strong>Accounts</strong>: the register has no account called {items.length === 1 ? "like this column of the sheet" : "like these columns of the sheet"}. Choose which account {items.length === 1 ? "it is" : "each is"}, or create it:</p>
+      {items.map((item) => (
+        <Field key={item.name} label={`${item.name} (${many(item.rows, "movement")})`}>
+          <select className="input small" value={map[item.name] ?? ""} onChange={(e) => onChange(item.name, e.target.value)}>
+            <option value="">Choose…</option>
+            <option value="new">Create it: a new account «{item.name}»</option>
+            {accounts.map((a) => <option key={a.key} value={a.key}>{a.name}{a.closed ? " (closed)" : ""}</option>)}
+          </select>
+        </Field>
+      ))}
+    </div>
+  );
+}
 
 /** A Voce or a method the site does not have: created, or mapped to one it has. */
 function Unknown({ title, items, known, map, onChange }: {
@@ -62,15 +86,16 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
   const [confirm, setConfirm] = useState("");
   const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
   const [methodMap, setMethodMap] = useState<Record<string, string>>({});
+  const [accountMap, setAccountMap] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
 
-  const check = async (sheet: SheetRead, chosenYear: number | undefined, treatOutside: Outside) => {
+  const check = async (sheet: SheetRead, chosenYear: number | undefined, treatOutside: Outside, mapped = accountMap) => {
     setBusy(true);
     setError("");
     try {
-      const found = await treasuryApi.previewCashImport(bodyOf(sheet, chosenYear, treatOutside));
+      const found = await treasuryApi.previewCashImport(bodyOf(sheet, chosenYear, treatOutside, mapped));
       setPreview(found);
       setYear(found.year);
     } catch (problem) {
@@ -91,7 +116,8 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
       const sheet = await readRegisterFile(picked);
       setRead(sheet);
       setOutside("skip");
-      await check(sheet, undefined, "skip");
+      setAccountMap({});
+      await check(sheet, undefined, "skip", {});
     } catch (problem) {
       setRead(null);
       setError(problem instanceof Error ? problem.message : "The file could not be read");
@@ -103,7 +129,7 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
     Object.fromEntries(Object.entries(map).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
   const apply = async () => {
     if (!read || !preview) return;
-    const body: ApplyBody = { ...bodyOf(read, preview.year, outside), mode, confirmYear: mode === "replace" ? Number(confirm) : undefined, updateChanged, categoryMap: ids(categoryMap), methodMap: ids(methodMap) };
+    const body: ApplyBody = { ...bodyOf(read, preview.year, outside, accountMap), mode, confirmYear: mode === "replace" ? Number(confirm) : undefined, updateChanged, categoryMap: ids(categoryMap), methodMap: ids(methodMap) };
     if (await act(async () => setResult(await treasuryApi.applyCashImport(body)))) {
       setPreview(null);
       setRead(null);
@@ -111,7 +137,15 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
   };
 
   const siteRows = preview ? preview.same + preview.changedCount + preview.onlySite : 0;
-  const canApply = preview !== null && !busy && (mode === "add" ? preview.addedCount > 0 || (updateChanged && preview.changedCount > 0) : confirm === String(preview.year));
+  /** An account of the sheet is mapped, or created: the check is made again, as its movements may be in the register already. */
+  const mapAccount = (name: string, value: string) => {
+    const next = { ...accountMap, [name]: value };
+    setAccountMap(next);
+    if (read) void check(read, preview?.year, outside, next);
+  };
+  const nameOf = (key: string) => preview?.accounts.find((a) => a.key === key)?.name ?? key;
+  const unmapped = (preview?.unknownAccounts ?? []).filter((a) => !accountMap[a.name]);
+  const canApply = preview !== null && !busy && unmapped.length === 0 && (mode === "add" ? preview.addedCount > 0 || (updateChanged && preview.changedCount > 0) : confirm === String(preview.year));
 
   return (
     <Panel title="Import from Excel" actions={<Button small variant="ghost" onClick={onClose}>Close</Button>} help={<>
@@ -163,9 +197,9 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
                 <p>
                   <strong>{many(preview.rows.outsideYear, "movement is", "movements are")} dated in another year</strong> ({preview.years.filter((y) => y.year !== preview.year).map((y) => y.year).join(", ")}): probably a typo.
                 </p>
-                <ul>{preview.outside.slice(0, 8).map((o) => <li key={o.row}>Row {o.row}: {date(o.on)}, {o.description || "no text"}, {ACCOUNT_NAME[o.account]} {money(o.cents)}</li>)}</ul>
+                <ul>{preview.outside.slice(0, 8).map((o) => <li key={o.row}>Row {o.row}: {date(o.on)}, {o.description || "no text"}, {nameOf(o.account)} {money(o.cents)}</li>)}</ul>
                 <p>
-                  The sheet counts {preview.rows.outsideYear === 1 ? "it" : "them"} in its balances ({(Object.keys(ACCOUNT_NAME) as CashAccount[]).filter((a) => preview.outsideEffect[a] !== 0).map((a) => `${ACCOUNT_NAME[a]} ${money(preview.outsideEffect[a])}`).join(", ")}):
+                  The sheet counts {preview.rows.outsideYear === 1 ? "it" : "them"} in its balances ({preview.accounts.filter((a) => (preview.outsideEffect[a.key] ?? 0) !== 0).map((a) => `${a.name} ${money(preview.outsideEffect[a.key]!)}`).join(", ")}):
                   left out, the balances of the site part from the sheet's by that.
                 </p>
                 {(
@@ -183,11 +217,12 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
               </div>
             )}
             {preview.noCategory > 0 && <p><strong>{many(preview.noCategory, "movement has", "movements have")} no Voce</strong>: {preview.noCategory === 1 ? "it is" : "they are"} loaded without one.</p>}
+            <UnknownAccounts items={preview.unknownAccounts} map={accountMap} onChange={mapAccount} />
             <Unknown title="Voci" items={preview.unknownCategories} known={categories} map={categoryMap} onChange={(n, v) => setCategoryMap({ ...categoryMap, [n]: v })} />
             <Unknown title="Payment methods" items={preview.unknownMethods} known={methods} map={methodMap} onChange={(n, v) => setMethodMap({ ...methodMap, [n]: v })} />
             {read.mismatches.map((m) => (
               <p key={m.account}>
-                <strong>The balance saved in the sheet for {ACCOUNT_NAME[m.account]} stops matching its movements at row {m.row}</strong> (it says {money(m.sheetCents)}, the movements give{" "}
+                <strong>The balance saved in the sheet for {m.account} stops matching its movements at row {m.row}</strong> (it says {money(m.sheetCents)}, the movements give{" "}
                 {money(m.computedCents)}). The site works the balances out from the movements.
               </p>
             ))}
@@ -203,10 +238,10 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
 
           <TableScroll>
             <Table>
-              <thead><tr><th>BALANCES</th>{(Object.keys(ACCOUNT_NAME) as CashAccount[]).map((a) => <th key={a} className="num">{ACCOUNT_NAME[a].toUpperCase()}</th>)}</tr></thead>
+              <thead><tr><th>BALANCES</th>{preview.accounts.map((a) => <th key={a.key} className="num">{a.name.toUpperCase()}</th>)}</tr></thead>
               <tbody>
-                <tr><td>The sheet gives (end of {preview.year})</td>{(Object.keys(ACCOUNT_NAME) as CashAccount[]).map((a) => <td key={a} className="num">{money(preview.balances.sheet[a])}</td>)}</tr>
-                <tr><td>The register has now</td>{(Object.keys(ACCOUNT_NAME) as CashAccount[]).map((a) => <td key={a} className="num">{money(preview.balances.site[a])}</td>)}</tr>
+                <tr><td>The sheet gives (end of {preview.year})</td>{preview.accounts.map((a) => <td key={a.key} className="num">{money(preview.balances.sheet[a.key] ?? 0)}</td>)}</tr>
+                <tr><td>The register has now</td>{preview.accounts.map((a) => <td key={a.key} className="num">{money(preview.balances.site[a.key] ?? 0)}</td>)}</tr>
               </tbody>
             </Table>
           </TableScroll>
@@ -245,6 +280,7 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
             )}
           </div>
 
+          {unmapped.length > 0 && <p className="hint warning">Choose the account of {unmapped.map((a) => `«${a.name}»`).join(", ")} first.</p>}
           <div className="actions">
             <Button small disabled={!canApply} onClick={() => void apply()}>
               {mode === "add" ? `Add ${many(preview.addedCount, "movement")}${updateChanged && preview.changedCount > 0 ? ` and change ${preview.changedCount}` : ""}` : `Replace the ${preview.year} register`}

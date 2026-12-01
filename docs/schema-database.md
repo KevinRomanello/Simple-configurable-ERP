@@ -1,6 +1,6 @@
 # Com'è organizzato il database
 
-Le **52 tabelle** di PostgreSQL, disegnate (39 dell'ERP e le 13 delle anagrafiche, sezione 6bis). La fonte vera è la cartella [apps/api/src/db/schema/](../apps/api/src/db/schema) (un file per proprietario: `platform`, `budget`, `treasury`, `inventory`, `registry` e i ponti `treasury-budget`, `inventory-budget` e `registry-access`) (e le migrazioni in `apps/api/drizzle/`): se cambia lo schema, questo documento va aggiornato nello stesso lavoro. Per le regole di business di ogni area si vedano i documenti indicati in ogni sezione; per l'elenco in tabella e la descrizione di ogni colonna, [architettura.md](architettura.md) (Modello dati).
+Le **60 tabelle** di PostgreSQL, disegnate (47 dell'ERP e le 13 delle anagrafiche, sezione 6bis; contate il 1 dicembre 2026, con `label` e `priority` delle etichette, `cash_year` e `cash_account` del registro). La fonte vera è la cartella [apps/api/src/db/schema/](../apps/api/src/db/schema) (un file per proprietario: `platform`, `budget`, `treasury`, `inventory`, `registry` e i ponti `treasury-budget`, `inventory-budget` e `registry-access`) (e le migrazioni in `apps/api/drizzle/`): se cambia lo schema, questo documento va aggiornato nello stesso lavoro. Per le regole di business di ogni area si vedano i documenti indicati in ogni sezione; per l'elenco in tabella e la descrizione di ogni colonna, [architettura.md](architettura.md) (Modello dati).
 
 **Come leggere i diagrammi.** Ogni riquadro è una tabella con le colonne che contano (chiave `PK`, chiave esterna `FK`); le altre sono nei file di `db/schema/`. Le linee sono le chiavi esterne con la loro cardinalità («zampa di gallina»):
 
@@ -23,7 +23,7 @@ Dentro un gruppo le tabelle sono unite da chiavi esterne (sezioni 2–6). **Fra 
 flowchart LR
   bud["<b>Budget</b><br/>season, area, project,<br/>budget_line, line_figures,<br/>line_fund, supplier"]
   fon["<b>Fondi e CASH FLOW</b><br/>fund, fund_contract,<br/>team_inflow, bank_snapshot"]
-  reg["<b>Registro di cassa</b><br/>cash_entry, cash_entry_line,<br/>cash_opening, cash_year, cash_category,<br/>cash_method"]
+  reg["<b>Registro di cassa</b><br/>cash_entry, cash_entry_line,<br/>cash_opening, cash_year, cash_category,<br/>cash_method, cash_account"]
   inv["<b>Inventario</b><br/>inventory_item, item_type,<br/>item_type_param, item_param_value,<br/>item_image, item_datasheet,<br/>item_datasheet_file,<br/>stock_movement, component_part"]
   acc["<b>Accesso e storico</b><br/>app_user, user_area, user_flag, audit_log"]
   set["<b>Impostazioni e liste</b><br/>category, category_field,<br/>vat_rate, unit, location, setting"]
@@ -201,7 +201,7 @@ erDiagram
 
 ## 4. Registro di cassa
 
-Il fondo del team: ogni movimento su Cassa, Banca o Paypal. **I saldi non si salvano mai**: i progressivi si ricalcolano dai movimenti a ogni lettura. Regole: [registro-di-cassa.md](registro-di-cassa.md).
+Il fondo del team: ogni movimento su un conto (Cassa, Banca, Paypal e quelli aggiunti in Settings). **I saldi non si salvano mai**: i progressivi si ricalcolano dai movimenti a ogni lettura. Regole: [registro-di-cassa.md](registro-di-cassa.md).
 
 ```mermaid
 erDiagram
@@ -211,7 +211,7 @@ erDiagram
     text description
     integer category_id FK "la Voce"
     integer method_id FK "il metodo di pagamento"
-    cash_account account "cash, bank, paypal"
+    text account FK "la chiave del conto"
     numeric amount "con segno: + entrata, - uscita"
     boolean invoice_checked
     boolean sponsorship "solo le entrate"
@@ -231,8 +231,16 @@ erDiagram
   cash_opening {
     integer id PK
     integer year
-    cash_account account
+    text account FK "la chiave del conto"
     numeric amount "saldo al 1 gennaio"
+  }
+  cash_account {
+    integer id PK
+    text key "unica, non cambia mai"
+    text name "unico senza maiuscole"
+    integer position
+    boolean in_total "conta nel totale e nel BANK"
+    boolean closed "non si sceglie più"
   }
   cash_year {
     integer id PK
@@ -258,12 +266,15 @@ erDiagram
 
   cash_category |o--o{ cash_entry : "Voce"
   cash_method |o--o{ cash_entry : "metodo"
+  cash_account ||--o{ cash_entry : "conto (per key)"
+  cash_account ||--o{ cash_opening : "conto (per key)"
   cash_entry ||--o{ cash_entry_line : "paga"
   budget_line ||--o{ cash_entry_line : "è pagata da"
   cash_entry |o--o| team_inflow : "ha ricevuto"
 ```
 
-- `cash_opening` non ha chiavi esterne: è una riga per **anno e conto** (unica). Un anno senza saldo iniziale proprio riparte dalla chiusura dell'anno prima.
+- `cash_account` (migrazione `0048`, 1 dicembre 2026): i conti, una lista di Settings. I movimenti e i saldi tengono la sua **`key`** (non l'id: le risposte dell'API danno i saldi per chiave), che non cambia mai; le due chiavi esterne puntano a `key`. Era l'enum `cash_account` (`cash`, `bank`, `paypal`): la migrazione è scritta a mano perché enum e tabella hanno lo stesso nome ([registro-di-cassa.md](registro-di-cassa.md), §4 «I dati»).
+- `cash_opening` è una riga per **anno e conto** (unica). Un anno senza saldo iniziale proprio riparte dalla chiusura dell'anno prima.
 - `cash_year` (migrazione `0047`, 1 dicembre 2026): un anno del registro **aggiunto a mano** («New year»), perché si possa aprire prima che abbia dati; unico, fra 2000 e 2100, senza chiavi esterne, nello storico. Un anno con un movimento o un saldo scritto c'è comunque, senza questa riga ([registro-di-cassa.md](registro-di-cassa.md), §4).
 - Un movimento ha **un solo conto** e un importo **mai zero**; la spunta Sponsorship ha senso solo se l'importo è positivo (due controlli del database).
 - `cash_entry_line`: l'importo è sempre sopra zero ed è unico per coppia uscita+voce. Le somme (non oltre l'uscita, non oltre la quota del fondo del team) le controlla l'API.
@@ -624,7 +635,7 @@ Oltre alle chiavi esterne, il database dice no a:
 
 ## 9. Cosa è nello storico
 
-I trigger `audit_row()` scrivono in `audit_log` ogni inserimento, modifica e cancellazione di **44 tabelle su 51**: tutto ciò che cambia soldi, budget, registro, liste, utenti, inventario e anagrafiche. **Non** ci sono: `audit_log` stessa, `area` (le aree non cambiano), i file binari `item_image`, `item_datasheet_file` e `reg_file` (la descrizione della scheda dati sì, `item_datasheet`; gli id dei file di un record sono nel suo `data`), `reg_webhook_log` (un registro delle chiamate) e `app_secret` (un segreto non va in una pagina). Le righe delle anagrafiche, dei token e di `role_sync` la pagina History le mostra solo agli admin (anagrafiche.md, §7.1).
+I trigger `audit_row()` scrivono in `audit_log` ogni inserimento, modifica e cancellazione di **53 tabelle su 60** (contate sul database di sviluppo il 1 dicembre 2026): tutto ciò che cambia soldi, budget, registro, liste, utenti, inventario e anagrafiche. **Non** ci sono: `audit_log` stessa, `area` (le aree non cambiano), i file binari `item_image`, `item_datasheet_file` e `reg_file` (la descrizione della scheda dati sì, `item_datasheet`; gli id dei file di un record sono nel suo `data`), `reg_webhook_log` (un registro delle chiamate) e `app_secret` (un segreto non va in una pagina). Le righe delle anagrafiche, dei token e di `role_sync` la pagina History le mostra solo agli admin (anagrafiche.md, §7.1).
 
 ## 10. Tipi enumerati
 
@@ -635,7 +646,6 @@ I trigger `audit_row()` scrivono in `audit_log` ogni inserimento, modifica e can
 | `fund_kind` | `team`, `external` |
 | `fund_type` | `fund`, `gift`, `gift_vat` |
 | `user_role` | `admin`, `pm` (nel sito «User»), `viewer` |
-| `cash_account` | `cash`, `bank`, `paypal` |
 | `movement_kind` | `receipt`, `use`, `transfer`, `adjustment`, `disposal`, `build` |
 | `item_origin` | `bought`, `made` |
 | `param_kind` | `number`, `list`, `text`, `yesno` |

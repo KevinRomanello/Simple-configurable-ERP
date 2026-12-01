@@ -85,7 +85,7 @@ const SITE_EXCEPTIONS: string[] = [];
 const SITE_PUBLIC: Record<string, string[]> = {
   "modules/budget/public": ["ArrivalPill", "Inflow", "arrivals", "inflowActions", "payments"],
   "modules/inventory/public": ["ProjectRef", "PurchaseToReceive", "ReceiveForm", "inventoryItems", "purposeProjects", "useInventoryLookups", "usePrice"],
-  "modules/treasury/public": ["CashAccount", "CashEntryRow", "registerLists", "registerRowActions", "registerSettings"],
+  "modules/treasury/public": ["CashAccount", "CashEntryRow", "registerLists", "registerRowActions", "registerSettings", "useAccountChoices"],
 };
 
 /** The names a file exports: its own declarations and what it passes on from others. */

@@ -1,8 +1,9 @@
 // The register of the team's money: running balances and the matching of a sheet against it.
 // Pure, like the rest of the engine: money in cents, dates as ISO strings. docs/registro-di-cassa.md
 
-export const CASH_ACCOUNTS = ["cash", "bank", "paypal"] as const;
-export type CashAccount = (typeof CASH_ACCOUNTS)[number];
+/** The key of an account of the register ("cash", "bank", "paypal", or one added in Settings): it never changes, its name does. */
+export type CashAccount = string;
+/** What each account holds, by key: every account of the register is there, with 0 when it has nothing. */
 export type Balances = Record<CashAccount, number>;
 
 export interface RegisterEntry {
@@ -26,10 +27,11 @@ export interface Opening {
   cents: number;
 }
 
-export const zeroBalances = (): Balances => ({ cash: 0, bank: 0, paypal: 0 });
+/** Every account with nothing in it. */
+export const zeroBalances = (accounts: CashAccount[]): Balances => Object.fromEntries(accounts.map((a) => [a, 0]));
 
-/** The team's money in the cash box and in the bank, which is what the sheet adds up (Paypal stays apart). */
-export const totalOf = (balances: Balances): number => balances.cash + balances.bank;
+/** The team's money: the accounts that count in the total (the sheet adds the cash box and the bank; Paypal stays apart). */
+export const totalOf = (balances: Balances, counted: CashAccount[]): number => counted.reduce((sum, a) => sum + (balances[a] ?? 0), 0);
 
 export interface RegisterRow {
   entry: RegisterEntry;
@@ -45,6 +47,8 @@ export interface YearBalances {
 }
 
 export interface Timeline {
+  /** The accounts it runs, by key: every balance has them all. */
+  accounts: CashAccount[];
   rows: RegisterRow[];
   /** One per year that has an opening or a movement. */
   years: Map<number, YearBalances>;
@@ -56,10 +60,10 @@ const yearOf = (date: string) => Number(date.slice(0, 4));
  * The running balances of every account, year after year. A year starts from where the year before
  * ended, unless an opening says otherwise for an account. Movements go by day, then by id.
  */
-export function registerTimeline(entries: RegisterEntry[], openings: Opening[]): Timeline {
+export function registerTimeline(entries: RegisterEntry[], openings: Opening[], accounts: CashAccount[]): Timeline {
   const sorted = [...entries].sort((a, b) => a.on.localeCompare(b.on) || a.id - b.id);
   const yearList = [...new Set([...sorted.map((e) => yearOf(e.on)), ...openings.map((o) => o.year)])].sort((a, b) => a - b);
-  const running = zeroBalances();
+  const running = zeroBalances(accounts);
   const rows: RegisterRow[] = [];
   const years = new Map<number, YearBalances>();
   for (const [index, year] of yearList.entries()) {
@@ -67,12 +71,12 @@ export function registerTimeline(entries: RegisterEntry[], openings: Opening[]):
     for (const o of openings) if (o.year === year) running[o.account] = o.cents;
     const opening = { ...running };
     for (const entry of sorted.filter((e) => yearOf(e.on) === year)) {
-      running[entry.account] += entry.cents;
+      running[entry.account] = (running[entry.account] ?? 0) + entry.cents;
       rows.push({ entry, balances: { ...running } });
     }
     years.set(year, { carried, opening, closing: { ...running } });
   }
-  return { rows, years };
+  return { accounts, rows, years };
 }
 
 // --- a stretch of the register: a calendar year or a season (September to August) ----------------------------------------------
@@ -80,7 +84,7 @@ export function registerTimeline(entries: RegisterEntry[], openings: Opening[]):
 /** What the last year of the timeline before `year` ended with; zero when there is none. */
 function closingBefore(timeline: Timeline, year: number): Balances {
   const before = [...timeline.years.keys()].filter((y) => y < year).sort((a, b) => a - b).at(-1);
-  return before === undefined ? zeroBalances() : { ...timeline.years.get(before)!.closing };
+  return before === undefined ? zeroBalances(timeline.accounts) : { ...timeline.years.get(before)!.closing };
 }
 
 /** What the accounts held after the last movement of the year of `day` that `counts`; before any, what the year started with. */
@@ -123,11 +127,11 @@ export function registerWindow(timeline: Timeline, from: string, to: string): { 
  * before its first opening balance, so a few stray movements of an earlier year do not make a
  * balance, and a BANK written by hand can stay in charge.
  */
-export function balancesAt(entries: RegisterEntry[], openings: Opening[], date: string): Balances | null {
+export function balancesAt(entries: RegisterEntry[], openings: Opening[], date: string, accounts: CashAccount[]): Balances | null {
   const known = entries.filter((e) => e.on <= date);
   const opened = openings.filter((o) => o.year <= yearOf(date));
   if (opened.length === 0) return null;
-  const { years } = registerTimeline(known, opened);
+  const { years } = registerTimeline(known, opened, accounts);
   const last = [...years.keys()].sort((a, b) => a - b).at(-1);
   return last === undefined ? null : years.get(last)!.closing;
 }

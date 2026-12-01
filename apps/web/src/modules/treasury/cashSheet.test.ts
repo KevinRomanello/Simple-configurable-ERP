@@ -29,20 +29,60 @@ describe("readRegisterSheet", () => {
       put(s, 7, { 1: day("2026-01-13"), 2: "Paypal sale", 12: 28, 13: 0.34 });
     });
     const read = readRegisterSheet(book.getWorksheet("movimenti cassa e banca")!)!;
-    expect(read.opening).toEqual({ label: "saldo al 01/01/2026", cents: { cash: 38_500, bank: 6_059_926, paypal: 0 } });
+    expect(read.opening).toEqual({ label: "saldo al 01/01/2026", cents: { Cassa: 38_500, Banca: 6_059_926, Paypal: 0 } });
     expect(read.problems).toEqual([{ row: 7, message: "The movement has more than one amount (two accounts, or money in and out together)" }]);
     expect(read.rows).toEqual([
-      { row: 5, on: "2026-01-02", description: "Bollo", category: "8.2 Imposta di bollo", method: "Automatico", invoiceChecked: false, account: "bank", cents: -851 },
-      { row: 6, on: "2026-01-12", description: "Vendita", category: "2.1 da soci e tesserati", method: null, invoiceChecked: true, account: "cash", cents: 2_500 },
+      { row: 5, on: "2026-01-02", description: "Bollo", category: "8.2 Imposta di bollo", method: "Automatico", invoiceChecked: false, account: "Banca", cents: -851 },
+      { row: 6, on: "2026-01-12", description: "Vendita", category: "2.1 da soci e tesserati", method: null, invoiceChecked: true, account: "Cassa", cents: 2_500 },
     ]);
   });
 
-  it("finds the columns by their headings, whatever order the groups of accounts come in", () => {
+  it("names the account of a movement by the title above its columns, whatever order the groups of accounts come in", () => {
     const book = workbook((s) => {
-      ["Banca", "Cassa", "Paypal"].forEach((label, i) => (s.getRow(2).getCell(6 + i * 3).value = label));
+      ["Banca", "Cassa contanti", "Paypal"].forEach((label, i) => (s.getRow(2).getCell(6 + i * 3).value = label));
       put(s, 5, { 1: day("2026-03-01"), 2: "In the bank", 6: 100 });
+      put(s, 6, { 1: day("2026-03-02"), 2: "In the box", 9: 5 });
     });
-    expect(readRegisterSheet(book.getWorksheet("movimenti cassa e banca")!)!.rows[0]!.account).toBe("bank");
+    expect(readRegisterSheet(book.getWorksheet("movimenti cassa e banca")!)!.rows.map((r) => r.account)).toEqual(["Banca", "Cassa contanti"]);
+  });
+
+  it("reads a fourth account like the others, with its opening and its balance", () => {
+    const book = workbook((s) => {
+      s.getRow(2).getCell(15).value = "Satispay";
+      ["Entrate", "Uscite", "Progressivo", "Progressivo cumulato"].forEach((h, i) => (s.getRow(3).getCell(15 + i).value = h));
+      put(s, 4, { 17: 12 });
+      put(s, 5, { 1: day("2026-03-01"), 2: "Shop", 15: 3, 17: { formula: "Q4+O5-P5", result: 15 } });
+    });
+    const read = readRegisterSheet(book.getWorksheet("movimenti cassa e banca")!)!;
+    expect(read.opening!.cents).toEqual({ Cassa: 38_500, Banca: 6_059_926, Paypal: 0, Satispay: 1_200 });
+    expect(read.rows).toEqual([expect.objectContaining({ account: "Satispay", cents: 300 })]);
+    expect(read.problems).toEqual([]);
+    expect(read.mismatches).toEqual([]);
+  });
+
+  it("never gives an account by position: columns without a title, or with the title of others, are a problem and their movements stay out", () => {
+    const book = workbook((s) => {
+      s.getRow(2).getCell(12).value = null; // the third group has no title
+      put(s, 5, { 1: day("2026-03-01"), 2: "Lost", 12: 7 });
+      put(s, 6, { 1: day("2026-03-02"), 2: "Kept", 6: 1 });
+    });
+    const read = readRegisterSheet(book.getWorksheet("movimenti cassa e banca")!)!;
+    expect(read.rows.map((r) => r.description)).toEqual(["Kept"]);
+    expect(read.problems.map((p) => p.row)).toEqual([2, 5]);
+    expect(read.problems[0]!.message).toContain("no account");
+    expect(Object.keys(read.opening!.cents)).toEqual(["Cassa", "Banca"]);
+
+    const twice = workbook((s) => {
+      s.getRow(2).getCell(12).value = "banca";
+      put(s, 5, { 1: day("2026-03-01"), 2: "Which bank?", 9: 7 });
+    });
+    const again = readRegisterSheet(twice.getWorksheet("movimenti cassa e banca")!)!;
+    expect(again.rows).toEqual([]);
+    expect(again.problems.map((p) => p.message)).toEqual([
+      "Two accounts are called «Banca»: their movements are not loaded",
+      "Two accounts are called «banca»: their movements are not loaded",
+      "The movement is in columns without an account of their own (Two accounts are called «Banca»)",
+    ]);
   });
 
   it("ignores the rows with nothing but formulas, and counts them", () => {
@@ -64,7 +104,7 @@ describe("readRegisterSheet", () => {
     });
     const read = readRegisterSheet(book.getWorksheet("movimenti cassa e banca")!)!;
     expect(read.rows.map((r) => r.cents)).toEqual([-1_000, -500, 300]);
-    expect(read.mismatches).toEqual([{ account: "bank", row: 6, sheetCents: 6_058_026, computedCents: 6_058_426 }]);
+    expect(read.mismatches).toEqual([{ account: "Banca", row: 6, sheetCents: 6_058_026, computedCents: 6_058_426 }]);
   });
 
   it("puts what cannot be a movement among the problems, with its row: no date, no amount, words in the amount, three decimals", () => {
@@ -125,7 +165,7 @@ describe("readRegisterFile", () => {
 });
 
 // The real sheet of the treasury: in fonti/ (not in git); skipped when it is not there.
-const REAL = new URL("../../../../fonti/2026_Registro cassa.xlsx", import.meta.url);
+const REAL = new URL("../../../../../fonti/2026_Registro cassa.xlsx", import.meta.url);
 describe.skipIf(!existsSync(REAL))("the real sheet of the treasury", () => {
   it("is read without a single problem, and its Cassa and Banca balances are the ones the sheet saved", async () => {
     const { readFile } = await import("node:fs/promises");
@@ -135,6 +175,6 @@ describe.skipIf(!existsSync(REAL))("the real sheet of the treasury", () => {
     expect(read.problems).toEqual([]);
     expect(read.opening).not.toBeNull();
     // Cassa and Banca follow the saved balances all the way; only Paypal parts from them (a formula of the sheet)
-    expect(read.mismatches.map((m) => m.account)).toEqual(["paypal"]);
+    expect(read.mismatches.map((m) => m.account.toLowerCase())).toEqual([expect.stringContaining("paypal")]);
   }, 60_000);
 });
