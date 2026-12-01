@@ -87,7 +87,8 @@ export function RecordPanel({ table, recordId, ids, onNavigate, onClose, onCreat
         )
       }
       side={
-        recordId !== null && (
+        // a record of a table of the site has neither here: its history is in its page and in HISTORY
+        recordId !== null && !table.fixed && (
           <div className="stack tight">
             <Chips label="Comments or history" value={side} onChange={setSide} options={[{ value: "comments", label: "Comments" }, { value: "history", label: "History" }]} />
             {side === "comments" ? <Comments tableId={table.id} recordId={recordId} /> : <History tableId={table.id} recordId={recordId} />}

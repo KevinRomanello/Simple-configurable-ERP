@@ -21,13 +21,14 @@ function useRegistryShown(me: Me) {
   return me.role === "admin" || (tables.data?.length ?? 0) > 0 || (forms.data?.length ?? 0) > 0;
 }
 
-/** The registries of the team (docs/anagrafiche.md); the forms the person may fill in are in REGISTRY and on HOME. */
+/** The registries of the team (docs/anagrafiche.md); the forms the person may fill in and the tables of the site are in REGISTRY (the forms on HOME too). */
 function RegistryLinks() {
   const tables = useTables();
+  const own = tables.data?.filter((t) => !t.fixed);
   return (
     <>
       <MenuLink to="/registry" icon={faAddressBook} end>REGISTRY</MenuLink>
-      {tables.data?.map((t) => (
+      {own?.map((t) => (
         <MenuLink key={t.id} to={`/registry/${t.id}`} icon={faTableList}>{`${t.icon ? `${t.icon} ` : ""}${t.name}`}</MenuLink>
       ))}
     </>

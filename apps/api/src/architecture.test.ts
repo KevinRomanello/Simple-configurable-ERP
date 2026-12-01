@@ -160,7 +160,7 @@ const PUBLIC_NAMES: Record<string, string[]> = {
     "CreateEntryInput", "DayRange", "EntryFact", "EntryLink", "OutsideFact", "assertCanManageCash", "assertListed", "deleteEntryIn", "entriesByIds", "entryChanging", "entryLinks", "getStatementLayout", "insertEntry", "lastPaymentMethodId", "moneyInBetween", "outsideBetween", "paymentsBetween", "registerTotalAt", "sponsorshipMoneyBetween",
   ],
   "platform/platform.public": [
-    "AuditRow", "BridgeInfo", "LABEL_COLORS", "LabelColor", "LabelKind", "ModuleInfo", "PermissionRule", "UndoRow", "UndoRule", "UsageKind", "UsageRow", "UsageSubject", "UserFlag", "auditLabels", "auditNumber", "auditText", "bridgeInfo", "can", "categoryCreated", "currentActive", "declaredFlags", "everyFlag", "labelIds", "labelKinds", "lookupRenamed", "moduleInfo", "permissionRules", "seasonCreated", "totalUse", "undoIds", "undoNeeds", "undoRules", "usageOf", "usedBy", "userFlags",
+    "AuditRow", "BridgeInfo", "FixedColumn", "FixedRow", "FixedTable", "LABEL_COLORS", "LabelColor", "LabelKind", "ModuleInfo", "PermissionRule", "UndoRow", "UndoRule", "UsageKind", "UsageRow", "UsageSubject", "UserFlag", "auditLabels", "auditNumber", "auditText", "bridgeInfo", "can", "categoryCreated", "currentActive", "declaredFlags", "everyFlag", "fixedTables", "labelIds", "labelKinds", "lookupRenamed", "moduleInfo", "permissionRules", "seasonCreated", "totalUse", "undoIds", "undoNeeds", "undoRules", "usageOf", "usedBy", "userFlags",
   ],
   "modules/registry/registry.public": ["PersonInRegistry", "RegistryListener", "RegistryUseCheck", "groupsOfRegistry", "onRegistryChange", "onRegistryUse", "peopleInViews"],
 };

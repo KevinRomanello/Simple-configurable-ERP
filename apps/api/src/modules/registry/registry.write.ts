@@ -9,6 +9,7 @@ import { runWrite, type Tx, type WriteOptions } from "../../core/tx";
 import { db } from "../../db/client";
 import { regFile, regLink, regRecord, regTable, regWebhook, regWebhookLog } from "../../db/schema/registry";
 import type { User } from "../../platform/auth/auth.service";
+import { tableOfTheSite } from "./registry.access";
 import { loadRegistry } from "./registry.data";
 
 // The one way records are written, whoever writes them (the grid, the API, a form, an import): links and
@@ -126,14 +127,15 @@ export async function afterUndo(tx: Tx, actor: User, tableIds: number[], records
 
 /** One writer at a time per table: the checks of unique values see every other change. */
 export async function lockTable(tx: Tx, tableId: number) {
-  const [row] = await tx.select({ id: regTable.id }).from(regTable).where(eq(regTable.id, tableId)).for("update");
+  const [row] = await tx.select({ id: regTable.id, fixedKey: regTable.fixedKey, name: regTable.name }).from(regTable).where(eq(regTable.id, tableId)).for("update");
   if (!row) throw notFound("Table");
+  if (row.fixedKey !== null) throw tableOfTheSite(row);
 }
 
 /** A record as the API, the webhooks and the CSV show it: the values of the fields given, by name (or by id). */
 export function recordOut(reg: Registry, record: RecordRow, fields: Field[], byId = false) {
   return {
-    id: record.id,
+    id: record.rowId ?? record.id,
     version: record.version,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,

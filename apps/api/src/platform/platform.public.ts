@@ -130,6 +130,56 @@ export const labelIds = (entries: { id: number }[]) => new Map(entries.map((e) =
 /** Each owner declares the kinds of values of its own; the core keeps what an admin chose for them (`label`). */
 export const labelKinds = defineDeclaration<LabelKind>("labelKinds");
 
+// --- the tables an owner publishes ---------------------------------------------------------------
+
+/** A column of a published table. */
+export interface FixedColumn {
+  /** Names it for good (the saved views hold it): never changed, never used again for another. */
+  key: string;
+  name: string;
+  /** money: whole cents in the rows. */
+  kind: "text" | "longtext" | "number" | "money" | "date" | "checkbox" | "choice";
+  /** number: how many decimals. */
+  precision?: number;
+  /** choice: what can be in it, in its order; a row may hold something else (an entry that is gone). Without, what the rows hold. */
+  choices?: (db: Db) => Promise<{ name: string; /** What its label is called by. */ ref: string }[]>;
+  /** choice: the kind of its labels (docs/etichette.md). */
+  label?: string;
+  description?: string;
+}
+
+/** A row: its id in the table of the owner, and its values by the key of the column; null for nothing. */
+export interface FixedRow {
+  id: number;
+  values: Record<string, unknown>;
+}
+
+/**
+ * A table an owner lets be looked at as a whole (docs/registry-tabelle-fisse.md): the movements of the register, the lines of the budget.
+ * The rows are the ones its own pages show, worked out by the same functions. Its values are changed in the pages, not here.
+ */
+export interface FixedTable {
+  /** "cash-entry": names it for good. */
+  key: string;
+  /** The heading it is listed under ("Treasury"). */
+  section: string;
+  name: string;
+  description: string;
+  columns: FixedColumn[];
+  /** The key of the column that names a row. */
+  title: string;
+  /** The page of the site its rows are changed in ("/register"), when it is one. */
+  page?: string;
+  /** Every row, whoever asks (who may is `canRead`). */
+  rows: (db: Db) => Promise<FixedRow[]>;
+  canRead: (user: User) => boolean;
+  /** Who names its columns and keeps its views. */
+  canManage: (user: User) => boolean;
+}
+
+/** Each owner declares the tables it publishes; a table of an owner that is off is not there. */
+export const fixedTables = defineDeclaration<FixedTable>("fixedTables");
+
 // --- Ctrl+Z --------------------------------------------------------------------------------------
 
 /** A row of the History that Ctrl+Z puts back: the change the trigger wrote, with the row before and after it. */

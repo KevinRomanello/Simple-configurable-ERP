@@ -36,7 +36,7 @@ function PeoplePanel() {
         <Field label="Table of the people" htmlFor="people-table">
           <select id="people-table" className="input small" value={chosen ?? ""} onChange={(e) => { setTableId(e.target.value === "" ? null : Number(e.target.value)); setEmailId(null); }}>
             <option value="">None</option>
-            {(tables.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {(tables.data ?? []).filter((t) => !t.fixed).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </Field>
         <Field label="Their sign-in email" htmlFor="people-email">

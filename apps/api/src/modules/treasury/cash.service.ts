@@ -151,8 +151,19 @@ export async function getRegister(query: { by?: "year" | "season"; year?: number
     /** The year shown was added by hand and has nothing in it: it can be taken away. */
     removable:
       period.by === "year" && added.includes(year) && !register.entries.some((e) => yearOf(e.on) === year) && !register.openings.some((o) => o.year === year),
-    entries: window.rows.map((r) => ({ ...r.entry, balances: r.balances, total: totalOf(r.balances, counted), ...tiesOf(links.get(r.entry.id)) })),
+    entries: window.rows.map((r) => movementOf(r, counted, links)),
   };
+}
+
+/** A movement as the register shows it: with the balances after it and what it is tied to. */
+const movementOf = (r: Timeline["rows"][number], counted: CashAccount[], links: Map<number, EntryLink>) =>
+  ({ ...r.entry, balances: r.balances, total: totalOf(r.balances, counted), ...tiesOf(links.get(r.entry.id)) });
+
+/** Every movement there is, as the register shows them. */
+export async function allMovements() {
+  const [register, links] = await Promise.all([loadRegister(), loadLinks()]);
+  const counted = countedOf(register.accounts);
+  return timelineOf(register).rows.map((r) => movementOf(r, counted, links));
 }
 
 /** Adds a year to the register, with the balances of its 1 January that are given (the others carry over from the year before). */

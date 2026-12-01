@@ -5,6 +5,7 @@ import { db } from "../../db/client";
 import { regTable } from "../../db/schema/registry";
 import { userStorage } from "../../platform/auth/auth.context";
 import type { User } from "../../platform/auth/auth.service";
+import { fixedLevels } from "./fixed.service";
 
 // Who is looking and what they may do, for the services of the registry. The rules themselves are in the
 // engine (packages/registry/src/access.ts); here they meet the signed-in user of the request.
@@ -15,7 +16,7 @@ export function signedInUser(): User | null {
 }
 
 export function viewerOf(reg: Registry, user: User | null = signedInUser()): Viewer {
-  return viewerFor(reg, user ? { id: user.id, email: user.email, isAdmin: user.role === "admin" } : null);
+  return viewerFor(reg, user ? { id: user.id, email: user.email, isAdmin: user.role === "admin", fixed: fixedLevels(reg.snapshot.tables, user) } : null);
 }
 
 /** The id of a table named by id or by name; 404 if there is none. */
@@ -37,12 +38,16 @@ export function tableOf(reg: Registry, tableId: number): Table {
 /** What the viewer may do on the table as a whole; refuses below `level` (a table they cannot see at all is a 403 too). */
 export function needTable(reg: Registry, table: Table, viewer: Viewer, level: AccessLevel): Permission {
   const permission = tablePermission(reg, table, viewer);
+  if (table.fixed && level === "edit" && permission.level !== null) throw tableOfTheSite(table);
   if (!atLeast(permission.level, level)) {
     if (!canSeeTable(reg, table, viewer)) throw forbidden("You cannot see this table");
     throw forbidden(level === "manage" ? "Only who manages this table can change it" : "You cannot change the records of this table");
   }
   return permission;
 }
+
+/** What is refused on a table of the site, which is changed in its own page. */
+export const tableOfTheSite = (table: { name: string }) => invalid(`${table.name} is a table of the site: its records are changed in its page`);
 
 /** What the viewer may do on one record; refuses below `level`. */
 export function needRecord(reg: Registry, table: Table, record: RecordRow, viewer: Viewer, level: AccessLevel): Permission {

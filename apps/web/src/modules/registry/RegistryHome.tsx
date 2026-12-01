@@ -1,3 +1,5 @@
+import { faLock } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -15,21 +17,24 @@ export function RegistryHome() {
   const tables = useQuery({ queryKey: ["registry-tables"], queryFn: registry.tables });
   const forms = useQuery({ queryKey: ["registry-forms"], queryFn: registry.myForms });
   if (!tables.data) return <Loading />;
-  const sections = [...new Set(tables.data.map((t) => t.section))];
+  // the tables of the team first, then the ones of the site, each under its part
+  const own = tables.data.filter((t) => !t.fixed);
+  const parts = [own, tables.data.filter((t) => t.fixed)].flatMap((list) => [...new Set(list.map((t) => t.section))].map((section) => ({ section, list: list.filter((t) => t.section === section), fixed: list !== own })));
   return (
     <>
       <PageHeader
         title="REGISTRY"
-        description="The registries of the team: people, areas, projects, certificates, anything. Fields, views and forms are chosen here, like in NocoDB; who sees what is chosen per table."
+        description="The registries of the team: people, areas, projects, certificates, anything. Fields, views and forms are chosen here, like in NocoDB; who sees what is chosen per table. The tables with a lock are the ones of the site (the movements, the lines of the budget…): here they are looked at, filtered and added up, with the same numbers as their pages, and changed there."
         add={isAdmin ? { label: "New table", draftKey: "registry:new-table", form: (close) => <NewTable onDone={close} /> } : undefined}
       />
       {tables.data.length === 0 && <p className="empty">{isAdmin ? "No tables yet: add the first one." : "There is nothing for you here yet."}</p>}
-      {sections.map((section) => (
-        <Panel key={section} title={section || "Tables"}>
+      {parts.map(({ section, list, fixed }) => (
+        <Panel key={`${fixed} ${section}`} title={section || "Tables"}>
           <ul className="link-list">
-            {tables.data.filter((t) => t.section === section).map((t) => (
+            {list.map((t) => (
               <li key={t.id}>
                 <Link to={`/registry/${t.id}`}>{t.icon} {t.name}</Link>
+                {fixed && <> <FontAwesomeIcon icon={faLock} className="faint" title="A table of the site: its records are changed in its page" /></>}
                 {t.description && <span className="muted"> · {t.description}</span>}
               </li>
             ))}

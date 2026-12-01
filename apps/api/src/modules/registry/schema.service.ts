@@ -10,7 +10,8 @@ import { conflict, forbidden, invalid, notFound } from "../../core/errors";
 import { db } from "../../db/client";
 import { regField, regRecord, regSettings, regTable, regView } from "../../db/schema/registry";
 import { getCurrentUser, requireAdmin } from "../../platform/auth/auth.service";
-import { fieldOf, filterFrom, needTable, tableIdOf, tableOf, viewerOf, visibleFields } from "./registry.access";
+import { activeFixedTables } from "./fixed.service";
+import { fieldOf, filterFrom, needTable, tableIdOf, tableOf, tableOfTheSite, viewerOf, visibleFields } from "./registry.access";
 import { loadRegistry } from "./registry.data";
 import type { createFieldInput, createTableInput, createViewInput, settingsInput, updateFieldInput, updateTableInput, updateViewInput } from "./registry.schema";
 import { recordOut, registryWrite, usedOutside } from "./registry.write";
@@ -20,12 +21,14 @@ import { recordOut, registryWrite, usedOutside } from "./registry.write";
 
 const schemaOnly = async () => openRegistry(await loadRegistry(db, []));
 
-export async function managed(tableRef: string | number) {
+/** A table the person manages. A table of the site is refused, except for what may be changed of it too (`siteToo`: its name, its views…). */
+export async function managed(tableRef: string | number, siteToo: "siteToo" | "no" = "no") {
   const tableId = await tableIdOf(tableRef);
   const reg = openRegistry(await loadRegistry(db, [tableId]));
   const table = tableOf(reg, tableId);
   const viewer = viewerOf(reg);
   needTable(reg, table, viewer, "manage");
+  if (table.fixed && siteToo === "no") throw tableOfTheSite(table);
   return { reg, table, viewer, actor: await getCurrentUser() };
 }
 
@@ -44,7 +47,7 @@ export async function listTables() {
   return reg.snapshot.tables
     .filter((t) => canSeeTable(reg, t, viewer))
     .sort((a, b) => a.section.localeCompare(b.section) || a.position - b.position || a.id - b.id)
-    .map((t) => ({ id: t.id, name: t.name, description: t.description, icon: t.icon, section: t.section, level: tablePermission(reg, t, viewer).level ?? "read" }));
+    .map((t) => ({ id: t.id, name: t.name, description: t.description, icon: t.icon, section: t.section, level: tablePermission(reg, t, viewer).level ?? "read", fixed: t.fixed !== undefined }));
 }
 
 /** GET /registry/tables/:t: fields, views, forms, and (for who manages it) the rules. */
@@ -71,6 +74,9 @@ export async function getTable(tableRef: string | number) {
     // a form for a group is listed for who manages the table only; the others reach it from the menu of forms
     views: reg.viewsOf(table.id).filter((v) => v.type !== "form" || manages).map((v) => viewOut(v)),
     access: manages ? table.access : undefined,
+    /** A table of the site, and the page its records are changed in. */
+    fixed: table.fixed !== undefined,
+    page: table.fixed === undefined ? undefined : activeFixedTables().get(table.fixed)!.page,
   };
 }
 
@@ -140,7 +146,8 @@ function accessFrom(reg: Registry, table: Table, rules: z.infer<typeof updateTab
 
 /** PATCH /registry/tables/:t */
 export async function updateTable(tableRef: string | number, patch: z.infer<typeof updateTableInput>) {
-  const { reg, table, actor } = await managed(tableRef);
+  const { reg, table, actor } = await managed(tableRef, "siteToo");
+  if (table.fixed && (patch.section !== undefined || patch.primaryFieldId !== undefined || patch.access !== undefined)) throw tableOfTheSite(table);
   const changes: Partial<typeof regTable.$inferInsert> = {};
   if (patch.name !== undefined) changes.name = patch.name;
   if (patch.description !== undefined) changes.description = patch.description;
@@ -169,6 +176,7 @@ export async function deleteTable(tableRef: string | number) {
   const tableId = await tableIdOf(tableRef);
   const reg = await schemaOnly();
   const table = tableOf(reg, tableId);
+  if (table.fixed) throw tableOfTheSite(table);
   const incoming = reg.snapshot.fields.find((f) => f.type === "link" && f.options.tableId === tableId && f.tableId !== tableId);
   if (incoming) throw conflict(`${reg.table(incoming.tableId)?.name} links to this table (${incoming.name}): delete that link first`);
   if (reg.snapshot.settings.peopleTableId === tableId) throw conflict("This is the people table of the registry: choose another one in the settings first");
@@ -184,6 +192,7 @@ function optionsFrom(reg: Registry, table: Table, type: FieldType, input: z.infe
   if (type === "link" && input?.tableId !== undefined) {
     const target = reg.findTable(input.tableId as string | number);
     if (!target) throw invalid("There is no such table to link to");
+    if (target.fixed) throw invalid(`${target.name} is a table of the site: nothing can be linked to it yet`);
     o.tableId = target.id;
   }
   if ((type === "lookup" || type === "rollup") && input?.linkFieldId !== undefined) {
@@ -264,7 +273,8 @@ export async function updateField(fieldId: number, patch: z.infer<typeof updateF
   const schema = await schemaOnly();
   const current = schema.field(fieldId);
   if (!current) throw notFound("Field");
-  const { reg, table, actor } = await managed(current.tableId);
+  const { reg, table, actor } = await managed(current.tableId, "siteToo");
+  if (table.fixed && Object.keys(patch).some((key) => key !== "name" && key !== "description")) throw tableOfTheSite(table);
   const type = patch.type ?? current.type;
   if (type !== current.type && !(CONVERTIBLE.includes(type) && CONVERTIBLE.includes(current.type))) {
     throw invalid(`A ${current.type} field cannot become ${type}: add a new field instead`);
@@ -395,7 +405,7 @@ export async function deleteField(fieldId: number) {
 
 /** PUT /registry/tables/:t/fields/order */
 export async function orderFields(tableRef: string | number, ids: number[]) {
-  const { reg, table, actor } = await managed(tableRef);
+  const { reg, table, actor } = await managed(tableRef, "siteToo");
   const own = new Set(reg.fieldsOf(table.id).map((f) => f.id));
   if (ids.some((id) => !own.has(id))) throw invalid("Not a field of this table");
   await registryWrite(actor, "api", async (w) => {
@@ -463,6 +473,8 @@ function configFrom(reg: Registry, table: Table, type: View["type"], input: Conf
     if (table.id !== reg.snapshot.settings.peopleTableId || type !== "grid") throw invalid("Only a grid view of the people table can be a group");
     config.group = true;
   }
+  // what a person who is not signed in could see or send does not reach a table of the site
+  if (table.fixed && (input.shared || type === "form")) throw tableOfTheSite(table);
   if (input.shared) {
     config.shared = true;
     if (input.sharedDownload) config.sharedDownload = true;
@@ -514,7 +526,8 @@ function checkKind(reg: Registry, type: View["type"], config: ViewConfig) {
 
 /** POST /registry/tables/:t/views */
 export async function createView(tableRef: string | number, input: z.infer<typeof createViewInput>) {
-  const { reg, table, actor } = await managed(tableRef);
+  const { reg, table, actor } = await managed(tableRef, "siteToo");
+  if (table.fixed && input.type === "form") throw tableOfTheSite(table);
   const config = configFrom(reg, table, input.type, input.config);
   if ((input.type === "form" || config.shared) && !input.slug) throw invalid("A form or a public view needs an address (slug)");
   const position = Math.max(0, ...reg.viewsOf(table.id).map((v) => v.position)) + 1;
@@ -531,7 +544,7 @@ export async function createView(tableRef: string | number, input: z.infer<typeo
 export async function updateView(viewId: number, patch: z.infer<typeof updateViewInput>) {
   const [current] = await db.select().from(regView).where(eq(regView.id, viewId));
   if (!current) throw notFound("View");
-  const { reg, table, actor } = await managed(current.tableId);
+  const { reg, table, actor } = await managed(current.tableId, "siteToo");
   const type = current.type as View["type"];
   const before = current.config as ViewConfig;
   if (before.locked && !patch.config && (patch.name !== undefined || patch.slug !== undefined)) throw conflict("This view is locked: unlock it first");
@@ -560,7 +573,7 @@ async function refuseIfGroupUsed(reg: Registry, viewId: number) {
 export async function deleteView(viewId: number) {
   const [current] = await db.select().from(regView).where(eq(regView.id, viewId));
   if (!current) throw notFound("View");
-  const { reg, table, actor } = await managed(current.tableId);
+  const { reg, table, actor } = await managed(current.tableId, "siteToo");
   if ((current.config as ViewConfig).group) await refuseIfGroupUsed(reg, viewId);
   if (reg.viewsOf(table.id).filter((v) => v.type !== "form").length === 1 && current.type !== "form") throw conflict("A table keeps at least one view");
   const pickers = reg.snapshot.views.find((v) => v.config.form?.pickViewId === viewId);
@@ -584,7 +597,9 @@ export async function setRegistrySettings(input: z.infer<typeof settingsInput>) 
   const actor = await getCurrentUser();
   requireAdmin(actor);
   const reg = await schemaOnly();
-  if (input.peopleTableId !== null && !reg.table(input.peopleTableId)) throw invalid("There is no such table");
+  const people = input.peopleTableId === null ? undefined : reg.table(input.peopleTableId);
+  if (input.peopleTableId !== null && !people) throw invalid("There is no such table");
+  if (people?.fixed) throw tableOfTheSite(people);
   if (input.emailFieldId !== null) {
     const field = reg.field(input.emailFieldId);
     if (!field || field.tableId !== input.peopleTableId) throw invalid("The email field must be a field of the people table");

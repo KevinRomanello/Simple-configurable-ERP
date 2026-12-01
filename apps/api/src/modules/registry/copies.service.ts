@@ -24,7 +24,7 @@ function freeName(base: string, taken: string[]) {
 export async function duplicateView(viewId: number, name?: string) {
   const [row] = await db.select().from(regView).where(eq(regView.id, viewId));
   if (!row) throw notFound("View");
-  const { reg, table, actor } = await managed(row.tableId);
+  const { reg, table, actor } = await managed(row.tableId, "siteToo");
   const { sharedPassword: _hash, ...config } = row.config as ViewConfig;
   // the copy is not a group (a group is one view) and not shared until somebody decides it
   const copy: ViewConfig = { ...config, group: undefined, shared: undefined, sharedDownload: undefined, locked: undefined };

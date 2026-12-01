@@ -3295,7 +3295,8 @@ div.ra-under .ra-under-box {
   }
 }
 .registry-grid.tall {
-  height: 70vh;
+  /* the grid writes height: 100% on itself, which in a panel is nothing */
+  height: 70vh !important;
 }
 .chips-inline,
 .link-input {

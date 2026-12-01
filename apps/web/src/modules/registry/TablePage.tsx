@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { CellValueChangedEvent, ColDef, ICellRendererParams } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { useMemo, useState, type CSSProperties } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { registry, type RegField, type RegRecord, type RegTable, type RegView } from "./api";
 import { Button, IconButton } from "../../core/Button";
 import { Chips } from "../../core/Chips";
@@ -262,6 +262,11 @@ function TableView({ table }: { table: RegTable }) {
         description={table.description || (table.section ? `Registry › ${table.section}` : "Registry")}
         actions={
           <>
+            {table.fixed && (
+              <span className="muted" title="Its records are changed in the pages of the site: here they are looked at">
+                <FontAwesomeIcon icon={faLock} /> {table.page ? <Link to={table.page} className="item-link">Changed in its page</Link> : "Changed in its pages"}
+              </span>
+            )}
             {records.data?.canCreate && <Button icon={faPlus} onClick={() => setOpen("new")}>New record</Button>}
             {manages && <Button variant="ghost" icon={faGear} onClick={() => setManage(manage ? null : "fields")}>{manage ? "Close settings" : "Table settings"}</Button>}
           </>

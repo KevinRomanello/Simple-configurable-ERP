@@ -1,6 +1,7 @@
 import { contracts } from "../../core/contracts";
 import { cashAccount, cashCategory, cashMethod } from "../../db/schema/treasury";
 import { auditLabels, auditText, labelIds, labelKinds, moduleInfo, permissionRules, undoRules, userFlags } from "../../platform/platform.public";
+import "./treasury.fixed";
 import { treasuryUndo } from "./treasury.undo";
 
 // What the register of the team's money gives the core: the Treasury box of a person and the names the History gives its rows. It is read when the server starts (wiring.ts).

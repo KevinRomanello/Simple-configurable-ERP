@@ -34,9 +34,13 @@ export interface RegTableSummary {
   icon: string;
   section: string;
   level: AccessLevel;
+  /** A table of the site: its records are changed in its page, here they are looked at. */
+  fixed: boolean;
 }
 
 export interface RegTable extends Omit<RegTableSummary, "level"> {
+  /** A table of the site: the page its records are changed in, when it is one. */
+  page?: string;
   primaryFieldId: number | null;
   isPeople: boolean;
   level: AccessLevel | null;

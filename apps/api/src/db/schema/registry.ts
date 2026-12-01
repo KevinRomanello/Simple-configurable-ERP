@@ -35,6 +35,8 @@ export const regTable = pgTable(
     /** The field that names a record; checked by the service (a foreign key would make a cycle with reg_field). */
     primaryFieldId: integer(),
     access: jsonb().notNull().default(sql`'[]'::jsonb`),
+    /** A table of the site (`fixedTables`): the key its owner gives it. Its records are not kept here. */
+    fixedKey: text().unique(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("reg_table_name_uq").on(sql`lower(${t.name})`)],
@@ -55,8 +57,10 @@ export const regField = pgTable(
     uniqueValues: boolean().notNull().default(false),
     description: text().notNull().default(""),
     position: integer().notNull(),
+    /** A column of a table of the site: the key its owner gives it. */
+    baseKey: text(),
   },
-  (t) => [uniqueIndex("reg_field_name_uq").on(t.tableId, sql`lower(${t.name})`)],
+  (t) => [uniqueIndex("reg_field_name_uq").on(t.tableId, sql`lower(${t.name})`), unique("reg_field_base_uq").on(t.tableId, t.baseKey)],
 );
 
 /** A view of a table (filter, sorts, hidden fields…) or a form; `slug` is the address of a form or of a public view. */

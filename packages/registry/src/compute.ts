@@ -60,7 +60,11 @@ export function openRegistry(snapshot: RegistrySnapshot): Registry {
 
   const byTable = <T extends { tableId: number }>(items: T[], order: (a: T, b: T) => number) => {
     const out = new Map<number, T[]>();
-    for (const item of items) out.set(item.tableId, [...(out.get(item.tableId) ?? []), item]);
+    for (const item of items) {
+      const list = out.get(item.tableId);
+      if (list) list.push(item);
+      else out.set(item.tableId, [item]);
+    }
     for (const list of out.values()) list.sort(order);
     return out;
   };
@@ -224,11 +228,12 @@ export function openRegistry(snapshot: RegistrySnapshot): Registry {
     const table = record ? tables.get(record.tableId) : undefined;
     const primary = table?.primaryFieldId ? fields.get(table.primaryFieldId) : undefined;
     const key = `display:${recordId}`;
-    if (!record || !primary || busy.has(key)) return `#${recordId}`;
+    const number = `#${record?.rowId ?? recordId}`;
+    if (!record || !primary || busy.has(key)) return number;
     busy.add(key);
     try {
       const text = textOf(value(record, primary)).trim();
-      const name = text === "" ? `#${recordId}` : text;
+      const name = text === "" ? number : text;
       displays.set(recordId, name);
       return name;
     } finally {

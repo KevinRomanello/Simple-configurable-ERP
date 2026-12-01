@@ -126,6 +126,8 @@ Dopo G4–G6 si aggiornano gli indirizzi nell'elenco delle pagine di `perf.test.
 | `apps/api/test/perf/dataset.ts` | la stagione inventata |
 | `apps/api/test/perf/baseline.json` | i numeri e le impronte di riferimento (`real` e `stress`) |
 
+**REGISTRY con le tabelle del sito** (1 dicembre 2026): il benchmark misura anche `registry: movements` e `registry: budget lines` (non sono ancora nella baseline: si aggiungono alla prossima corsa a computer libero). Alla taglia reale 25–46 ms e 47–85 ms in tre corse, sotto la soglia di 150 ms; da stress 107 e 245 ms. Budget lines calcola **ogni** stagione: quando saranno molte, la mossa è caricare le stagioni chiuse solo se servono.
+
 ## 7. Il sito nel browser (30 novembre 2026)
 
 Il server non era il collo di bottiglia, il sito sì: CASH REGISTER con i suoi 815 movimenti (27.000 elementi nella pagina) si ridisegnava **tutto** a ogni pannello aperto, lettera cercata e salvataggio; e il sito si scaricava tutto al primo accesso.

@@ -15,6 +15,8 @@ export interface Viewer {
   personId: number | null;
   /** The groups they are in (ids of views of the people table). */
   groups: number[];
+  /** What they may do in the tables of the site, by the id of the table; a table that is not here they do not see. */
+  fixed?: Record<number, AccessLevel>;
 }
 
 export interface Permission {
@@ -55,10 +57,10 @@ export function groupsOf(reg: Registry, personId: number | null): number[] {
 }
 
 /** The person signed in with `email`, with their record and groups. */
-export function viewerFor(reg: Registry, user: { id: number; email: string; isAdmin: boolean } | null): Viewer {
+export function viewerFor(reg: Registry, user: { id: number; email: string; isAdmin: boolean; fixed?: Record<number, AccessLevel> } | null): Viewer {
   if (!user) return { userId: null, email: null, isAdmin: false, personId: null, groups: [] };
   const personId = personOf(reg, user.email);
-  return { userId: user.id, email: user.email.toLowerCase(), isAdmin: user.isAdmin, personId, groups: groupsOf(reg, personId) };
+  return { userId: user.id, email: user.email.toLowerCase(), isAdmin: user.isAdmin, personId, groups: groupsOf(reg, personId), fixed: user.fixed };
 }
 
 function appliesEverywhere(rule: AccessRule, viewer: Viewer): boolean {
@@ -98,17 +100,29 @@ function combine(reg: Registry, table: Table, rules: AccessRule[], viewer: Viewe
   return { level, visible, writable };
 }
 
+/** A table of the site: its owner says who sees it, not the rules nor being an admin, and its values are changed in its own page. */
+function fixedPermission(reg: Registry, table: Table, viewer: Viewer): Permission {
+  const level = viewer.fixed?.[table.id] ?? null;
+  return { level, visible: new Set(level === null ? [] : reg.fieldsOf(table.id).map((f) => f.id)), writable: new Set() };
+}
+
 /** What the rules that hold for the whole table give: what is listed and what can be added. */
 export function tablePermission(reg: Registry, table: Table, viewer: Viewer): Permission {
+  if (table.fixed) return fixedPermission(reg, table, viewer);
   return combine(reg, table, table.access.filter((r) => appliesEverywhere(r, viewer)), viewer);
 }
 
 /** What holds for one record: the rules of the whole table, and the ones on one's own records that match. */
 export function recordPermission(reg: Registry, table: Table, record: RecordRow, viewer: Viewer): Permission {
+  if (table.fixed) {
+    const permission = fixedPermission(reg, table, viewer);
+    return { ...permission, level: permission.level && "read" };
+  }
   return combine(reg, table, table.access.filter((r) => appliesTo(reg, table, r, viewer, record)), viewer);
 }
 
 /** Whether somebody can see at least some of the records of a table (to list it in the menu). */
 export function canSeeTable(reg: Registry, table: Table, viewer: Viewer): boolean {
+  if (table.fixed) return viewer.fixed?.[table.id] !== undefined;
   return viewer.isAdmin || table.access.some((r) => (r.who.kind === "self" ? viewer.personId !== null : appliesEverywhere(r, viewer)));
 }

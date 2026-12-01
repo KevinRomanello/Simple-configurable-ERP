@@ -84,6 +84,8 @@ In breve qui sotto. L'elenco completo, voce per voce e con il piano di NocoDB ch
 5. **Interrogare in memoria.** Un registro del team ha centinaia di righe, qualche migliaio al massimo: a ogni lettura si caricano le tabelle che servono e il pacchetto filtra, calcola e ordina (pochi millisecondi), come fa il budget. Niente SQL costruito dai filtri, quindi nessuna SQL injection possibile e una sola semantica per sito, API e moduli. Il limite è dichiarato (§12).
 6. **Semplice.** Niente motore di automazioni, niente versioni dello schema, niente plugin: ciò che oggi fa n8n resta a n8n, che usa l'API e i webhook.
 
+**Le tabelle del sito** (dal 1 dicembre 2026): oltre a quelle del team, REGISTRY mostra quelle che i moduli pubblicano (Movements, Budget lines), con il lucchetto. Non sono sue: i record vengono ogni volta dal loro modulo, chi li vede lo dice lui (non le regole del §7), e si cambiano nelle sue pagine. Il disegno e cosa si può fare di esse: [registry-tabelle-fisse.md](registry-tabelle-fisse.md), §1bis.
+
 ## 3. Modello dati
 
 ```mermaid
@@ -490,6 +492,8 @@ Non c'è un disegno su Figma per queste pagine: usano i token e i componenti che
 - **Webhook verso indirizzi interni**: li può creare solo chi gestisce la tabella; il server chiama l'indirizzo scritto (come fa NocoDB). Solo `http(s)`.
 
 **Spegnere il modulo (23 novembre 2026).** Un admin può spegnere le anagrafiche in Settings › App › Modules: spariscono dal menù e dal sito, le API rispondono 404, i dati restano e tornano riaccendendo, e il collegamento dei ruoli si ferma (gli account tornano modificabili a mano). Come funziona: [moduli.md](moduli.md).
+
+- **Corretti il 1 dicembre 2026:** una griglia con più di 30 record non si vedeva (AG Grid si scriveva `height: 100%` e vinceva sui 70vh di `.registry-grid.tall`); e aprire un record diceva sempre «changed after you started writing», perché il modulo si apre prima che il record sia letto (`useDraft`: ciò che si sta ancora leggendo non è cambiato).
 
 ## 13. Cosa resta fuori (per ora) e come si aggiunge
 

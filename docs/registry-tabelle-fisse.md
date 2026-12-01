@@ -1,6 +1,6 @@
 # REGISTRY come interfaccia di tutto il database: le tabelle fisse
 
-**Stato: design deciso con l'utente il 1° dicembre 2026, da fare.** La prima metà (§1–§5) è il design e resta; la seconda (§6–§10) sono le istruzioni per la chat che lo fa, e si toglie a lavoro finito. Ogni tappa serve da sola, e dopo ognuna ci si può fermare.
+**Stato: la prima parte della tappa 1 è fatta (1° dicembre 2026): Movements e Budget lines si vedono in REGISTRY (§1bis); restano le altre tabelle della tappa 1 e le tappe 2 e 3.** La prima metà (§1–§5) è il design e resta; la seconda (§6–§10) sono le istruzioni per la chat che lo fa, e si toglie a lavoro finito. Ogni tappa serve da sola, e dopo ognuna ci si può fermare.
 
 **Da leggere prima:** [CLAUDE.md](../CLAUDE.md), questo file, [anagrafiche.md](anagrafiche.md) (§2–§7, §10, §12), [anagrafiche-architettura.md](anagrafiche-architettura.md) (ADR-1), [moduli-architettura.md](moduli-architettura.md) (§4, §5, §7, §8).
 
@@ -24,6 +24,23 @@ Ogni volta che la tesoreria cambia il suo foglio (una colonna, un riepilogo, una
 | Come si calcola | resta codice |
 
 **Scartato:** spostare budget, tesoreria e inventario nella scatola di REGISTRY (`reg_record.data`, JSON). Si perderebbero gli importi esatti (i numeri di REGISTRY sono `number` di JavaScript), i collegamenti con un importo (`cash_entry_line.amount`), i permessi per area e stagione, e i vincoli del database; le colonne di base sarebbero bloccate lo stesso. **Scartato** anche leggere direttamente le tabelle di Postgres: una riga del budget è in tre tabelle, le colonne calcolate (Progressivo, OUTFLOW) nel database non ci sono, e si salterebbero i controlli.
+
+## 1bis. Cosa c'è adesso (tappa 1, prima parte)
+
+- In **REGISTRY**, sotto le tabelle del team, le sezioni **Budget** (Budget lines) e **Treasury** (Movements), con il lucchetto. Non sono nel menù laterale. Si filtrano, si ordinano, si raggruppano, si sommano, si scaricano e si salvano viste (griglia, kanban, calendario, linea del tempo, galleria), come ogni tabella.
+- **Gli stessi numeri delle pagine**: le righe vengono dalle stesse funzioni (`allMovements` del registro, `computedSeason` del budget). Movements sono i movimenti di **tutti gli anni**, Budget lines le righe di **tutte le stagioni** (non quelle dell'area derivata ADMINISTRATION).
+- **Chi vede cosa**: Movements chi ha `canManageCash`, Budget lines chiunque entri. Non contano le regole di accesso né l'essere admin. Con il modulo spento la tabella non c'è (404) e le sue righe non si chiedono.
+- **Chi la gestisce** (`canManage`: la tesoreria per Movements, gli admin per Budget lines) può cambiare il **nome** della tabella, l'icona, la descrizione, il **nome, la descrizione e l'ordine delle colonne**, e le **viste**. **Tutto il resto è rifiutato** (400 «… is a table of the site: its records are changed in its page»): scrivere, importare, duplicare o cancellare record, commenti, campi nuovi o tolti, accessi, moduli, viste pubbliche, webhook, e i **collegamenti** verso una tabella fissa.
+- I menù a scelta hanno le voci della loro lista con i **colori delle etichette** ([etichette.md](etichette.md)); gli altri (Season, Area, Project, fondi, fornitori) quello che c'è nelle righe.
+
+**Come è fatto, e dove è più piccolo del design:**
+- la dichiarazione è `fixedTables` in `platform.public.ts`; le schede sono `treasury.fixed.ts` e `budget.fixed.ts`, lette dai contratti;
+- nel database (migrazione `0050`) ci sono `reg_table.fixed_key` e `reg_field.base_key`; `reg_record.row_id` arriva con la tappa 2, che ne ha bisogno. Le righe di `reg_table` e `reg_field` le scrive `ensureFixedTables()` all'avvio (`main.ts`): aggiunge ciò che manca e non tocca i nomi dati dalle persone;
+- `modules/registry/fixed.service.ts` fa tutto il resto: `activeFixedTables`, `fixedLevels` (che cosa può fare chi guarda), `fixedContent` (i record). I valori stanno in `data` come quelli di ogni record: **non si possono salvare**, perché ogni scrittura passa da `lockTable` o da `managed`, che rifiutano una tabella fissa. Il `base` separato del §3 servirà quando ci saranno le colonne aggiunte;
+- nel motore: `Table.fixed`, `RecordRow.rowId`, `Viewer.fixed` e la regola in `access.ts`. `reaches()` non serve finché niente si collega a una tabella fissa;
+- l'id di un record nel motore è negativo e segue l'ordine del proprietario; fuori è sempre quello della sua tabella (`rowId`).
+
+Le misure: sul registro vero 842 movimenti in 23–44 ms e 54 righe in 24–36 ms (in sviluppo, rete compresa); alla taglia di prova in [prestazioni.md](prestazioni.md).
 
 ## 2. La scheda di una tabella fissa
 

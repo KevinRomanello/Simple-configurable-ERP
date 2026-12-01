@@ -32,11 +32,14 @@ const TABS: { value: ManageTab; label: string }[] = [
   { value: "table", label: "Table" },
 ];
 
+/** What can be changed of a table of the site: the names of its columns, its views, its own name. */
+const SITE_TABS: ManageTab[] = ["fields", "views", "table"];
+
 /** What who manages a table can change of it (docs/anagrafiche.md, §3–§10). */
 export function ManagePanels({ table, view, tab, onTab }: { table: RegTable; view: RegView | undefined; tab: ManageTab; onTab: (tab: ManageTab) => void }) {
   return (
     <div className="stack tight">
-      <Chips label="Settings of the table" value={tab} onChange={onTab} options={TABS} />
+      <Chips label="Settings of the table" value={tab} onChange={onTab} options={table.fixed ? TABS.filter((t) => SITE_TABS.includes(t.value)) : TABS} />
       {tab === "fields" && <FieldsTab table={table} />}
       {tab === "views" && <ViewsTab table={table} view={view} />}
       {tab === "forms" && <FormsTab table={table} />}
@@ -80,7 +83,7 @@ function FieldsTab({ table }: { table: RegTable }) {
             icon={faStar}
             label={`Name the records by ${f.name}`}
             className="name-star"
-            absent={!canBeName(f.type)}
+            absent={!canBeName(f.type) || table.fixed}
             onClick={() =>
               window.confirm(`Name the records of ${table.name} by «${f.name}»?\n\nLinks from other tables, titles, cards and lists will show this value for each record. You can go back by choosing the star of the field that was the name.`) &&
               act(() => registry.updateTable(table.id, { primaryFieldId: f.id }))
@@ -95,8 +98,8 @@ function FieldsTab({ table }: { table: RegTable }) {
       cell: (f) => (
         <>
           <IconButton icon={faPen} label={`Change ${f.name}`} onClick={() => setEditing(f.id)} />
-          <IconButton icon={faClone} label={`Duplicate ${f.name}`} absent={["link", "uuid"].includes(f.type)} onClick={() => act(() => registry.duplicateField(f.id))} />
-          <IconButton icon={faTrash} label={`Delete ${f.name}`} danger onClick={() => window.confirm(`Delete ${f.name} and all its values?`) && act(() => registry.deleteField(f.id))} />
+          <IconButton icon={faClone} label={`Duplicate ${f.name}`} absent={table.fixed || ["link", "uuid"].includes(f.type)} onClick={() => act(() => registry.duplicateField(f.id))} />
+          <IconButton icon={faTrash} label={`Delete ${f.name}`} danger absent={table.fixed} onClick={() => window.confirm(`Delete ${f.name} and all its values?`) && act(() => registry.deleteField(f.id))} />
         </>
       ),
     },
@@ -108,7 +111,7 @@ function FieldsTab({ table }: { table: RegTable }) {
         The <FontAwesomeIcon icon={faStar} /> marks the field that is the <strong>name of the records</strong>: its value is what a link from another table, the title of a record, a card or a list shows for each one. There is one for the table and you can change it
         whenever you like (the values do not change); a text, a number, a date, a choice or a formula can be it.
       </>}
-      actions={<Button small icon={faPlus} onClick={() => setEditing("new")}>Add a field</Button>}
+      actions={!table.fixed && <Button small icon={faPlus} onClick={() => setEditing("new")}>Add a field</Button>}
     >
       {editing === "new" && (
         <RowAction loose eyebrow="New field" title={`In ${table.name}`} onClose={() => setEditing(null)}>
@@ -125,7 +128,7 @@ function FieldsTab({ table }: { table: RegTable }) {
         expand={(f, colSpan) =>
           editing === f.id && (
             <RowAction colSpan={colSpan} eyebrow="Change field" title={f.name} context={[["Type", f.type]]} onClose={() => setEditing(null)}>
-              <FieldForm table={table} field={f} onDone={() => setEditing(null)} />
+              {table.fixed ? <SiteFieldForm table={table} field={f} onDone={() => setEditing(null)} /> : <FieldForm table={table} field={f} onDone={() => setEditing(null)} />}
             </RowAction>
           )
         }
@@ -134,6 +137,29 @@ function FieldsTab({ table }: { table: RegTable }) {
         reorder={{ label: (f) => f.name, onOrder: (ids) => act(() => registry.orderFields(table.id, ids)) }}
       />
     </Panel>
+  );
+}
+
+/** A column of a table of the site: what it is called and what it says it is for; the rest is the site's. */
+function SiteFieldForm({ table, field, onDone }: { table: RegTable; field: RegField; onDone: () => void }) {
+  const act = useAction();
+  const [initial] = useState({ name: field.name, description: field.description });
+  const [form, setForm, saved] = useDraft(`registry:field:${table.id}:${field.id}`, initial, { base: JSON.stringify(initial) });
+  const set = fieldSetter(setForm);
+  const submit = async () => {
+    if (await act(() => registry.updateField(field.id, form))) {
+      saved.discard();
+      onDone();
+    }
+  };
+  return (
+    <FormPanel title={`Change ${field.name}`} submitLabel="Save" canSubmit={form.name.trim() !== ""} onSubmit={submit} onCancel={() => saved.leave(onDone)} layout="stack">
+      <DraftNote draft={saved} name={field.name} />
+      <div className="form-grid">
+        <Field label="Name" htmlFor="site-field-name"><input id="site-field-name" className="input small" value={form.name} autoFocus onChange={(e) => set("name")(e.target.value)} /></Field>
+        <Field label="What it is for" htmlFor="site-field-description" className="wide"><input id="site-field-description" className="input small" value={form.description} onChange={(e) => set("description")(e.target.value)} /></Field>
+      </div>
+    </FormPanel>
   );
 }
 
@@ -344,7 +370,7 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
             <Field label="Linked table" htmlFor="field-target">
               <select id="field-target" className="input small" value={o.tableId ?? ""} disabled={field !== null} onChange={(e) => set({ tableId: Number(e.target.value) })}>
                 <option value="">Choose…</option>
-                {(tables.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {(tables.data ?? []).filter((t) => !t.fixed).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </Field>
             <label className="checkbox"><input type="checkbox" checked={o.multiple !== false} onChange={(e) => set({ multiple: e.target.checked })} /> Many records</label>
@@ -644,10 +670,12 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
             A group: the people in this view get the rules of this group, and may get a role of the ERP (Settings › Registry)
           </label>
         )}
-        <label className="checkbox">
-          <input type="checkbox" checked={config.shared === true} onChange={(e) => setConfig({ ...config, shared: e.target.checked })} />
-          Public: anybody with the address reads these records, with the fields shown only (the website)
-        </label>
+        {!table.fixed && (
+          <label className="checkbox">
+            <input type="checkbox" checked={config.shared === true} onChange={(e) => setConfig({ ...config, shared: e.target.checked })} />
+            Public: anybody with the address reads these records, with the fields shown only (the website)
+          </label>
+        )}
         {config.shared && (
           <>
             <Field label="Address" htmlFor="view-slug"><input id="view-slug" className="input small" placeholder="members" value={slug} onChange={(e) => setSlug(e.target.value)} /></Field>
@@ -920,16 +948,16 @@ function TableTab({ table }: { table: RegTable }) {
     }
   };
   return (
-    <Panel title="The table" actions={isAdmin && <IconButton icon={faTrash} label="Delete the table" danger onClick={() => window.confirm(`Delete ${table.name} with all its records? It cannot be undone.`) && act(() => registry.deleteTable(table.id)).then((done) => done && window.location.assign("/registry"))} />}>
+    <Panel title="The table" actions={isAdmin && !table.fixed && <IconButton icon={faTrash} label="Delete the table" danger onClick={() => window.confirm(`Delete ${table.name} with all its records? It cannot be undone.`) && act(() => registry.deleteTable(table.id)).then((done) => done && window.location.assign("/registry"))} />}>
       <DraftNote draft={saved} name={table.name} />
       <div className="form-grid">
         <Field label="Name" htmlFor="table-name"><input id="table-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Section of the menu" htmlFor="table-section"><input id="table-section" className="input small" placeholder="HR & Recruitment" value={section} onChange={(e) => setSection(e.target.value)} /></Field>
+        {!table.fixed && <Field label="Section of the menu" htmlFor="table-section"><input id="table-section" className="input small" placeholder="HR & Recruitment" value={section} onChange={(e) => setSection(e.target.value)} /></Field>}
         <Field label="Icon (an emoji)" htmlFor="table-icon"><input id="table-icon" className="input small" value={icon} onChange={(e) => setIcon(e.target.value)} /></Field>
         <Field label="What it is for" htmlFor="table-description" className="wide"><input id="table-description" className="input small" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </div>
-      <div><Button small onClick={async () => { if (await act(() => registry.updateTable(table.id, { name, section, icon, description }))) saved.discard(); }}>Save</Button></div>
-      {isAdmin && (
+      <div><Button small onClick={async () => { if (await act(() => registry.updateTable(table.id, { name, icon, description, ...(table.fixed ? {} : { section }) }))) saved.discard(); }}>Save</Button></div>
+      {isAdmin && !table.fixed && (
         <div className="inline-form">
           <Button small variant="ghost" icon={faClone} onClick={duplicate}>Duplicate the table</Button>
           <label className="checkbox"><input type="checkbox" checked={withRecords} onChange={(e) => setWithRecords(e.target.checked)} /> with its records</label>

@@ -3,6 +3,7 @@ import { contracts, type Db } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
 import { budgetLine, fund, lineFigures, priority, project } from "../../db/schema/budget";
 import { auditLabels, auditText, labelKinds, lookupRenamed, moduleInfo, permissionRules, seasonCreated, undoRules, usedBy, userFlags } from "../../platform/platform.public";
+import "./budget.fixed";
 import { budgetUndo } from "./budget.undo";
 
 // What the budget answers to the core and hears from it (docs/moduli-architettura.md, §5): who uses a category or a rate, a renamed

@@ -351,6 +351,13 @@
       "when": 1796136987963,
       "tag": "0049_sheet_colours",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796141029661,
+      "tag": "0050_fixed_tables",
+      "breakpoints": true
     }
   ]
 }

@@ -96,6 +96,16 @@ Le altre scritture (progetti, voci, contratti, fornitori, ingressi, BANK) seguon
 
 Ctrl+Shift+Z rifà: annulla il 58, con lo stesso percorso.
 
+### Copiare EXPECTED in ACTUAL (1 dicembre 2026)
+
+Chi ha compilato molte righe in EXPECTED non le riscrive in ACTUAL: un clic copia **tutto in un colpo** (quantità, prezzo, senza o con IVA come era scritto, IVA, CASH FROM anche con più fondi e nel loro ordine, BOUGHT FROM, data d'acquisto), senza altre domande.
+
+- **Dove**: il pulsante con i due fogli su ogni riga (in Compact accanto allo stato, in All columns accanto al cestino) e **«Copy to ACTUAL (n)»** nella testata del progetto, che copia tutte le righe ancora da comprare. Sul telefono c'è quello del progetto.
+- **Quali righe**: quelle con una quantità in EXPECTED e **né quantità né prezzo in ACTUAL** (la stessa regola nel server, `copyToActual`, e nel sito, `canCopyToActual`). Una riga già comprata non si tocca mai; e se in ACTUAL c'è già un fornitore, una data, un'IVA o un fondo, restano quelli.
+- **La data di arrivo non si copia**: in ACTUAL viene da PENDING.
+- **La riga copiata è comprata**: entra in PENDING, in TO PAY e nei conti ACTUAL, come se fosse stata scritta a mano.
+- `POST /api/budget/lines/copy-to-actual { lineIds }` (chi può cambiare le aree di tutte le righe, stagione aperta; altrimenti non copia niente) risponde `{ copied }`. È **una modifica sola**: un Ctrl+Z la annulla tutta. Ogni riga copiata sale di versione.
+
 ## 4. Percorso C: la vita di un importo
 
 Prendiamo una voce: **10 pezzi a 100,00 € l'uno**, sponsor "nessuno", IVA 22%, pagata dal **Team's fund**, acquistata il **20/11/2026**.

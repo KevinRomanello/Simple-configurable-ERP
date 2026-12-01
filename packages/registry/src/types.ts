@@ -128,11 +128,15 @@ export interface Table {
   /** The field that names a record in links and lists; without it, "#<id>". */
   primaryFieldId: number | null;
   access: AccessRule[];
+  /** A table of the site (the key its owner gives it): its records are shown, not kept, so nobody writes them here (docs/registry-tabelle-fisse.md). */
+  fixed?: string;
 }
 
 export interface RecordRow {
   id: number;
   tableId: number;
+  /** A record of a table of the site: its id there, which is the one people and the API see. `id` is only for the engine. */
+  rowId?: number;
   /** The stored values, by field id. */
   data: Record<string, unknown>;
   version: number;

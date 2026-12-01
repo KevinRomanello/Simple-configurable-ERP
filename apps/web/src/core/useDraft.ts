@@ -51,9 +51,10 @@ export function useDraft<T>(key: string, initial: T, options: { base?: string | 
   useEffect(() => {
     const was = began.current;
     if (base === was.base || keptAt !== null) return;
-    // a form nobody touched shows the thing as it is now (its `initial` follows the values read); a touched one says that it changed
+    // a form nobody touched shows the thing as it is now (its `initial` follows the values read); a touched one says that it changed,
+    // unless the thing was still being read when the form opened: then it is only now known what the form began from
     if (sameValue(latest.current.value, was.initial) && !sameValue(startedFrom.current, was.initial)) setRaw(startedFrom.current);
-    else setChangedUnder(true);
+    else if (was.base !== null) setChangedUnder(true);
     began.current = { base, initial: startedFrom.current };
   }, [base, keptAt]);
 

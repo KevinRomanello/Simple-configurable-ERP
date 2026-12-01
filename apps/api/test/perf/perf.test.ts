@@ -6,6 +6,7 @@ import { ownerDb, ownerPool } from "../../src/db/owner";
 import { budgetLine } from "../../src/db/schema/budget";
 import { cashEntry } from "../../src/db/schema/treasury";
 import { loadSnapshot } from "../../src/modules/budget/snapshot";
+import { ensureFixedTables } from "../../src/modules/registry/fixed.service";
 import { ADMIN, cookieFor, createUser, resetData, testApp } from "../helpers";
 import { buildSeason, SIZES } from "./dataset";
 
@@ -53,6 +54,8 @@ const PAGES: { name: string; url: string }[] = [
   { name: "inventory: components", url: "/api/inventory/components" },
   { name: "inventory: statistics", url: "/api/inventory/stats" },
   { name: "inventory: lists of Settings", url: "/api/inventory/lists" },
+  { name: "registry: movements", url: "/api/registry/tables/Movements/records?limit=1000" },
+  { name: "registry: budget lines", url: "/api/registry/tables/Budget%20lines/records?limit=1000" },
 ];
 
 interface Result {
@@ -155,6 +158,9 @@ describe.skipIf(!process.env.BENCH)("how fast the server answers", () => {
   for (const scale of (process.env.BENCH_SCALES ?? Object.keys(SIZES).join(",")).split(",")) {
     it(`on a season of size ${scale}`, async () => {
       await resetData();
+      // the tables of the site are listed in the registry, as at the start of the server, and leave no trace in the history
+      await ensureFixedTables();
+      await ownerPool.query("truncate table audit_log restart identity");
       await buildSeason(SIZES[scale]!);
       const results: Results = {};
       // the calculation on its own: what every budget page does first

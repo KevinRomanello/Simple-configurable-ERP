@@ -784,3 +784,17 @@ Il registro dimostrativo, l'account e il token di prova sono stati tolti dopo la
 - **Nel browser** (admin, tema chiaro e scuro, risposte ai salvataggi finte): «Edit colours» in una casella del registro e nella griglia del budget (il menù resta aperto, il colore mandato è quello premuto, la griglia si aggiorna, niente errori); il menù di Forma con i tre conti colorati, e la scelta manda `account`; la matita da CASH LEDGER; Settings › Register; TO PAY; spuntare «Check fattura» ferma il browser 0–63 ms nelle due pagine (257–324 prima).
 - **Visto facendo e corretto:** «Edit colours», fisso in fondo alla lista, copriva l'ultima voce scelta con le frecce e il pulsante «No colour».
 - **Non provato:** un salvataggio vero dal browser; il telefono (con la modifica da telefono spenta il registro non si apre); un pm con la spunta Treasury; lo scaricamento del file; PENDING, inventario e anagrafiche con i colori nuovi.
+
+**1 dicembre 2026: copiare EXPECTED in ACTUAL** ([come-funziona.md](come-funziona.md), «Copiare EXPECTED in ACTUAL»). Chiesto dall'utente: un clic e copia tutto.
+- **Prove:** 4 in `budget.routes.test.ts` (tutto tranne la data di arrivo, più righe in una modifica sola e un Ctrl+Z che la annulla; più fondi nel loro ordine; ciò che è comprato non si tocca e ciò che ACTUAL ha già resta; permessi, tutto o niente), la stagione in sola lettura in `seasons.routes.test.ts`, 2 in `copyToActual.test.ts` nel sito.
+- **Nel browser** (risposte ai salvataggi finte, tema chiaro e scuro): il pulsante della riga in Compact (non apre la riga) e in All columns, quello del progetto con il numero, gli avvisi.
+- **Non provato:** un salvataggio vero dal browser; il telefono.
+
+**1 dicembre 2026: le tabelle del sito in REGISTRY, prima parte** ([registry-tabelle-fisse.md](registry-tabelle-fisse.md), §1bis): Movements e Budget lines, da vedere.
+- **Database:** migrazione `0050` (due colonne facoltative); copia prima (`copia-erp-prima-tabelle-fisse.dump`, ignorata da git). All'avvio il server scrive 2 tabelle, 2 viste e 41 colonne (con le loro righe di storico, senza autore).
+- **Gli stessi numeri** (browser, database di sviluppo): 842 movimenti su 842 uguali alle pagine del registro di tutti gli anni (data, importo, Progressivo del conto, Progressivo); 54 righe su 54 uguali alle pagine delle aree (netto, IVA, OUTFLOW di EXPECTED e ACTUAL).
+- **Prove:** 12 in `fixed.routes.test.ts`; il motore delle anagrafiche passa **senza cambiare le sue prove** (67). **Mutazioni** (8, tutte trovate): `canRead` tolto, rifiuto di `managed`, viste pubbliche, collegamenti, modulo spento, id verso l'esterno, e le due regole del motore.
+- **Conteggi:** API 697 (681; 12 + 4), sito 334 (332; 2).
+- **Visto provando e corretto** (due difetti di prima): le griglie di REGISTRY con più di 30 record erano alte 2 px; aprire un record diceva sempre «changed after you started writing».
+- **Benchmark:** tutte le risposte uguali alla baseline; le due pagine nuove 25–46 ms e 47–85 ms alla taglia reale in tre corse (soglia 150), 107 e 245 ms a quella da stress, con il computer occupato da altro (il carico era 8–10 e anche `/api/me`, che nessuno ha toccato, segnava +268%): i tempi degli altri non si possono confrontare in queste corse.
+- **Non provato:** un pm con la spunta Treasury e un viewer nel browser (solo le prove dell'API), il telefono, lo scaricamento del file, kanban e calendario su queste tabelle.

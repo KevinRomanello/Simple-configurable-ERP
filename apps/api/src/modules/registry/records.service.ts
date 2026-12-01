@@ -155,7 +155,7 @@ export async function listRecords(tableRef: string | number, query: Query) {
     groups: result.groups?.map((g) => ({ ...g, aggregates: g.aggregates?.map((a) => ({ field: reg.field(a.field)!.name, fn: a.fn, value: a.value })) })),
     aggregates: result.aggregates?.map((a) => ({ field: reg.field(a.field)!.name, fn: a.fn, value: a.value })),
     fields: s.shown.map((f) => ({ id: f.id, name: f.name, type: f.type })),
-    canCreate: atLeast(permission.level, "edit"),
+    canCreate: !table.fixed && atLeast(permission.level, "edit"),
   };
 }
 
@@ -191,7 +191,7 @@ export async function listNames(tableRef: string | number, viewRef?: string) {
   const env = { today: reg.snapshot.today, peopleTableId: reg.snapshot.settings.peopleTableId, me: { email: viewer.email, personId: viewer.personId, userId: viewer.userId } };
   return visibleRecords(reg, table, viewer)
     .filter((r) => !view || matches(reg, r, view.config.filter, env))
-    .map((r) => ({ id: r.id, name: reg.display(r.id) }))
+    .map((r) => ({ id: r.rowId ?? r.id, name: reg.display(r.id) }))
     .sort((a, b) => a.name.localeCompare(b.name, "it"));
 }
 
@@ -204,7 +204,7 @@ export function needReadable(reg: Registry, table: Table, viewer: Viewer) {
 /** GET /registry/tables/:t/records/:id: the record, what may be changed in it, and the names of its links. */
 export async function getRecord(tableRef: string | number, recordId: number) {
   const { reg, table, viewer } = await open(tableRef);
-  const record = reg.record(recordId);
+  const record = table.fixed ? reg.recordsOf(table.id).find((r) => r.rowId === recordId) : reg.record(recordId);
   if (!record || record.tableId !== table.id) throw notFound("Record");
   const permission = needRecord(reg, table, record, viewer, "read");
   const fields = reg.fieldsOf(table.id).filter((f) => permission.visible.has(f.id));

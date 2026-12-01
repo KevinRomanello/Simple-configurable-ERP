@@ -40,7 +40,7 @@ function icsEvent(reg: Registry, table: Table, record: RecordRow, start: Field, 
   if (!/^\d{4}-\d{2}-\d{2}/.test(from)) return [];
   const to = end ? textOf(reg.value(record, end)).slice(0, 25) : "";
   const allDay = from.length === 10;
-  const lines = ["BEGIN:VEVENT", `UID:registry-${record.id}@erp`, `DTSTAMP:${icsMoment(record.updatedAt)}`, `SUMMARY:${icsText(reg.display(record.id))}`];
+  const lines = ["BEGIN:VEVENT", `UID:registry-${table.fixed ? `${table.id}-${record.rowId}` : record.id}@erp`, `DTSTAMP:${icsMoment(record.updatedAt)}`, `SUMMARY:${icsText(reg.display(record.id))}`];
   if (allDay) {
     lines.push(`DTSTART;VALUE=DATE:${icsDay(from)}`);
     // the end of a day-long event is the day after its last one
@@ -49,7 +49,7 @@ function icsEvent(reg: Registry, table: Table, record: RecordRow, start: Field, 
     lines.push(`DTSTART:${icsMoment(from)}`);
     if (/^\d{4}-\d{2}-\d{2}T/.test(to) && to >= from) lines.push(`DTEND:${icsMoment(to)}`);
   }
-  lines.push(`URL:${base}/registry/${encodeURIComponent(table.name)}?record=${record.id}`, "END:VEVENT");
+  lines.push(`URL:${base}/registry/${encodeURIComponent(table.name)}?record=${record.rowId ?? record.id}`, "END:VEVENT");
   return lines;
 }
 
