@@ -9,6 +9,10 @@ import { Chips } from "../../core/Chips";
 import { DraftNote } from "../../core/DraftNote";
 import { DataTable, Field, FormPanel, Panel, RowAction, Table, TableScroll, type Column } from "../../core/ui";
 import { useMe } from "../../platform/auth";
+import { useLabels } from "../../platform/labels";
+import { paletteColor } from "../../core/palette";
+import { Swatches } from "../../core/Swatches";
+import { Tag } from "../../core/Tag";
 import { canBeName, COMPUTED, FIELD_TYPE_LABELS, groupLevels, NEW_FIELD_TYPES } from "./registry";
 import { sheetAsCsv } from "./registrySheet";
 import { useAction } from "../../core/useAction";
@@ -172,7 +176,32 @@ interface FieldDraft {
   inverseMultiple: boolean;
   /** One per line. */
   choices: string;
+  /** The colour of each choice, by its name. */
+  colors: Record<string, string>;
   button: "webhook" | "url";
+}
+
+/** The colour of each choice of a field, beside its name as its label will be (docs/etichette.md): one open at a time. */
+function ChoiceColors({ names, colors, onChange }: { names: string[]; colors: Record<string, string>; onChange: (colors: Record<string, string>) => void }) {
+  const palette = useLabels().colors;
+  const [open, setOpen] = useState<string | null>(null);
+  const choose = (name: string, color: string | null) => {
+    const { [name]: _, ...others } = colors;
+    onChange(color === null ? others : { ...others, [name]: color });
+    setOpen(null);
+  };
+  return (
+    <div className="stack tight">
+      <div className="chips-inline">
+        {names.map((name) => (
+          <button key={name} type="button" className="edit-cell fit" aria-expanded={open === name} aria-label={`Change the colour of ${name}`} onClick={() => setOpen(open === name ? null : name)}>
+            <Tag color={paletteColor(colors[name])}>{name}</Tag>
+          </button>
+        ))}
+      </div>
+      {open !== null && names.includes(open) && <Swatches colors={palette} value={paletteColor(colors[open])} name={open} none="No colour" onChoose={(color) => choose(open, color)} />}
+    </div>
+  );
 }
 
 function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField | null; onDone: () => void }) {
@@ -188,23 +217,25 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
     inverseName: "",
     inverseMultiple: true,
     choices: (field?.options.choices ?? []).map((c) => c.name).join("\n"),
+    colors: Object.fromEntries((field?.options.choices ?? []).flatMap((c) => (c.color ? [[c.name, c.color]] : []))),
     button: field?.options.url ? "url" : "webhook",
   }));
   const [form, setForm, saved] = useDraft<FieldDraft>(`registry:field:${table.id}:${field?.id ?? "new"}`, initial, { base: JSON.stringify(initial) });
-  const { name, type, o, required, unique, description, inverseName, inverseMultiple, choices, button } = form;
+  const { name, type, o, required, unique, description, inverseName, inverseMultiple, choices, colors, button } = form;
   const setOf = fieldSetter(setForm);
-  const [setName, setType, setRequired, setUnique, setDescription, setInverseName, setInverseMultiple, setChoices, setButton] =
-    [setOf("name"), setOf("type"), setOf("required"), setOf("unique"), setOf("description"), setOf("inverseName"), setOf("inverseMultiple"), setOf("choices"), setOf("button")];
+  const [setName, setType, setRequired, setUnique, setDescription, setInverseName, setInverseMultiple, setChoices, setColors, setButton] =
+    [setOf("name"), setOf("type"), setOf("required"), setOf("unique"), setOf("description"), setOf("inverseName"), setOf("inverseMultiple"), setOf("choices"), setOf("colors"), setOf("button")];
   const tables = useQuery({ queryKey: ["registry-tables"], queryFn: registry.tables });
   const link = table.fields.find((f) => f.id === o.linkFieldId);
   const target = useQuery({ queryKey: ["registry-table", link?.options.tableId], queryFn: () => registry.table(link!.options.tableId!), enabled: link?.options.tableId !== undefined });
   const hooks = useQuery({ queryKey: ["registry-webhooks", table.id], queryFn: () => registry.webhooks(table.id), enabled: type === "button" });
   const set = (change: FieldOptions) => setForm((f) => ({ ...f, o: { ...f.o, ...change } }));
+  const choiceNames = choices.split("\n").map((c) => c.trim()).filter(Boolean);
   const num = (text: string) => (text === "" ? undefined : Number(text));
 
   const submit = async () => {
     const options: FieldOptions = { ...o };
-    if (type === "select" || type === "multiselect") options.choices = choices.split("\n").map((c) => c.trim()).filter(Boolean).map((n) => ({ name: n }));
+    if (type === "select" || type === "multiselect") options.choices = choiceNames.map((n) => ({ name: n, ...(colors[n] ? { color: colors[n] } : {}) }));
     delete options.inverseId;
     // a default typed as text: lists by commas; nothing means none
     const d = typeof options.default === "string" ? options.default.trim() : options.default;
@@ -303,7 +334,10 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
         {type === "user" && <label className="checkbox"><input type="checkbox" checked={o.multiple === true} onChange={(e) => set({ multiple: e.target.checked })} /> More than one person</label>}
         {type === "rating" && <Field label="Stars" htmlFor="field-stars"><input id="field-stars" className="input small" type="number" min={1} max={10} value={o.max ?? 5} onChange={(e) => set({ max: num(e.target.value) })} /></Field>}
         {(type === "select" || type === "multiselect") && (
-          <Field label="Choices, one per line" htmlFor="field-choices" className="wide"><textarea id="field-choices" className="input" rows={5} value={choices} onChange={(e) => setChoices(e.target.value)} /></Field>
+          <>
+            <Field label="Choices, one per line" htmlFor="field-choices" className="wide"><textarea id="field-choices" className="input" rows={5} value={choices} onChange={(e) => setChoices(e.target.value)} /></Field>
+            {choiceNames.length > 0 && <Field label="Their colours" className="wide"><ChoiceColors names={choiceNames} colors={colors} onChange={setColors} /></Field>}
+          </>
         )}
         {type === "link" && (
           <>

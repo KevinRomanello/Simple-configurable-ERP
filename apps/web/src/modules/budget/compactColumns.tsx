@@ -48,8 +48,9 @@ const COLUMNS: Record<CompactColumnId, CompactColumn> = {
   "actual.outflow": outflowColumn("actual"),
   state: {
     header: "STATE",
-    text: (l, known) => lineState(l, known).map((s) => s.label).join(", "),
-    sort: (l, known) => lineState(l, known).map((s) => s.label).join(", "),
+    // drawn as labels; sorted so that the same states are together
+    text: () => "",
+    sort: (l, known) => lineState(l, known).map((s) => s.value).join(", "),
   },
 };
 

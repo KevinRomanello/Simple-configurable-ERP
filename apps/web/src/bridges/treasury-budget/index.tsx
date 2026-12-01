@@ -2,11 +2,13 @@ import { faMoneyBillWave } from "@fortawesome/free-solid-svg-icons";
 import { CategoryVoci } from "./CategoryVoci";
 import { deleteInflow, linkToLines, receiveInflow } from "./rowActions";
 import { LinesToPay, PaymentsToTie } from "./HomeParts";
-import { ToPayPage } from "./ToPayPage";
 import { inflowActions, payments } from "../../modules/budget/public";
 import { registerRowActions, registerSettings } from "../../modules/treasury/public";
 import { fill } from "../../core/slots";
+import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
+
+const ToPayPage = lazyPage(() => import("./ToPayPage"), "ToPayPage");
 
 /**
  * The bridge between the treasury and the budget (docs/moduli-architettura.md, §4.3): on only while both are. TO PAY and its orders, in the

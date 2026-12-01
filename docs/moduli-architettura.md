@@ -609,10 +609,10 @@ Cinque tappe: le cartelle con il client e i tipi divisi (1), i manifesti (2), i 
 - **Visto scrivendo:** dopo i nomi nuovi Vite e la cartella condivisa del contenitore ricordavano i file vecchi (`./NewLine` portava ancora a `newLine.ts`). Il contenitore `web` va riavviato dopo questa tappa (`docker compose restart web`).
 - **Tappa 2, i manifesti:** ogni modulo e ogni ponte ha il suo `index.tsx` con un oggetto `Manifest` (il tipo è in `platform/manifest.tsx`):
   - `key` e `needs`, i moduli di cui ha bisogno: un ponte è acceso solo con tutti e due i suoi;
-  - `routes`, le pagine; il registry anche `openRoutes`, i moduli pubblici fuori dal login;
+  - `routes`, le pagine (`lazyPage`, dal 30 novembre 2026: il codice di una pagina si carica quando si apre, [prestazioni.md](prestazioni.md), §7); il registry anche `openRoutes`, i moduli pubblici fuori dal login;
   - `menuGroups`, i gruppi del menù: titolo, posto, gli indirizzi che lo aprono da solo, e chi lo vede (`useShown`, un hook: il Registry chiede al server);
   - `menu`, le voci: in un gruppo suo o di un altro, con il posto e chi le vede (`shown`). Un gruppo di cui la persona non vede nessuna voce non si disegna (fase D: un User senza la spunta Treasury vede il gruppo Treasury con la sola TO PAY, un viewer non lo vede);
-  - `settings`, le sezioni di Settings: chiave, nome, posto, chi può usarle e il componente.
+  - `settings`, le sezioni di Settings: chiave, nome, posto, chi può usarle e il componente (`lazyPage` anche lui).
 
   Anche la piattaforma ha il suo (`platform/index.tsx`: Users, Settings, History, il gruppo Admin e la sezione App).
 - **L'unico elenco** è `apps/web/src/manifests.ts` (`MANIFESTS`), del cablaggio come `App.tsx`. `App.tsx` lo passa alla piattaforma con un contesto React (`ManifestsProvider`) e `useManifests()` dà quelli accesi secondo `/api/me` (`modules`): così `platform/` non importa nessun modulo.
@@ -705,7 +705,7 @@ Tre tappe: gli interruttori nel server (1), il sito che si spegne a pezzi (2), l
 
 ---
 
-### G9: il confine con il nucleo e la velocità (piano, 27 novembre 2026; da fare)
+### G9: il confine con il nucleo e la velocità (piano, 27 novembre 2026; tappe 1–3 da fare, la 4 chiusa il 30 novembre)
 
 La revisione dell'architettura del 27 novembre ha trovato **sette punti**: quattro sono stati corretti subito (sotto, «Fatto»), tre restano per questo passo. In più, su richiesta dell'utente, **la velocità deve restare molto alta**: il passo ha una parte sulle prestazioni, misurata con il benchmark (`pnpm bench`, [prestazioni.md](prestazioni.md)) prima e dopo ogni tappa.
 
@@ -731,11 +731,12 @@ La revisione dell'architettura del 27 novembre ha trovato **sette punti**: quatt
 - `setManagedCheck` (una variabile globale di `users.service`, impostata da rolesync) diventa una porta del nucleo, che il ponte `registry-access` riempie.
 - Rolesync scrive `app_user` e `user_area` direttamente: passa dalle funzioni pubbliche degli utenti, con le stesse regole di Users (per esempio «resta almeno un admin attivo»).
 
-**Tappa 4, la velocità** (misure del benchmark del 27 novembre 2026: le risposte sono identiche a prima, ma le pagine pesanti restano fra 110 e 235 ms):
-- **Un solo snapshot per richiesta.** CASH FLOW, Gantt, TOTAL, TO PAY e PENDING calcolano lo snapshot e le righe anche più volte nella stessa richiesta (già P9 in [controllo-bug-e-prestazioni.md](controllo-bug-e-prestazioni.md)): tenerlo per la richiesta, come `currentActive()`.
-- **Le porte che leggono tabelle intere.** `entryLinks` legge tutti i legami del registro a ogni apertura del registro; `lineReceipts` tutti gli arrivi di tutte le stagioni a ogni snapshot; `linePayments` tutti i pagamenti. Vanno limitati alla stagione o agli id chiesti, con gli indici che ci sono già.
-- **Gli interruttori.** Si leggono dal database a ogni richiesta (0,05–0,2 ms, G8). Si possono tenere in memoria e rileggere solo quando un admin li cambia; un solo server, quindi nessun problema di copie diverse.
-- **La regola**: nessuna tappa si chiude se il benchmark peggiora oltre la soglia di [prestazioni.md](prestazioni.md); la tappa 4 deve migliorare le pagine pesanti, misurato.
+**Tappa 4, la velocità: chiusa il 30 novembre 2026.** Rifatte le misure ([prestazioni.md](prestazioni.md), §4 e §7), il piano di prima non reggeva, e il tempo che si sentiva era nel sito:
+- **«Un solo snapshot per richiesta» era sbagliato:** CASH FLOW, Gantt, TO PAY e PENDING lo caricano **già una volta**; TOTAL per anno e per macchina uno per stagione, com'è giusto. CASH FLOW calcola le *righe* quattro volte (P9), che è un'altra cosa e costa poco: lasciato così.
+- **Le porte che leggono tabelle intere** lo fanno apposta: leggere tutti i legami costa meno che passare migliaia di id (misurato in G4, tappa 3). Il registro è a 8 ms alla taglia reale.
+- **Gli interruttori in memoria:** 0,05–0,2 ms a richiesta, non vale il lavoro.
+- **Tenere lo snapshot in memoria fra una richiesta e l'altra** farebbe scendere le pagine del budget da circa 30 a pochi millisecondi, ma chiede di sapere con certezza quando buttarlo: non fatto, alla taglia reale 30 ms non si sentono.
+- **Fatto:** CASH REGISTER ridisegna solo le righe che cambiano, le caselle mostrano subito ciò che si è scritto, le pagine del sito si caricano quando si aprono (P6); i salvataggi, misurati, costano circa 1 ms.
 
 ## 12. Le prove
 

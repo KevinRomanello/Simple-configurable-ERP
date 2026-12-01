@@ -5,7 +5,9 @@ import { useState } from "react";
 import { registry, type FileRef, type LinkedRef } from "./api";
 import { formatDuration, isPicture, showValue } from "./registry";
 import { PictureLink } from "../../core/Picture";
+import { paletteColor } from "../../core/palette";
 import { SearchSelect } from "../../core/SearchSelect";
+import { Tag } from "../../core/Tag";
 import { Barcode, QrCode } from "./Codes";
 
 // Showing and changing one value of the registry, by the type of its field: the same in the record and in
@@ -19,7 +21,13 @@ interface Described {
 
 const isRefs = (v: unknown): v is LinkedRef[] => Array.isArray(v) && v.every((x) => typeof x === "object" && x !== null && "id" in x);
 
-/** A value to read: links as pills, files as links that open them, the rest as text. */
+/** The colour of the label of a choice, when it has one (docs/etichette.md). */
+export const choiceColor = (field: Described, value: unknown) => paletteColor(field.options.choices?.find((c) => c.name === value)?.color);
+
+/** The choices of a field to choose from, with their colours. */
+export const fieldChoices = (field: Described) => (field.options.choices ?? []).map((c) => ({ value: c.name, label: c.name, color: paletteColor(c.color) }));
+
+/** A value to read: choices and links as labels, files as links that open them, the rest as text. */
 export function ValueView({ field, value }: { field: Described; value: unknown }) {
   if (field.type === "attachment" && Array.isArray(value)) {
     return (
@@ -30,10 +38,11 @@ export function ValueView({ field, value }: { field: Described; value: unknown }
       </span>
     );
   }
+  if (field.type === "select" && typeof value === "string" && value) return <Tag color={choiceColor(field, value)}>{value}</Tag>;
   if ((field.type === "link" || field.type === "multiselect" || field.type === "user") && Array.isArray(value)) {
     return (
       <span className="chips-inline">
-        {value.map((v, i) => <span key={i} className="pill teal">{showValue(field, v)}</span>)}
+        {value.map((v, i) => <Tag key={i} color={choiceColor(field, v) ?? "grey"}>{showValue(field, v)}</Tag>)}
       </span>
     );
   }
@@ -108,10 +117,7 @@ export function ValueInput({ id, field, value, onChange, choices, disabled }: {
       return <LinkInput id={id} multiple={o.multiple === true} value={isRefs(value) ? value : []} choices={choices ?? []} disabled={disabled} onChange={onChange} />;
     case "select":
       return (
-        <select id={id} className="input small" value={text} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
-          <option value="">—</option>
-          {(o.choices ?? []).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-        </select>
+        <SearchSelect id={id} value={text} disabled={disabled} onChange={(v) => onChange(v || null)} choices={[{ value: "", label: "—" }, ...fieldChoices(field)]} />
       );
     case "multiselect": {
       const list = Array.isArray(value) ? (value as string[]) : [];
@@ -120,7 +126,7 @@ export function ValueInput({ id, field, value, onChange, choices, disabled }: {
           {(o.choices ?? []).map((c) => (
             <label key={c.name} className="checkbox">
               <input type="checkbox" checked={list.includes(c.name)} disabled={disabled} onChange={(e) => onChange(e.target.checked ? [...list, c.name] : list.filter((x) => x !== c.name))} />
-              {c.name}
+              <Tag color={paletteColor(c.color)}>{c.name}</Tag>
             </label>
           ))}
         </div>

@@ -1,6 +1,6 @@
 import { totalOf } from "@erp/calc";
 import { contracts } from "../../core/contracts";
-import { auditLabels, auditText, bridgeInfo, permissionRules, undoRules } from "../../platform/platform.public";
+import { auditLabels, auditText, bridgeInfo, labelKinds, permissionRules, undoRules } from "../../platform/platform.public";
 import { inflowDeleting, inflowReceipts, linePayments, outsideBudgetOf, registerBank, registerSponsorship } from "../../modules/budget/budget.public";
 import { entryChanging, entryLinks, registerBalanceAt, sponsorshipMoneyBetween } from "../../modules/treasury/treasury.public";
 import { assertCanDeleteInflow, assertLinksHold, linksOfEntries, paymentsOfLines, receiptsOf } from "./links.service";
@@ -57,6 +57,19 @@ contracts.declare(auditLabels, OWNER, {
   category_voce: (row) => `Voce ${String(row.voce_id ?? "")} for category ${String(row.category_id ?? "")}`,
   purchase_order: (row) => `order ${auditText(row, "name")}`,
   order_line: (row) => `line ${String(row.line_id ?? "")} in order ${String(row.order_id ?? "")}`,
+});
+
+// what the team still has to pay of a purchase: the states of TO PAY and of the STATE of a line (docs/etichette.md)
+contracts.declare(labelKinds, OWNER, {
+  kind: "payment",
+  title: "The payment of a purchase",
+  fixed: [
+    { key: "planned", name: "Planned", color: "grey" },
+    { key: "due", name: "To pay", color: "amber" },
+    { key: "partial", name: "Part paid", color: "sky" },
+    { key: "paid", name: "Paid", color: "green" },
+    { key: "over", name: "Overpaid", color: "red" },
+  ],
 });
 
 // what joins it to its modules and goes off with either of them (Settings › App › Modules says it under each)

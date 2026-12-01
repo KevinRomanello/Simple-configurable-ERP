@@ -1,4 +1,5 @@
 import { platformApi } from "./api";
+import { colorColumn } from "./LabelSettings";
 import type { SettingsView } from "./types";
 import { DeleteButton } from "../core/ListButtons";
 import { QuickAdd, usedBy } from "../core/QuickAdd";
@@ -10,6 +11,7 @@ export function VatRatesPanel({ rates }: { rates: SettingsView["vatRates"] }) {
   const act = useAction();
   const columns: Column<SettingsView["vatRates"][number]>[] = [
     { key: "rate", header: "VAT RATE", num: true, sort: (r) => r.rate, cell: (r) => `${r.rate}%` },
+    colorColumn("vat-rate", (r) => `${r.rate}%`),
     usedBy(),
     { key: "delete", header: "", num: true, cell: (r) => <DeleteButton label={`${r.rate}%`} usedBy={r.usedBy} onDelete={() => act(() => platformApi.deleteVatRate(r.id))} /> },
   ];

@@ -1,8 +1,8 @@
 import { computeLines, type CalcLine, type PhaseCalc } from "./lines";
 import type { Snapshot } from "./snapshot";
-import { PRIORITIES, type Priority } from "./types";
 
-export type PriorityFilter = "all" | Priority | "high-to-low" | "low-to-high";
+/** The name of a priority, or one of these three. */
+export type PriorityFilter = "all" | "high-to-low" | "low-to-high" | (string & {});
 export type ItemsSort = "estimate-date" | "actual-date" | "area-project";
 
 export interface ItemsFilters {
@@ -26,7 +26,7 @@ export interface ItemRow {
   projectName: string;
   item: string;
   category: string;
-  priority: Priority | null;
+  priority: string | null;
   estimate: ItemPhase;
   actual: ItemPhase;
 }
@@ -55,6 +55,7 @@ const phaseOf = (p: PhaseCalc): ItemPhase => ({
 export function itemsView(snapshot: Snapshot, filters: ItemsFilters): ItemsView {
   const allowed =
     filters.categories.length > 0 ? filters.categories : snapshot.lookups.categories;
+  const { priorities } = snapshot.lookups;
   const areaOrder = new Map(snapshot.areas.map((a, index) => [a.id, index]));
 
   const entries = computeLines(snapshot)
@@ -64,17 +65,15 @@ export function itemsView(snapshot: Snapshot, filters: ItemsFilters): ItemsView 
       line,
       order,
       areaIndex: areaOrder.get(line.areaId) ?? 0,
-      priority: (PRIORITIES as readonly string[]).includes(line.priority ?? "")
-        ? (line.priority as Priority)
-        : null,
+      priority: line.priority !== null && priorities.includes(line.priority) ? line.priority : null,
     }))
     .filter(({ priority }) =>
-      (PRIORITIES as readonly string[]).includes(filters.priority) ? priority === filters.priority : true,
+      priorities.includes(filters.priority) ? priority === filters.priority : true,
     );
 
   const groupedByArea = filters.sort === "area-project";
   const sortsByPriority = filters.priority === "high-to-low" || filters.priority === "low-to-high";
-  const rank = (p: Priority | null) => (p === null ? Infinity : PRIORITIES.indexOf(p));
+  const rank = (p: string | null) => (p === null ? Infinity : priorities.indexOf(p));
   const dateOf = (line: CalcLine) =>
     (filters.sort === "actual-date" ? line.actual.purchaseDate : line.estimate.purchaseDate) ?? NO_DATE;
 

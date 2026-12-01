@@ -6,12 +6,13 @@ import { Chips } from "../../core/Chips";
 import { SearchSelect } from "../../core/SearchSelect";
 import { Field, FormPanel } from "../../core/ui";
 import { choosesOwnRate, fundsOfBoth, isSameActual, lineBody, newLineDraft, PHASES_OF, withSameActual, type FillIn, type LineDraft, type PhaseDraft } from "./lineDraft";
+import { choicesWithNone } from "../../platform/labels";
 import { carLabel } from "../../platform/season";
 import { todayIso } from "../../core/today";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
 import { DraftNote } from "../../core/DraftNote";
-import type { GridLookups } from "./areaColumns";
+import { namesOf, rateChoices, type GridLookups } from "./areaColumns";
 
 const PHASE_TITLE: Record<Phase, string> = { estimate: "EXPECTED", actual: "ACTUAL" };
 const FILL_IN: { value: FillIn; label: string }[] = [
@@ -76,10 +77,7 @@ export function PhaseFields({ idPrefix, phase, draft, lookups, onChange, fixedFu
         </Field>
         {fixedFunds === undefined && choosesOwnRate(draft.fund, lookups) && (
           <Field label="VAT %" htmlFor={id("vat")}>
-            <select id={id("vat")} className="input small" value={draft.vatRate} onChange={(e) => onChange({ vatRate: e.target.value })}>
-              <option value="">Choose…</option>
-              {lookups.vatRates.map((r) => <option key={r} value={r}>{r}%</option>)}
-            </select>
+            <SearchSelect id={id("vat")} value={draft.vatRate} onChange={(vatRate) => onChange({ vatRate })} choices={rateChoices(lookups)} />
           </Field>
         )}
         <Field label="Purchase date (today if empty)" htmlFor={id("purchase")}>
@@ -180,16 +178,10 @@ export function NewLine({ project, lookups, onDone }: { project: { id: number; n
         </Field>
         <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />
         <Field label="Category" htmlFor={`${idPrefix}-category`}>
-          <select id={`${idPrefix}-category`} className="input small" value={draft.category} onChange={(e) => change({ category: e.target.value })}>
-            <option value="">—</option>
-            {lookups.categories.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <SearchSelect id={`${idPrefix}-category`} value={draft.category} onChange={(category) => change({ category })} choices={choicesWithNone(lookups.labels, "category", namesOf(lookups.categories))} />
         </Field>
         <Field label="Priority" htmlFor={`${idPrefix}-priority`}>
-          <select id={`${idPrefix}-priority`} className="input small" value={draft.priority} onChange={(e) => change({ priority: e.target.value })}>
-            <option value="">—</option>
-            {lookups.priorities.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+          <SearchSelect id={`${idPrefix}-priority`} value={draft.priority} onChange={(priority) => change({ priority })} choices={choicesWithNone(lookups.labels, "priority", namesOf(lookups.priorities))} />
         </Field>
         <CarField id={`${idPrefix}-car`} value={draft.car} lookups={lookups} onChange={(car) => change({ car })} />
       </div>

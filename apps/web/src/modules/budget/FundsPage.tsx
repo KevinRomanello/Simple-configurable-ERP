@@ -8,7 +8,11 @@ import type { FundSummaryRow, Phase } from "../../core/calcTypes";
 import { IconButton } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
 import { CommitInput } from "../../core/CommitInput";
+import { EditCell } from "../../core/EditCell";
 import { TableBox } from "../../core/ExportBlocks";
+import { rateChoices } from "./areaColumns";
+import { SearchSelect } from "../../core/SearchSelect";
+import { Label, useLabels } from "../../platform/labels";
 import { MonthlyChart, MonthlyTable } from "./MonthlyInflows";
 import { PhasePair } from "./PhasePair";
 import { SortTh } from "../../core/SortTh";
@@ -22,15 +26,13 @@ import { fieldSetter, useDraft } from "../../core/useDraft";
 
 const TITLE: Record<Phase, string> = { estimate: "EXPECTED", actual: "ACTUAL" };
 
-const TYPE_LABEL: Record<Gives, string> = {
+/** What each kind of sponsor gives, said under its choice (its name is a label: docs/etichette.md). */
+const GIVES_HINT: Record<Gives, string> = {
   fund: "Gives a fund",
   unlimited: "Gives a fund, no limit",
   gift: "Gives goods, no VAT",
   gift_vat: "Gives goods, VAT on the counter-invoice",
 };
-
-/** The same, shorter, for the table of sponsors. */
-const TYPE_SHORT: Record<Gives, string> = { fund: "Fund", unlimited: "Fund, no limit", gift: "Goods, no VAT", gift_vat: "Goods + VAT" };
 
 /** CASH FROM: the sponsors, their contracts, what is left of them, and who pays the VAT. */
 export function FundsPage() {
@@ -80,6 +82,7 @@ interface SponsorDraft {
 
 function NewSponsor({ onDone }: { onDone: () => void }) {
   const act = useAction();
+  const labels = useLabels();
   const funds = useQuery({ queryKey: ["funds"], queryFn: () => budgetApi.funds() });
   const rates = useQuery({ queryKey: ["vat-rates"], queryFn: platformApi.vatRates });
   const fixedRates = useQuery({ queryKey: ["fixed-sponsor-rates"], queryFn: budgetApi.fixedSponsorRates });
@@ -123,15 +126,11 @@ function NewSponsor({ onDone }: { onDone: () => void }) {
           <input id="sponsor-name" className="input small" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Gives" htmlFor="sponsor-type">
-          <select id="sponsor-type" className="input small" value={gives} onChange={(e) => setGives(e.target.value as Gives)}>
-            {(Object.keys(TYPE_LABEL) as Gives[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
-          </select>
+          <SearchSelect id="sponsor-type" value={gives} onChange={(value) => setGives(value as Gives)} choices={labels.fixed("gives")} />
+          <span className="hint">{GIVES_HINT[gives]}</span>
         </Field>
         <Field label="VAT %" htmlFor="sponsor-rate">
-          <select id="sponsor-rate" className="input small" value={fixed !== undefined ? String(fixed) : rate} disabled={fixed !== undefined} onChange={(e) => setRate(e.target.value)}>
-            {fixed === undefined && <option value="">Choose…</option>}
-            {(rates.data ?? []).map((r) => <option key={r} value={r}>{r}%</option>)}
-          </select>
+          <SearchSelect id="sponsor-rate" value={fixed !== undefined ? String(fixed) : rate} disabled={fixed !== undefined} onChange={setRate} choices={rateChoices({ labels, vatRates: rates.data ?? [] })} />
         </Field>
         <Field label="Group (optional)" htmlFor="sponsor-group">
           <input id="sponsor-group" className="input small" list={GROUPS_LIST} maxLength={60} value={group} onChange={(e) => setGroup(e.target.value)} />
@@ -240,7 +239,7 @@ const SPONSOR_SORT: SortAccessors<Fund> = {
   actualValue: (f) => (f.contracts.actual ? Number(f.contracts.actual.amount) : null),
   estimateDate: (f) => f.contracts.estimate?.inflowDate ?? null,
   actualDate: (f) => f.contracts.actual?.inflowDate ?? null,
-  type: (f) => TYPE_SHORT[givesOf(f)],
+  type: givesOf,
   vat: (f) => f.vatRate,
   group: (f) => f.group || null,
 };
@@ -248,6 +247,7 @@ const SPONSOR_SORT: SortAccessors<Fund> = {
 /** The definition of every sponsor and what it is worth, one row each, edited in place. */
 function SponsorsPanel() {
   const act = useAction();
+  const labels = useLabels();
   const canEdit = useCanEditShared();
   const funds = useQuery({ queryKey: ["funds"], queryFn: () => budgetApi.funds() });
   const rates = useQuery({ queryKey: ["vat-rates"], queryFn: platformApi.vatRates });
@@ -259,7 +259,6 @@ function SponsorsPanel() {
   const remove = (fund: Fund) => {
     if (window.confirm(`Delete the sponsor "${fund.name}" and its money?`)) void act(() => budgetApi.deleteFund(fund.id));
   };
-  const rateOptions = (rates.data ?? []).map((r) => <option key={r} value={r}>{r}%</option>);
 
   return (
     // a header on two rows (the money of each phase): built from the common pieces rather than DataTable
@@ -290,17 +289,13 @@ function SponsorsPanel() {
                 <MoneyCells fund={f} phase="actual" canEdit={canEdit} />
                 <td className="group-start">
                   {canEdit ? (
-                    <select className="input small" aria-label={`What ${f.name} gives`} value={givesOf(f)} onChange={(e) => change(f, givesBody(e.target.value as Gives))}>
-                      {(Object.keys(TYPE_SHORT) as Gives[]).map((t) => <option key={t} value={t}>{TYPE_SHORT[t]}</option>)}
-                    </select>
-                  ) : TYPE_SHORT[givesOf(f)]}
+                    <EditCell kind="choice" label={`what ${f.name} gives`} value={givesOf(f)} options={labels.fixed("gives")} onCommit={(value) => change(f, givesBody(value as Gives))} />
+                  ) : <Label kind="gives" value={givesOf(f)} />}
                 </td>
                 <td>
                   {canEdit && fixedRates.data && fixedRates.data[f.type] === undefined ? (
-                    <select className="input small" aria-label={`VAT rate of ${f.name}`} value={f.vatRate ?? ""} onChange={(e) => change(f, { vatRate: Number(e.target.value) })}>
-                      {rateOptions}
-                    </select>
-                  ) : rateLabel(f.vatRate)}
+                    <EditCell kind="choice" label={`the VAT rate of ${f.name}`} value={String(f.vatRate ?? "")} options={rateChoices({ labels, vatRates: rates.data ?? [] }).slice(1)} onCommit={(value) => change(f, { vatRate: Number(value) })} />
+                  ) : <Label kind="vat-rate" value={f.vatRate} name={rateLabel(f.vatRate)} />}
                 </td>
                 <td>{canEdit ? <CommitInput value={f.group ?? ""} label={`Group of ${f.name}`} list={GROUPS_LIST} onCommit={(text) => change(f, { group: text || null })} /> : f.group}</td>
                 <td className="num">{canEdit && <IconButton icon={faTrash} label="Delete sponsor" danger onClick={() => remove(f)} />}</td>

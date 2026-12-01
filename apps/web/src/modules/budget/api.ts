@@ -1,6 +1,6 @@
 // The calls of budget to the API (split from api/client.ts in G7: docs/moduli-architettura.md, §7.1).
 import { del, get, patch, post, put } from "../../core/api";
-import type { Bank, Calculation, Fund, FundType, Inflow, NewContract, SponsorBody, Supplier, TotalsView } from "./types";
+import type { Bank, Calculation, Fund, FundType, Inflow, NewContract, PriorityRow, SponsorBody, Supplier, TotalsView } from "./types";
 import type { Analysis, AreaSheet, CashFlowSummary, FundSummaryRow, Gantt, ItemsView, MonthlyInflow, Phase, VatReport } from "../../core/calcTypes";
 import type { NewLineBody } from "./lineDraft";
 
@@ -40,6 +40,12 @@ export const budgetApi = {
   updateCalculation: (body: Partial<Omit<Calculation, "bankCompare">> & { bankCompare?: Partial<Calculation["bankCompare"]> }) =>
     patch<void>("/budget/settings/calculation", body),
   priorities: () => get<string[]>("/budget/lookups/priorities"),
+  /** The priorities as Settings shows them, and changing the list (admins). */
+  priorityList: () => get<PriorityRow[]>("/budget/settings/priorities"),
+  createPriority: (name: string) => post<{ id: number }>("/budget/settings/priorities", { name }),
+  renamePriority: (id: number, name: string) => patch<void>(`/budget/settings/priorities/${id}`, { name }),
+  deletePriority: (id: number) => del(`/budget/settings/priorities/${id}`),
+  orderPriorities: (ids: number[]) => put<void>("/budget/settings/priorities/order", { ids }),
   /** The VAT rate that some kinds of sponsor cannot choose (goods: 0, goods against a counter-invoice: 11). */
   fixedSponsorRates: () => get<Partial<Record<FundType, number>>>("/budget/lookups/sponsor-rates"),
   sheet: (code: string) => get<AreaSheet>(`/budget/areas/${code}/sheet`),

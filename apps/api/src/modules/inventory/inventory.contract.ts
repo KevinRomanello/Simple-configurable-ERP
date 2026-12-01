@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { contracts } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
-import { inventoryItem, itemType } from "../../db/schema/inventory";
-import { auditLabels, auditText, categoryCreated, lookupRenamed, moduleInfo, permissionRules, undoRules, usedBy } from "../../platform/platform.public";
+import { inventoryItem, itemType, location } from "../../db/schema/inventory";
+import { auditLabels, auditText, categoryCreated, labelKinds, lookupRenamed, moduleInfo, permissionRules, undoRules, usedBy } from "../../platform/platform.public";
 import { inventoryUndo } from "./inventory.undo";
-import { startCategoryFields } from "./lists.service";
+import { placeLabel, startCategoryFields } from "./lists.service";
 
 // What the inventory answers to the core and hears from it (docs/moduli-architettura.md, §5): who uses a category, a renamed or a new
 // category, who keeps the inventory, and the names the History gives its rows. Its own lists (units, places, the fields of a category)
@@ -44,6 +44,20 @@ contracts.declare(auditLabels, "inventory", {
   location: (row) => ["site", "room", "shelf", "level"].map((key) => auditText(row, key)).filter((part) => part !== "").join(" / "),
   component_part: (row) => `part ${String(row.part_id ?? "")} of item ${String(row.component_id ?? "")}`,
   item_param_value: (row) => `parameter ${String(row.param_id ?? "")} of item ${String(row.item_id ?? "")}`,
+});
+
+// the values of the inventory the site shows as labels (docs/etichette.md): an item holds the id of its type; the pages know a
+// place by its name
+contracts.declare(labelKinds, "inventory", { kind: "item-type", title: "Item types" });
+contracts.declare(labelKinds, "inventory", {
+  kind: "location",
+  title: "Places",
+  refs: async (db) => new Map((await db.select().from(location)).map((l) => [String(l.id), placeLabel(l)])),
+});
+contracts.declare(labelKinds, "inventory", {
+  kind: "origin",
+  title: "Where an item comes from",
+  fixed: [{ key: "made", name: "made", color: "grey" }],
 });
 
 // how the inventory presents itself: its switch in Settings › App › Modules and its addresses, /api/inventory/…

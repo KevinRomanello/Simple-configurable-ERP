@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ALL_ACTIVE, contracts, definePort } from "../../src/core/contracts";
-import { ownerPool } from "../../src/db/owner";
+import { ownerDb, ownerPool } from "../../src/db/owner";
+import { budgetLine } from "../../src/db/schema/budget";
+import { cashEntry } from "../../src/db/schema/treasury";
 import { loadSnapshot } from "../../src/modules/budget/snapshot";
 import { ADMIN, cookieFor, createUser, resetData, testApp } from "../helpers";
 import { buildSeason, SIZES } from "./dataset";
@@ -115,6 +117,29 @@ const get = async (url: string) => {
   return reply.body;
 };
 
+/** A write, whose answer is not compared (it has new ids and versions): a page reads its data again after it, which is measured above. */
+const send = async (method: "PATCH" | "POST", url: string, payload: object) => {
+  const reply = await api.app.inject({ method, url, headers: { cookie }, payload });
+  if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}: ${reply.body.slice(0, 200)}`);
+  return reply.json();
+};
+
+/** The writes made all day: a cell of the register, a new movement, a cell of the budget. They change the data, so they come after the pages. */
+async function measureWrites(): Promise<Results> {
+  const unstable = (value: { id?: number }) => `${value.id ?? ""} ${Math.random()}`;
+  const [movement] = await ownerDb.select().from(cashEntry).limit(1);
+  let [line] = await ownerDb.select().from(budgetLine).limit(1);
+  let n = 0;
+  return {
+    "save: a cell of the register": await measure(() => send("PATCH", `/api/treasury/entries/${movement!.id}`, { description: `Changed ${++n}` }), unstable),
+    "save: a new movement": await measure(
+      () => send("POST", "/api/treasury/entries", { on: "2026-11-26", description: "Measured", categoryId: null, methodId: null, account: "bank", direction: "out", amount: "1.00", invoiceChecked: false, sponsorship: false }),
+      unstable,
+    ),
+    "save: a cell of the budget": await measure(async () => (line = await send("PATCH", `/api/budget/lines/${line!.id}`, { version: line!.version, item: `Changed ${++n}` })), unstable),
+  };
+}
+
 function report(scale: string, results: Results) {
   const old = baseline[scale] ?? {};
   const rows = Object.entries(results).map(([name, r]) => {
@@ -135,6 +160,7 @@ describe.skipIf(!process.env.BENCH)("how fast the server answers", () => {
       // the calculation on its own: what every budget page does first
       results["calculation: snapshot of the season"] = await measure(() => loadSnapshot(), (snapshot) => inAnyOrder(snapshot));
       for (const page of PAGES) results[page.name] = await measure(() => get(page.url), (text) => text);
+      Object.assign(results, await measureWrites());
       now[scale] = results;
       report(scale, results);
       // the pages must at least answer something that is not nothing

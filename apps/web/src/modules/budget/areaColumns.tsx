@@ -1,13 +1,15 @@
 import { faCheck, faCoins, faHourglassHalf, faTag, faTrash, faTriangleExclamation, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ColDef, ColGroupDef, ICellRendererParams, ValueSetterParams } from "ag-grid-community";
+import { Fragment } from "react";
 import type { FiguresPatch, LinePatch } from "./api";
 import type { CalcLine, Phase, PhaseCalc } from "../../core/calcTypes";
 import type { Fund } from "./types";
 import type { Season } from "../../platform/types";
 import { ArrivalPill } from "./ArrivalPill";
 import { arrivalTitle } from "./arrivalTitle";
-import { SearchSelectEditor } from "../../core/SearchSelect";
+import { keysForSearch, SearchSelectEditor } from "../../core/SearchSelect";
+import { choicesWithNone, Label, type Labels } from "../../platform/labels";
 import { date, money, quantity } from "../../core/format";
 import { carLabel } from "../../platform/season";
 import { missingMake, missingMakeText } from "./missingMake";
@@ -38,6 +40,8 @@ export interface GridLookups {
   /** Every season with its car, and the season of the page: its car is the one of a line where none is chosen. */
   cars: Season[];
   seasonId: number;
+  /** The labels of the site: the colours of the categories, the priorities and the rates in their lists. */
+  labels: Labels;
   /** Whether the inventory says where the goods are (the slot `arrivals`): without it, no ARRIVED, no arrival date of ACTUAL, no state of arrival. */
   arrivals: boolean;
 }
@@ -46,14 +50,26 @@ export interface GridLookups {
 export const carSeasonOf = (lookups: Pick<GridLookups, "cars" | "seasonId">, line: Pick<CalcLine, "carSeasonId">) =>
   lookups.cars.find((s) => s.id === (line.carSeasonId ?? lookups.seasonId));
 
+/** The entries of a list whose rows hold the name. */
+export const namesOf = (names: string[]) => names.map((name) => ({ value: name, label: name }));
+
+/** The VAT rates to choose from, after none. */
+export const rateChoices = (lookups: Pick<GridLookups, "labels" | "vatRates">) =>
+  choicesWithNone(lookups.labels, "vat-rate", lookups.vatRates.map((r) => ({ value: String(r), label: `${r}%` })));
+
+/** The rates of a cell ("22%", "22% / 11%" for a line of several funds), each with its label. */
+const rateLabels = (text: string | null) =>
+  (text || "").split(" / ").filter(Boolean).map((rate, i) => (
+    <Fragment key={rate}>
+      {i > 0 && " / "}
+      <Label kind="vat-rate" value={rate.replace("%", "")} name={rate} />
+    </Fragment>
+  ));
+
 /** Sends a change of one line to the server (the grid never edits its own data). */
 export type Commit = (line: CalcLine, patch: Omit<LinePatch, "version">) => void;
 
 const isLine = (row: Row | undefined): row is CalcLine => row !== undefined && !("isSubtotal" in row);
-
-/** While a search box is open, Enter and the arrows belong to its list, not to the grid. */
-const keysForSearch = (p: { editing: boolean; event: KeyboardEvent | null }) =>
-  p.editing && ["Enter", "ArrowUp", "ArrowDown"].includes(p.event?.key ?? "");
 
 const SUBTOTAL_VAT_TIP = "The VAT the team pays out of its own money: what a fund covers is not counted here";
 const INCOMPLETE_TIP = "CASH FROM or VAT % is missing: the VAT is not counted yet";
@@ -314,8 +330,11 @@ function phaseColumns(phase: Phase, lookups: GridLookups, commit: Commit, moreFu
         const shown = [...new Set(rates.filter((r) => r !== null))];
         return shown.map((r) => `${r}%`).join(" / ");
       },
-      cellEditor: "agSelectCellEditor",
-      cellEditorParams: { values: ["", ...lookups.vatRates.map((r) => `${r}%`)] },
+      cellRenderer: (p: ICellRendererParams<Row>) => rateLabels(p.value),
+      cellEditor: SearchSelectEditor,
+      cellEditorPopup: true,
+      suppressKeyboardEvent: keysForSearch,
+      cellEditorParams: { choices: rateChoices(lookups).map((c) => ({ ...c, value: c.value && c.label })) },
       ...editableCell(commit, (v) => patchFigures({ vatRate: blank(v) ? null : Number(String(v).replace("%", "")) })),
       editable: (p) => isLine(p.data) && !p.node.rowPinned && choosesOwnRate(lookups, fig(p.data)?.fundIds ?? []),
     },
@@ -500,10 +519,11 @@ function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: Ca
       headerName: "CATEGORY",
       width: 140,
       valueGetter: (p) => (isLine(p.data) ? (p.data.category ?? "") : ""),
+      cellRenderer: (p: ICellRendererParams<Row>) => <Label kind="category" value={p.value} name={p.value} />,
       cellEditor: SearchSelectEditor,
       cellEditorPopup: true,
       suppressKeyboardEvent: keysForSearch,
-      cellEditorParams: { values: ["", ...lookups.categories] },
+      cellEditorParams: { choices: choicesWithNone(lookups.labels, "category", namesOf(lookups.categories)) },
       ...editableCell(commit, (v) => ({ category: blank(v) ? null : String(v) })),
     },
     {
@@ -511,10 +531,11 @@ function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: Ca
       headerName: "PRIORITY",
       width: 110,
       valueGetter: (p) => (isLine(p.data) ? (p.data.priority ?? "") : ""),
-      cellRenderer: (p: ICellRendererParams<Row>) =>
-        p.value ? <span className={`pill ${p.value}`}>{p.value}</span> : null,
-      cellEditor: "agSelectCellEditor",
-      cellEditorParams: { values: ["", ...lookups.priorities] },
+      cellRenderer: (p: ICellRendererParams<Row>) => <Label kind="priority" value={p.value} name={p.value} />,
+      cellEditor: SearchSelectEditor,
+      cellEditorPopup: true,
+      suppressKeyboardEvent: keysForSearch,
+      cellEditorParams: { choices: choicesWithNone(lookups.labels, "priority", namesOf(lookups.priorities)) },
       ...editableCell(commit, (v) => ({ priority: blank(v) ? null : String(v) })),
     },
     {

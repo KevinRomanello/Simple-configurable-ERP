@@ -1,4 +1,4 @@
-import type { FundType, Phase, Priority, Settings, SponsorType, VatRules } from "./types";
+import type { FundType, Phase, Settings, SponsorType, VatRules } from "./types";
 
 // The Snapshot is everything the engine needs, as plain JSON. The API builds it from the
 // database (loadSnapshot); tests build it by hand; nothing in here knows about either.
@@ -122,7 +122,8 @@ export interface BankInput {
 
 export interface Lookups {
   categories: string[];
-  priorities: readonly Priority[];
+  /** The highest first. */
+  priorities: readonly string[];
   vatRates: number[];
   vatRules: VatRules;
   settings: Settings;

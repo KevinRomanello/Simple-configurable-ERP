@@ -12,6 +12,8 @@ import { fieldSetter, useDraft } from "../../core/useDraft";
 import { DraftNote } from "../../core/DraftNote";
 import { Button } from "../../core/Button";
 import { SearchSelect } from "../../core/SearchSelect";
+import { useLabels } from "../../platform/labels";
+import { placeChoices } from "./places";
 import { ItemEditor } from "./ItemEditor";
 import { Field, FormActions } from "../../core/ui";
 
@@ -50,6 +52,7 @@ export function ReceiveForm({
   onCancel?: () => void;
 }) {
   const act = useAction();
+  const labels = useLabels();
   const projects = useProjects(line === undefined);
   const knownItem = line ? (line.receivedItemId ?? line.suggestedItemId) : (presetItemId ?? null);
   // a purchase of the budget belongs to an area: the new item starts in it
@@ -152,7 +155,7 @@ export function ReceiveForm({
           <input id="receive-date" className="input small" type="date" min="2000-01-01" max="2100-12-31" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
         </Field>
         <Field label="Put in" htmlFor="receive-location">
-          <SearchSelect id="receive-location" value={location} onChange={setLocation} choices={lookups.locations.map((l) => ({ value: l.code, label: l.label }))} />
+          <SearchSelect id="receive-location" value={location} onChange={setLocation} choices={placeChoices(labels, lookups.locations)} />
         </Field>
         <Field label="Where exactly" htmlFor="receive-spot">
           <input id="receive-spot" className="input small" maxLength={100} placeholder="Shelf 2, red box" value={spot} onChange={(e) => setSpot(e.target.value)} />
@@ -163,9 +166,7 @@ export function ReceiveForm({
               <input id="receive-net" className="input small" type="number" min="0" step="0.0001" value={unitNet} onChange={(e) => setUnitNet(e.target.value)} />
             </Field>
             <Field label="VAT" htmlFor="receive-vat">
-              <select id="receive-vat" className="input small" value={vatRate} onChange={(e) => setVatRate(Number(e.target.value))}>
-                {lookups.vatRates.map((r) => <option key={r} value={r}>{r}%</option>)}
-              </select>
+              <SearchSelect id="receive-vat" value={String(vatRate)} onChange={(rate) => setVatRate(Number(rate))} choices={lookups.vatRates.map((r) => labels.choice("vat-rate", String(r), `${r}%`))} />
             </Field>
             {projects.available && (
               <Field label="For project (optional)" htmlFor="receive-project">

@@ -44,6 +44,17 @@ export const project = pgTable(
   (t) => [index("project_season").on(t.seasonId), index("project_area").on(t.areaId)],
 );
 
+/** The priorities a line can have, in their order (the first is the highest). */
+export const priority = pgTable(
+  "priority",
+  {
+    id: id(),
+    name: text().notNull(),
+    position: integer().notNull(),
+  },
+  (t) => [uniqueIndex("priority_name_uq").on(sql`lower(${t.name})`)],
+);
+
 export const budgetLine = pgTable(
   "budget_line",
   {
@@ -56,8 +67,7 @@ export const budgetLine = pgTable(
     /** What was bought, beside the item: the make and the model, free text (docs/schema-database.md). */
     brand: text(),
     model: text(),
-    // Validated by the service against listCategories()/PRIORITIES; plain text on purpose, because
-    // categories are hardcoded for now and will become a table (see docs/hardcoded-registry.md).
+    // the name of the category and of the priority: the services check that they are in their lists, and renaming one renames it here
     category: text(),
     priority: text(),
     note: text(),

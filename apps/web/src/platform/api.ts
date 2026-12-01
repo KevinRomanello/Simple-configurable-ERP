@@ -1,6 +1,6 @@
 // The calls of platform to the API (split from api/client.ts in G7: docs/moduli-architettura.md, §7.1).
 import { del, get, isUnauthorized, patch, post, put } from "../core/api";
-import type { ApiTokenRow, AppModule, Area, HistoryPage, Me, Role, Season, SettingsView, SignInOptions, UserFlag, UserRow } from "./types";
+import type { ApiTokenRow, AppModule, Area, HistoryPage, LabelsView, Me, Role, Season, SettingsView, SignInOptions, UserFlag, UserRow } from "./types";
 
 export const platformApi = {
   // sign-in
@@ -46,6 +46,9 @@ export const platformApi = {
   tokens: () => get<ApiTokenRow[]>("/tokens"),
   createToken: (name: string, userId: number) => post<{ id: number; name: string; token: string }>("/tokens", { name, userId }),
   revokeToken: (id: number) => del(`/tokens/${id}`),
+  /** The labels (docs/etichette.md): everybody reads them, only an admin changes a colour or the name of a state; null is what it starts with. */
+  labels: () => get<LabelsView>("/labels"),
+  setLabel: (kind: string, key: string, body: { color?: string | null; name?: string | null }) => put<void>(`/labels/${kind}/${key}`, body),
   // lookups
   categories: () => get<string[]>("/lookups/categories"),
   vatRates: () => get<number[]>("/lookups/vat-rates"),

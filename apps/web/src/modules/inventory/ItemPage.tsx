@@ -26,6 +26,7 @@ import { showValue } from "./params";
 import { usePrice } from "./price";
 import { SCREEN, useMaxWidth } from "../../core/screen";
 import { useAction } from "../../core/useAction";
+import { Label } from "../../platform/labels";
 import { DraftGuardContext, useAdder } from "../../core/draftGuard";
 import { useDraft, useRemembered } from "../../core/useDraft";
 import { TableBox } from "../../core/ExportBlocks";
@@ -66,7 +67,7 @@ const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Colu
     cell: (m) => <>{KIND[m.kind]}{m.budgetLineId !== null && <span className="muted"> · from the budget</span>}</>,
   },
   { key: "quantity", header: "QUANTITY", num: true, sort: (m) => Number(m.quantity), cell: movementQuantity },
-  { key: "place", header: "PLACE", sort: (m) => `${m.location} ${m.spot}`, cell: (m) => `${m.location}${m.spot ? ` (${m.spot})` : ""}` },
+  { key: "place", header: "PLACE", sort: (m) => `${m.location} ${m.spot}`, cell: (m) => <><Label kind="location" value={m.location} name={m.location} />{m.spot ? ` (${m.spot})` : ""}</> },
   { key: "project", header: "PROJECT", sort: (m) => m.projectName, cell: (m) => m.projectName ?? <span className="muted">—</span> },
   {
     key: "price",
@@ -167,8 +168,8 @@ export function ItemPage() {
         title={item.name}
         subtitle={
           <>
-            {item.brand || item.model ? <>{[item.brand, item.model].filter(Boolean).join(" · ")} · </> : null}{area?.name ?? "Every area"} · {type ? `${type.path} · ` : ""}counted in {item.unit}{item.code ? ` · code ${item.code}` : ""}
-            {item.origin === "made" && <> · <span className="pill teal">made by the team</span></>}
+            {item.brand || item.model ? <>{[item.brand, item.model].filter(Boolean).join(" · ")} · </> : null}{area?.name ?? "Every area"} · {type && <><Label kind="item-type" value={type.id} name={type.path} /> · </>}counted in {item.unit}{item.code ? ` · code ${item.code}` : ""}
+            {item.origin === "made" && <> · <Label kind="origin" value="made" /></>}
             <HazardPills item={item} />
           </>
         }
@@ -229,7 +230,7 @@ export function ItemPage() {
                 return (
                   <Fragment key={key}>
                     <tr className={placeOpen?.key === key ? "row-selected" : undefined}>
-                      <td className="cell-title">{place.label}</td>
+                      <td className="cell-title"><Label kind="location" value={place.label} name={place.label} /></td>
                       <td>{place.spot || <span className="muted">—</span>}</td>
                       <td className={`num${place.quantityMilli < 0 ? " cell-negative" : ""}`}>{quantity(place.quantityMilli)} {item.unit}</td>
                       <td className="num">

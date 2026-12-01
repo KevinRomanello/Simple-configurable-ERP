@@ -19,6 +19,7 @@ import { money, moneyE4, monthOfDate, quantity } from "../../core/format";
 import { itemLabel, useInventoryLookups } from "./inventory";
 import { usePrice } from "./price";
 import { useAction } from "../../core/useAction";
+import { Label } from "../../platform/labels";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 
 /** The form to add a part to what the team makes, opened from the yellow «Add part». */
@@ -83,7 +84,7 @@ export function ComponentPage() {
       cell: (l) => (
         <>
           <Link to={l.origin === "made" ? `/inventory/components/${l.partId}` : `/inventory/items/${l.partId}`} className="item-link">{l.name}</Link>
-          {l.origin === "made" && <span className="pill teal">made</span>}
+          {l.origin === "made" && <Label kind="origin" value="made" />}
         </>
       ),
     },

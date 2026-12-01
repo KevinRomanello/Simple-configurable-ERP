@@ -1,4 +1,4 @@
-import { PRIORITIES, type BankCompareMode, type FundType, type Lookups, type Priority, type Quarter, type Settings, type VatRules } from "@erp/calc";
+import type { BankCompareMode, FundType, Lookups, Quarter, Settings, VatRules } from "@erp/calc";
 import { eq } from "drizzle-orm";
 import { runWrite } from "../../core/tx";
 import { db } from "../../db/client";
@@ -7,16 +7,12 @@ import { getCurrentUser, requireAdmin } from "../../platform/auth/auth.service";
 import { LOOKUP_DEFAULTS } from "../../platform/lookups/defaults";
 import { listCategories, listVatRates } from "../../platform/lookups/lookups.service";
 import { getCurrentSeason } from "../../platform/seasons/seasons.service";
+import { listPriorities, PRIORITY_DEFAULTS } from "./priorities.service";
 
-// The budget's lists and switches (docs/impostazioni.md): the priorities, what the VAT of a sponsor and of a purchase is, and the switches of
+// The budget's switches (docs/impostazioni.md; the priorities are in priorities.service.ts): what the VAT of a sponsor and of a purchase is, and the switches of
 // the calculation an admin sets on the Settings page (they are columns of the core's `setting` row, which only the budget reads). Until G6 they
 // were in the core (platform/lookups). What is still "hardcoded for now" lives INSIDE the function that will later serve it (project rule 4) and
 // is listed in docs/hardcoded-registry.md.
-
-/** Fixed by design (red/orange/green in the sheet); not configurable. */
-export async function listPriorities(): Promise<readonly Priority[]> {
-  return PRIORITIES;
-}
 
 /**
  * The VAT rate a line starts from when its price is typed with the VAT in it and no rate is chosen yet, in
@@ -115,7 +111,7 @@ export async function updateCalculation(input: CalculationInput) {
 export async function defaultLookups(): Promise<Lookups> {
   return {
     categories: LOOKUP_DEFAULTS.categories.map((c) => c.name),
-    priorities: PRIORITIES,
+    priorities: PRIORITY_DEFAULTS,
     vatRates: LOOKUP_DEFAULTS.vatRates,
     vatRules: await getVatRules(),
     settings: { ...LOOKUP_DEFAULTS.settings, vatReportHorizon: vatReportHorizon(2026) }, // the old sheet is the budget 2026-27

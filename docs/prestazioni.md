@@ -5,8 +5,10 @@
 ## 1. Come si lancia
 
 ```bash
-docker compose exec api sh -c "cd /app/apps/api && pnpm bench"
+docker compose exec api sh -c "cd /app/apps/api && BENCH=1 npx vitest run test/perf"
 ```
+
+(`pnpm bench` è lo stesso comando, ma nel contenitore il `package.json` è quello dell'immagine: lì funziona solo dopo averla ricostruita.)
 
 - Gira sul **database di prova** (`erp_test`, ricreato da zero a ogni lancio): non tocca i dati di sviluppo. Dura circa un minuto.
 - `BENCH_SCALES=real` misura solo la taglia reale (circa 10 secondi); `BENCH_SAVE=1` scrive i numeri di questa corsa come nuova **baseline** in `apps/api/test/perf/baseline.json`.
@@ -25,7 +27,9 @@ docker compose exec api sh -c "cd /app/apps/api && pnpm bench"
 | le pagine | 31 pagine (21 del budget, del registro e dell'inventario, 10 del nucleo: stagioni, Settings, utenti, storico, aree, liste) e la lettura dello snapshot (`calculation: snapshot of the season`), con nomi che restano uguali quando gli indirizzi cambiano (G4–G6): nella prova si aggiorna solo l'indirizzo |
 | i contratti | quanto costa una chiamata al meccanismo di `core/contracts.ts` (§4) |
 
-**Cosa non misura:** le scritture (salvare una riga, un pagamento), più richieste insieme, la rete e il browser (la tabella e i grafici del sito).
+| i salvataggi | dal 30 novembre 2026, dopo le pagine (cambiano i dati): una casella del registro, un movimento nuovo, una casella del budget. Si misura la risposta al salvataggio; le pagine che poi si rileggono sono già misurate sopra. La risposta non si confronta (porta id e versioni nuove) e non è nella baseline |
+
+**Cosa non misura:** più richieste insieme, la rete e il browser (la tabella e i grafici del sito: §7).
 
 ## 3. I numeri di riferimento (baseline di fine G5, 27 novembre 2026; rinnovate solo le righe la cui risposta è cambiata apposta: `core: settings` in G6, `me` in G8, `me`, TO PAY e le righe da pagare nella fase D)
 
@@ -98,6 +102,9 @@ Millisecondi, mediana di 15 richieste, su questo computer (Docker su Mac). **I n
 
 - **Fase D, tappa 1 (gli ordini nel server):** TO PAY e le righe da pagare portano l'ordine di ogni riga, e TO PAY anche se la persona può raggrupparla e gli ordini della stagione (due letture piccole in più, limitate alle stagioni mostrate). Cambiano apposta le risposte di `me` (due permessi nuovi), di TO PAY e delle righe da pagare: rinnovate solo quelle tre righe della baseline (la taglia grande misurata da sola, a computer più tranquillo). Con il controllo «può raggruppare» fatto una volta per area, TO PAY è a −4%…+9% e le righe da pagare a −1%…+6% nelle corse complete; le altre 63 risposte identiche. **Da sapere:** lanciare una taglia sola (`BENCH_SCALES=stress`) dà «DIFFERENT ANSWER» sulle risposte con gli id (lo snapshot, i fondi, il foglio di un'area), perché i dati di prova nascono con id diversi: le risposte si confrontano solo con le due taglie in fila, come è registrata la baseline.
 
+- **Dopo le fasi D e F** (30 novembre 2026, tre corse): tutte le risposte identiche alla baseline; alla taglia reale le pagine pesanti fra 28 e 37 ms (−8%…+10%). Nelle prime due corse CASH REGISTER era a +29% e +18% (9,7 e 8,9 ms contro 7,5): alla terza, a computer più libero, è a **8,0 ms (+6%)**. Era rumore, non c'è niente da correggere.
+- **I salvataggi** (taglia reale, stessa corsa): una casella del registro **1,2 ms**, un movimento nuovo **0,9 ms**, una casella del budget **1,2 ms**, storico e numero per Ctrl+Z compresi. Il server non è ciò che si sente quando si modifica una riga.
+
 ## 5. La regola per i passi della fase G
 
 Alla fine di **ogni passo** (G1–G8) si rilancia il benchmark e si confronta con la baseline:
@@ -112,6 +119,39 @@ Dopo G4–G6 si aggiornano gli indirizzi nell'elenco delle pagine di `perf.test.
 
 | File | Cosa |
 | --- | --- |
-| `apps/api/test/perf/perf.test.ts` | le misure, il confronto e la stampa |
+| `apps/api/test/perf/perf.test.ts` | le misure (pagine e salvataggi), il confronto e la stampa |
 | `apps/api/test/perf/dataset.ts` | la stagione inventata |
 | `apps/api/test/perf/baseline.json` | i numeri e le impronte di riferimento (`real` e `stress`) |
+
+## 7. Il sito nel browser (30 novembre 2026)
+
+Il server non era il collo di bottiglia, il sito sì: CASH REGISTER con i suoi 815 movimenti (27.000 elementi nella pagina) si ridisegnava **tutto** a ogni pannello aperto, lettera cercata e salvataggio; e il sito si scaricava tutto al primo accesso.
+
+**Cosa è cambiato**
+
+| Cosa | Dove |
+| --- | --- |
+| una riga del registro si ridisegna **solo quando cambia qualcosa di suo** | `modules/treasury/MovementRow.tsx` (`memo`). Ciò che riceve resta lo stesso oggetto fra un disegno e l'altro: le scelte (`useMemo`) e le funzioni (`useCallback`) della pagina, i punti di aggancio (`useSlot` in `core/slots.tsx`, `useManifests`, i `fills` della `Shell`) |
+| la ricerca nel registro non aspetta le righe | `useDeferredValue` in `CashRegisterPage.tsx` |
+| una casella o una spunta **mostra subito il valore nuovo** mentre si salva, e torna da sola a quello di prima se il salvataggio è rifiutato | `core/useSaving.ts`, usato da `EditCell` e `CheckCell` (`core/`). I totali non si anticipano mai: li calcola il server |
+| un salvataggio è «finito» quando i dati nuovi sono **disegnati** | `core/useAction.ts` |
+| un solo confronto di testi per tutti gli ordinamenti | `core/sort.ts` (`Intl.Collator`) |
+| **le pagine si caricano quando si aprono** (P6) | `lazyPage` in `core/lazyPage.tsx`, nei manifesti. Due secondi dopo la prima pagina si caricano da sé le altre, una alla volta: aprirle aspetta solo i dati. Una pagina il cui file non c'è più (versione nuova online) o senza connessione dice «This page could not be loaded» con «Reload», e il resto del sito funziona. `manifests.test.ts` controlla che nessuna pagina o sezione di Settings sia importata direttamente |
+
+**Le misure** (registro vero, 815 movimenti; «blocco» = quanto il browser resta fermo; nessuna scrittura: le risposte ai salvataggi erano finte)
+
+| | prima, sviluppo | dopo, sviluppo | prima, produzione | dopo, produzione |
+| --- | ---: | ---: | ---: | ---: |
+| aprire il pannello di una riga | 266–420 ms | 42–107 ms | 97–161 ms | 29–76 ms |
+| chiuderlo | 233–238 ms | 27–69 ms | 65–122 ms | 40–67 ms |
+| aprire una casella con una scelta | 45 ms | 12–14 ms | 21–75 ms | 17–46 ms |
+| una lettera nella ricerca | 40–1144 ms | 30–91 ms | 60–153 ms | 7–133 ms |
+| salvare un importo che sposta 775 saldi | non misurato | 216–286 ms | 60–64 ms | 50–65 ms |
+| aprire la pagina dal menù | non misurato | 130–156 ms | 141–174 ms | 129–170 ms |
+| JavaScript della prima pagina (gzip) | | | **701 KB** | **176 KB** |
+| HOME pronta (`DOMContentLoaded`, sullo stesso computer) | | | 194 ms | 65 ms |
+
+- Salvare un **importo o una data** ridisegna le righe dopo, perché il loro PROGRESSIVO cambia davvero: è il caso che resta come prima. Non si sente, perché il valore nuovo è già nella casella.
+- Aprire la pagina resta come prima: disegna 815 righe. Se un anno ne avesse qualche migliaio, la mossa dopo è disegnare solo le righe in vista, ma Download e la ricerca del browser leggono la tabella intera.
+- Provato e **scartato**: icone disegnate a mano al posto di Font Awesome (−15% sul salvataggio in sviluppo; non vale cambiare 30 punti del sito).
+- Il pezzo più grande è la griglia (AG Grid, 322 KB gzip): arriva solo con le pagine del budget e le tabelle del registro delle anagrafiche.

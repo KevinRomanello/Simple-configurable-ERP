@@ -1,9 +1,11 @@
 import { faBookOpen, faFileInvoiceDollar } from "@fortawesome/free-solid-svg-icons";
+import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
-import { CashListsPanel } from "./CashListsPanel";
-import { CashRegisterPage } from "./CashRegisterPage";
 import { HomeBalances } from "./HomeBalances";
-import { StatementPage } from "./StatementPage";
+
+const CashListsPanel = lazyPage(() => import("./CashListsPanel"), "CashListsPanel");
+const CashRegisterPage = lazyPage(() => import("./CashRegisterPage"), "CashRegisterPage");
+const StatementPage = lazyPage(() => import("./StatementPage"), "StatementPage");
 
 /** The treasury (docs/moduli-architettura.md, §7.2): the register of the team's money, the financial statement, and the lists of the register in Settings. */
 export const treasuryManifest: Manifest = {

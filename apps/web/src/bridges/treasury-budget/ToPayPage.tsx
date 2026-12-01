@@ -17,16 +17,10 @@ import { SortTh } from "../../core/SortTh";
 import { Card, Cards, EmptyRow, Field, Loading, Message, MoneyCard, PageHeader, Panel, RowAction, Table, Tabs } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { date, money } from "../../core/format";
+import { Label } from "../../platform/labels";
 import { useAction } from "../../core/useAction";
 import { useSort } from "../../core/sort";
 import { useRemembered } from "../../core/useDraft";
-
-const STATUS: Record<ToPayStatus, { label: string; pill: string }> = {
-  due: { label: "To pay", pill: "arrival-ordered" },
-  planned: { label: "Planned", pill: "teal" },
-  partial: { label: "Part paid", pill: "arrival-partial" },
-  over: { label: "Overpaid", pill: "arrival-over" },
-};
 
 /** What is being paid: one line, the lines of an order (its Pay button), or the ticked ones. */
 interface Paying {
@@ -132,7 +126,7 @@ export function ToPayPage() {
     <Fragment key={row.lineId}>
       <tr className={[inOrder ? "order-line" : "", inOrder && last ? "last" : "", payingLine === row.lineId ? "row-selected" : ""].filter(Boolean).join(" ") || undefined}>
         <td><input type="checkbox" aria-label={`Tick ${row.item}`} checked={picked.includes(row.lineId)} disabled={!mayPay(row) && !mayGroup(row)} onChange={(e) => tick([row.lineId], e.target.checked)} /></td>
-        <td className="cell-title">{row.item}{row.category && <div className="muted">{row.category}</div>}</td>
+        <td className="cell-title">{row.item}{row.category && <div className="muted"><Label kind="category" value={row.category} name={row.category} /></div>}</td>
         <td>{row.projectName}<div className="muted">{row.areaName}{allSeasons ? ` · ${row.seasonName}` : ""}</div></td>
         <td>{row.supplierName ?? <span className="muted">—</span>}</td>
         <td>{date(row.purchaseDate) || <span className="muted">no date</span>}</td>
@@ -147,7 +141,7 @@ export function ToPayPage() {
           )}
         </td>
         <td className="num">{row.paidCents > 0 ? money(row.paidCents) : <span className="muted">—</span>}</td>
-        <td><span className={`pill ${STATUS[row.status].pill}`}>{STATUS[row.status].label}</span></td>
+        <td><Label kind="payment" value={row.status} /></td>
         <td className="num">
           <span className="cell-buttons">
             {inOrder && mayGroup(row) && <Button small variant="ghost" title="Take the line out of the order: it stays in TO PAY on its own" onClick={() => takeOut(row)}>Take out</Button>}
@@ -198,7 +192,7 @@ export function ToPayPage() {
             {order.overpaidCents > 0 && <div className="muted">+{money(order.overpaidCents)} overpaid</div>}
           </td>
           <td className="num">{order.paidCents > 0 ? money(order.paidCents) : <span className="muted">—</span>}</td>
-          <td><span className={`pill ${STATUS[order.status].pill}`}>{STATUS[order.status].label}</span></td>
+          <td><Label kind="payment" value={order.status} /></td>
           <td className="num">
             <span className="cell-buttons">
               {changes && <Button small variant="ghost" onClick={() => ungroup(order)}>Ungroup</Button>}
@@ -335,7 +329,7 @@ function ToLink() {
                 <tr className={linking === e.id ? "row-selected" : undefined}>
                   <td>{date(e.on)}</td>
                   <td className="cell-title">{e.description}</td>
-                  <td>{e.account === "cash" ? "CASSA" : e.account === "bank" ? "BANCA" : "PAYPAL"}</td>
+                  <td><Label kind="account" value={e.account} /></td>
                   <td className="num">{money(-e.cents)}</td>
                   <td className="num">
                     <Button small onClick={() => setLinking(e.id)}>Link to lines</Button>
@@ -346,7 +340,7 @@ function ToLink() {
                     colSpan={5}
                     eyebrow="Link to lines"
                     title={e.description || "this payment"}
-                    context={[["Date", date(e.on)], ["Account", e.account === "cash" ? "CASSA" : e.account === "bank" ? "BANCA" : "PAYPAL"], ["Paid", money(-e.cents)]]}
+                    context={[["Date", date(e.on)], ["Account", <Label kind="account" value={e.account} />], ["Paid", money(-e.cents)]]}
                     onClose={() => setLinking(null)}
                   >
                     <PayLines entry={e} onClose={() => setLinking(null)} />

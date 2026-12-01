@@ -125,9 +125,10 @@ function textOf(cell: HTMLElement): string {
   const field = cell.querySelector("select, input");
   if (field instanceof HTMLSelectElement) return field.selectedOptions[0]?.text ?? "";
   if (field instanceof HTMLInputElement) return inputText(field);
-  // buttons are commands, not data (a header to sort by is its title)
+  // buttons are commands, not data (a header to sort by is its title, a cell that a click changes is its value)
   const shown = cell.cloneNode(true) as HTMLElement;
-  shown.querySelectorAll("button:not(.th-sort)").forEach((button) => button.remove());
+  shown.querySelectorAll("button:not(.th-sort, .edit-cell)").forEach((button) => button.remove());
+  shown.querySelectorAll(".pill + .pill").forEach((pill) => pill.before(" "));
   const lines = [...shown.querySelectorAll(":scope > div")];
   const raw = lines.length > 0 ? lines.map((l) => l.textContent ?? "").join("\n") : (shown.textContent ?? "");
   return raw

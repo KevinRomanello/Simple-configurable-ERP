@@ -22,7 +22,7 @@ describe("the columns of the compact budget", () => {
   });
 
   it("write a line as the sheet does: nothing for what is not there, and a blank for a zero", () => {
-    expect(compactColumnIds().map((id) => compactColumn(id).text(line, known).replace(/\u00a0/g, " "))).toEqual(["Bearing", "Brand A", "", "2,5", "1.234,56 €", "", "", "Planned"]);
+    expect(compactColumnIds().map((id) => compactColumn(id).text(line, known).replace(/\u00a0/g, " "))).toEqual(["Bearing", "Brand A", "", "2,5", "1.234,56 €", "", "", ""]);
   });
 
   it("sort by the number, not by its text, and put what is empty last", () => {

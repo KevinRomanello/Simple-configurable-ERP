@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { inventoryBudgetApi } from "./api";
 import type { PendingRow } from "./types";
+import { Label } from "../../platform/labels";
 import { ArrivalPill } from "../../modules/budget/public";
 import { Button } from "../../core/Button";
 import { inventoryItems, ReceiveForm, useInventoryLookups, usePrice } from "../../modules/inventory/public";
@@ -88,7 +89,7 @@ export function PendingPage() {
               {rows.map((row) => (
                 <Fragment key={row.lineId}>
                   <tr className={open === row.lineId ? "row-selected" : undefined}>
-                    <td className="cell-title">{row.item}{row.category && <div className="muted">{row.category}</div>}</td>
+                    <td className="cell-title">{row.item}{row.category && <div className="muted"><Label kind="category" value={row.category} name={row.category} /></div>}</td>
                     <td>{row.brand ?? <span className="muted">—</span>}</td>
                     <td>{row.model ?? <span className="muted">—</span>}</td>
                     <td>{row.projectName}<div className="muted">{row.areaName}</div></td>

@@ -104,6 +104,26 @@ export const auditText = (row: AuditRow, key: string) => (typeof row[key] === "s
 /** Each owner says how to name the rows of its tables in the History: a function per table. */
 export const auditLabels = defineDeclaration<Record<string, (row: AuditRow) => string>>("auditLabels");
 
+// --- the labels ----------------------------------------------------------------------------------
+
+/** The colours of a label: names, that the site gives a shade for its light and its dark look (theme/tokens.css). */
+export const LABEL_COLORS = ["grey", "red", "orange", "amber", "lime", "green", "teal", "sky", "blue", "violet", "purple", "pink"] as const;
+export type LabelColor = (typeof LABEL_COLORS)[number];
+
+/** A kind of value the site shows as a coloured label (docs/etichette.md): a list, or the states of something. */
+export interface LabelKind {
+  kind: string;
+  /** What Settings calls it. */
+  title: string;
+  /** The values that are in the code (the states): an admin changes their names and colours, not which they are. */
+  fixed?: { key: string; name: string; color: LabelColor }[];
+  /** For a list, by the id of each entry, what the rows that use it hold when it is not the id itself (the name of a category). */
+  refs?: (db: Db) => Promise<Map<string, string>>;
+}
+
+/** Each owner declares the kinds of values of its own; the core keeps what an admin chose for them (`label`). */
+export const labelKinds = defineDeclaration<LabelKind>("labelKinds");
+
 // --- Ctrl+Z --------------------------------------------------------------------------------------
 
 /** A row of the History that Ctrl+Z puts back: the change the trigger wrote, with the row before and after it. */

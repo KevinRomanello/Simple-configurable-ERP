@@ -7,7 +7,7 @@ import { undoRules } from "../platform.public";
 // are kept by the admins and the users, everything else of the core by the admins; the keys of the services never come back.
 
 contracts.declare(undoRules, "platform", {
-  tables: ["category", "vat_rate", "setting", "season", "app_user", "user_area", "user_flag", "app_module"],
+  tables: ["category", "vat_rate", "setting", "season", "app_user", "user_area", "user_flag", "app_module", "label"],
   never: ["api_token"],
   check: async (_tx, rows, user) => {
     if (rows.some((r) => r.table !== "category")) requireAdmin(user);

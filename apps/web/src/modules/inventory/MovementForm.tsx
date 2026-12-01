@@ -6,6 +6,8 @@ import { quantity as showQuantity } from "../../core/format";
 import type { InventoryLookups } from "./inventory";
 import { todayIso } from "../../core/today";
 import { SearchSelect } from "../../core/SearchSelect";
+import { useLabels } from "../../platform/labels";
+import { placeChoices } from "./places";
 import { useAction } from "../../core/useAction";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 import { DraftNote } from "../../core/DraftNote";
@@ -45,6 +47,7 @@ export function MovementForm({
   kind?: MovementBody["kind"];
 }) {
   const act = useAction();
+  const labels = useLabels();
   const projects = useProjects();
   const [initial] = useState<MovementDraft>(() => ({
     kind: firstKind,
@@ -115,7 +118,7 @@ export function MovementForm({
         {kind === "transfer" && (
           <>
             <Field label="Move to" htmlFor="move-to">
-              <SearchSelect id="move-to" value={toLocation} onChange={setToLocation} choices={lookups.locations.map((l) => ({ value: l.code, label: l.label }))} />
+              <SearchSelect id="move-to" value={toLocation} onChange={setToLocation} choices={placeChoices(labels, lookups.locations)} />
             </Field>
             <Field label="Where exactly" htmlFor="move-to-spot">
               <input id="move-to-spot" className="input small" maxLength={100} value={toSpot} onChange={(e) => setToSpot(e.target.value)} />

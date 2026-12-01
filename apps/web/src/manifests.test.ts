@@ -1,3 +1,5 @@
+import type { ReactElement } from "react";
+import { Navigate } from "react-router";
 import { describe, expect, it } from "vitest";
 import { MANIFESTS } from "./manifests";
 import { homeParts } from "./platform/home";
@@ -87,6 +89,17 @@ describe("the menu and the pages, from the manifests", () => {
     expect(keysOn({ treasury: false })).toEqual(["platform", "budget", "inventory", "registry", "inventory-budget"]);
     expect(keysOn({ budget: false })).toEqual(["platform", "treasury", "inventory", "registry"]);
     expect(keysOn({ budget: false, treasury: false, inventory: false, registry: false })).toEqual(["platform"]);
+  });
+});
+
+describe("the code of the pages", () => {
+  const isLazy = (type: unknown) => (type as { $$typeof?: symbol }).$$typeof === Symbol.for("react.lazy");
+
+  it("is loaded when they are opened, not with the site (lazyPage): a page imported in its manifest would slow the first one down", () => {
+    const pages = MANIFESTS.flatMap((m) => [...(m.routes ?? []), ...(m.openRoutes ?? [])]);
+    const withTheSite = pages.map((page) => [page.path, (page.element as ReactElement).type] as const).filter(([, type]) => type !== Navigate && !isLazy(type)).map(([path]) => path);
+    expect(withTheSite).toEqual([]);
+    expect(MANIFESTS.flatMap((m) => m.settings ?? []).filter((section) => !isLazy(section.Content)).map((section) => section.key)).toEqual([]);
   });
 });
 

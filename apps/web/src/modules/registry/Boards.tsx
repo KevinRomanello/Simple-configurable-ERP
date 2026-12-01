@@ -2,7 +2,8 @@ import { faChevronLeft, faChevronRight, faMinus, faPlus } from "@fortawesome/fre
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { registry, type FileRef, type RegField, type RegRecord, type RegTable, type RegView } from "./api";
 import { IconButton } from "../../core/Button";
-import { ValueView } from "./Values";
+import { Tag } from "../../core/Tag";
+import { choiceColor, ValueView } from "./Values";
 import { Picture } from "../../core/Picture";
 import { approach, clampZoom, levelsOf, TILE, tileLayout, tileZoom, wheelPoints, zoomTo, type Camera } from "./mapZoom";
 import { isPicture, planMove, showValue } from "./registry";
@@ -110,7 +111,7 @@ export function Kanban({ table, view, records, fields, onOpen }: { table: RegTab
         if (column === "" && cards.length === 0 && drag.dragging === null) return null;
         return (
           <section key={column} data-drop={column} className={`kanban-column${drag.over === column ? " over" : ""}`} aria-label={column || "Empty"}>
-            <h3>{column || "(empty)"} <span className="muted">{cards.length}</span></h3>
+            <h3>{column ? <Tag color={choiceColor(by, column)}>{column}</Tag> : "(empty)"} <span className="muted">{cards.length}</span></h3>
             {cards.map((r) => (
               <button
                 key={r.id}

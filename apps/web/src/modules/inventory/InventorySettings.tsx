@@ -12,6 +12,7 @@ import { DeleteButton } from "../../core/ListButtons";
 import { QuickAdd, usedBy } from "../../core/QuickAdd";
 import { AddSection, DataTable, Field, FormPanel, Loading, Panel, type Column } from "../../core/ui";
 import { useAction } from "../../core/useAction";
+import { colorColumn } from "../../platform/LabelSettings";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 
 const FIELDS: ItemField[] = ["purpose", "safetyCodes", "disposal", "storageNotes", "maintenanceNotes"];
@@ -59,6 +60,7 @@ function CategoriesWithFields({ categories, lists }: { categories: SettingsView[
     <tr className="footer-row">
       <td />
       <td>Items without a category</td>
+      <td />
       {FIELDS.map((field) => (
         <td key={field}>
           <input
@@ -135,6 +137,7 @@ function LocationsPanel({ locations }: { locations: InventoryLists["locations"] 
     { key: "shelf", header: "SHELF", cell: (l) => <CommitInput value={l.shelf} label={`Shelf of ${l.code}`} onCommit={(text) => act(() => inventoryApi.updateLocation(l.id, { shelf: text }))} /> },
     { key: "level", header: "LEVEL", cell: (l) => <CommitInput value={l.level} label={`Level of ${l.code}`} onCommit={(text) => act(() => inventoryApi.updateLocation(l.id, { level: text }))} /> },
     { key: "code", header: "CODE", cellClass: () => "muted", cell: (l) => l.code },
+    colorColumn<LocationRow>("location", (l) => l.label),
     usedBy<LocationRow>(),
     { key: "delete", header: "", num: true, cell: (l) => <DeleteButton label={l.label} usedBy={l.usedBy} onDelete={() => act(() => inventoryApi.deleteLocation(l.id))} /> },
   ];

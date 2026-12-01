@@ -2,13 +2,14 @@ import { inArray } from "drizzle-orm";
 import { forbidden } from "../../core/errors";
 import type { Tx } from "../../core/tx";
 import { budgetLine, fund, lineFigures, project } from "../../db/schema/budget";
-import { canWrite, type User } from "../../platform/auth/auth.service";
+import { canWrite, requireAdmin, type User } from "../../platform/auth/auth.service";
 import { assertSeasonOpen } from "../../platform/seasons/seasons.service";
 import { auditNumber, can, undoIds, type UndoRow, type UndoRule } from "../../platform/platform.public";
 
 // How Ctrl+Z puts back the rows of the budget (docs/accesso-e-storico.md, §8.5): the same rules as its services, for the person as they
 // are today. A line, its figures and its funds: who may change the area of its project, in a season that is open; the sponsors and
-// their contracts: who keeps the funds; the inflows: who changes them; the BANK: the treasury; the suppliers: who keeps them.
+// their contracts: who keeps the funds; the inflows: who changes them; the BANK: the treasury; the suppliers: who keeps them; the
+// priorities: the admins.
 
 /** A column of the rows of a table in the save, by the id of the row (before or after: the row may be gone, the History has it). */
 function column(rows: UndoRow[], table: string, key: string): Map<number, number> {
@@ -71,12 +72,13 @@ async function check(tx: Tx, rows: UndoRow[], user: User) {
   }
   if (has(rows, "team_inflow") && !can(user, "canChangeInflows")) throw forbidden("You cannot change the inflows");
   if (has(rows, "bank_snapshot") && !can(user, "canManageCash")) throw forbidden("Only the treasury and the admins can set the BANK");
+  if (has(rows, "priority")) requireAdmin(user);
   if (has(rows, "supplier") && !can(user, "canManageSuppliers")) throw forbidden("You cannot change the suppliers");
   for (const s of [...undoIds(rows, "team_inflow", "season_id"), ...undoIds(rows, "bank_snapshot", "season_id")]) seasons.add(s);
   for (const seasonId of seasons) await assertSeasonOpen(tx, seasonId);
 }
 
 export const budgetUndo: UndoRule = {
-  tables: ["project", "budget_line", "line_figures", "line_fund", "fund", "fund_contract", "team_inflow", "bank_snapshot", "supplier"],
+  tables: ["project", "budget_line", "line_figures", "line_fund", "fund", "fund_contract", "team_inflow", "bank_snapshot", "supplier", "priority"],
   check,
 };

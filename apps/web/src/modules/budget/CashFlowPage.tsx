@@ -12,6 +12,7 @@ import { Card, Cards, DataTable, Field, FormPanel, MoneyCard, PageHeader, Panel,
 import { DraftGuardContext, useAdder } from "../../core/draftGuard";
 import { date, moneyFromDecimal } from "../../core/format";
 import { useCanChangeInflows, useCanManageCash } from "../../platform/season";
+import { Label } from "../../platform/labels";
 import { useAction } from "../../core/useAction";
 import { useSlot } from "../../core/slots";
 import { inflowActions } from "./slots";
@@ -207,7 +208,7 @@ function PhaseInflows({ phase }: { phase: Phase }) {
           header: "STATUS",
           sort: (i: Inflow) => (i.late ? 0 : i.receivedOn ? 2 : 1),
           cell: (i: Inflow) =>
-            i.late ? <span className="pill High">Late</span> : i.receivedOn ? `Received ${date(i.receivedOn)}${i.receivedAmount !== i.amount ? ` · ${moneyFromDecimal(i.receivedAmount)}` : ""}` : "",
+            i.late ? <Label kind="inflow" value="late" /> : i.receivedOn ? `Received ${date(i.receivedOn)}${i.receivedAmount !== i.amount ? ` · ${moneyFromDecimal(i.receivedAmount)}` : ""}` : "",
         }]
       : []),
     // the actions the others add to an inflow: receiving it into the register, deleting it with the register's (the bridge to the treasury)

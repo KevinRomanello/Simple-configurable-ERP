@@ -21,6 +21,18 @@ export interface Area {
   /** Calculated from the register of the team's money (what is outside the budget): read-only, nobody is assigned to it. */
   derived: boolean;
 }
+/** A value the site shows as a label: `key` names it to change it, `ref` is what the rows that use it hold. The name of an entry of a list is the list's. */
+export interface LabelValue {
+  key: string;
+  ref: string;
+  name: string | null;
+  color: string | null;
+}
+/** GET /api/labels: the states (`fixed`) with all their values, and what was coloured of each list. */
+export interface LabelsView {
+  colors: string[];
+  kinds: { kind: string; title: string; fixed: boolean; values: LabelValue[] }[];
+}
 // --- login, roles, history -----------------------------------------------------------------------
 
 /** `pm` is shown as "User" (the person who changes their areas); the two boxes of the users page open more. */

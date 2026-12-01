@@ -1,8 +1,8 @@
 import { count, eq, inArray } from "drizzle-orm";
 import { contracts, type Db } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
-import { budgetLine, fund, lineFigures, project } from "../../db/schema/budget";
-import { auditLabels, auditText, lookupRenamed, moduleInfo, permissionRules, seasonCreated, undoRules, usedBy, userFlags } from "../../platform/platform.public";
+import { budgetLine, fund, lineFigures, priority, project } from "../../db/schema/budget";
+import { auditLabels, auditText, labelKinds, lookupRenamed, moduleInfo, permissionRules, seasonCreated, undoRules, usedBy, userFlags } from "../../platform/platform.public";
 import { budgetUndo } from "./budget.undo";
 
 // What the budget answers to the core and hears from it (docs/moduli-architettura.md, §5): who uses a category or a rate, a renamed
@@ -91,6 +91,36 @@ contracts.declare(permissionRules, "budget", {
   key: "canManageSuppliers",
   // the list of suppliers (BOUGHT FROM) is shared by every area: the people who run the projects keep it up to date
   rule: (user) => user.role === "admin" || user.role === "pm",
+});
+
+// the values of the budget the site shows as labels (docs/etichette.md)
+contracts.declare(labelKinds, "budget", {
+  kind: "priority",
+  title: "Priorities",
+  refs: async (db) => new Map((await db.select({ id: priority.id, name: priority.name }).from(priority)).map((p) => [String(p.id), p.name])),
+});
+contracts.declare(labelKinds, "budget", {
+  kind: "line",
+  title: "A line of the budget",
+  fixed: [
+    { key: "planned", name: "Planned", color: "grey" },
+    { key: "bought", name: "Bought", color: "grey" },
+  ],
+});
+contracts.declare(labelKinds, "budget", {
+  kind: "gives",
+  title: "What a sponsor gives",
+  fixed: [
+    { key: "fund", name: "Fund", color: "grey" },
+    { key: "unlimited", name: "Fund, no limit", color: "grey" },
+    { key: "gift", name: "Goods, no VAT", color: "grey" },
+    { key: "gift_vat", name: "Goods + VAT", color: "grey" },
+  ],
+});
+contracts.declare(labelKinds, "budget", {
+  kind: "inflow",
+  title: "An inflow of CASH FLOW",
+  fixed: [{ key: "late", name: "Late", color: "red" }],
 });
 
 // how the budget presents itself: its switch in Settings › App › Modules and its addresses, /api/budget/…

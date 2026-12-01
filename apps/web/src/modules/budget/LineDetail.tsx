@@ -4,14 +4,16 @@ import { budgetApi } from "./api";
 import type { CalcLine, Phase } from "../../core/calcTypes";
 import { Button, IconButton } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
+import { SearchSelect } from "../../core/SearchSelect";
 import { Field, FormActions, Panel } from "../../core/ui";
 import { date, money, moneyE4, quantity } from "../../core/format";
 import { editDraft, linePatch, PHASES, severalFunds, type EditDraft } from "./lineEdit";
 import type { PhaseDraft } from "./lineDraft";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
+import { choicesWithNone, Label } from "../../platform/labels";
 import { carLabel } from "../../platform/season";
-import { carSeasonOf, fundTip, type GridLookups } from "./areaColumns";
+import { carSeasonOf, fundTip, namesOf, type GridLookups } from "./areaColumns";
 import { BrandModelFields, CarField, PhaseFields } from "./NewLine";
 
 // Everything about one line of the budget, with EXPECTED beside ACTUAL: what a click on its row opens in the compact view, and on its
@@ -75,16 +77,10 @@ export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; 
           </Field>
           <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />
           <Field label="Category" htmlFor={`${idPrefix}-category`}>
-            <select id={`${idPrefix}-category`} className="input small" value={draft.category} onChange={(e) => change({ category: e.target.value })}>
-              <option value="">—</option>
-              {lookups.categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <SearchSelect id={`${idPrefix}-category`} value={draft.category} onChange={(category) => change({ category })} choices={choicesWithNone(lookups.labels, "category", namesOf(lookups.categories))} />
           </Field>
           <Field label="Priority" htmlFor={`${idPrefix}-priority`}>
-            <select id={`${idPrefix}-priority`} className="input small" value={draft.priority} onChange={(e) => change({ priority: e.target.value })}>
-              <option value="">—</option>
-              {lookups.priorities.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+            <SearchSelect id={`${idPrefix}-priority`} value={draft.priority} onChange={(priority) => change({ priority })} choices={choicesWithNone(lookups.labels, "priority", namesOf(lookups.priorities))} />
           </Field>
           <CarField id={`${idPrefix}-car`} value={draft.car} lookups={lookups} onChange={(car) => change({ car })} />
           <Field label="Note" htmlFor={`${idPrefix}-note`} className="wide">
@@ -116,7 +112,7 @@ export function LineFacts({ line, lookups }: { line: CalcLine; lookups: GridLook
   const season = carSeasonOf(lookups, line);
   return (
     <div className="stack tight">
-      <Facts rows={[["Category", line.category], ["Priority", line.priority], ["Car", season && carLabel(season)], ["Note", line.note]]} />
+      <Facts rows={[["Category", line.category && <Label kind="category" value={line.category} name={line.category} />], ["Priority", line.priority && <Label kind="priority" value={line.priority} name={line.priority} />], ["Car", season && carLabel(season)], ["Note", line.note]]} />
       <div className="two-columns">
         {PHASES.map((phase) => {
           const calc = line[phase];

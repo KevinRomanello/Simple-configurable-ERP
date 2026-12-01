@@ -4,6 +4,7 @@ import { treasuryBudgetApi } from "./api";
 import { registerLists, type CashAccount } from "../../modules/treasury/public";
 import type { ToPayRow } from "./types";
 import { SearchSelect } from "../../core/SearchSelect";
+import { choicesWithNone, useLabels } from "../../platform/labels";
 import { Field, FormPanel, Table, TableScroll } from "../../core/ui";
 import { decimalText, money } from "../../core/format";
 import { todayIso } from "../../core/today";
@@ -11,11 +12,6 @@ import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
 import { DraftNote } from "../../core/DraftNote";
 
-const ACCOUNTS: { value: CashAccount; label: string }[] = [
-  { value: "bank", label: "BANCA" },
-  { value: "cash", label: "CASSA" },
-  { value: "paypal", label: "PAYPAL" },
-];
 const cents = (text: string) => Math.round(Number(text.replace(",", ".")) * 100) || 0;
 
 /**
@@ -44,6 +40,7 @@ const payTitle = (rows: ToPayRow[], order?: string) =>
  */
 export function PayForm({ rows, lastMethodId, order, compact = false, onDone }: { rows: ToPayRow[]; lastMethodId: number | null; order?: string; compact?: boolean; onDone: () => void }) {
   const act = useAction();
+  const labels = useLabels();
   const methods = useQuery({ queryKey: ["cash-methods"], queryFn: registerLists.methods });
   const voci = useQuery({ queryKey: ["cash-categories"], queryFn: registerLists.voci });
 
@@ -95,20 +92,15 @@ export function PayForm({ rows, lastMethodId, order, compact = false, onDone }: 
           <input id="pay-on" className="input small" type="date" min="2000-01-01" max="2100-12-31" value={on} onChange={(e) => setOn(e.target.value)} />
         </Field>
         <Field label="Conto" htmlFor="pay-account">
-          <select id="pay-account" className="input small" value={account} onChange={(e) => setAccount(e.target.value as CashAccount)}>
-            {ACCOUNTS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
-          </select>
+          <SearchSelect id="pay-account" value={account} onChange={(value) => setAccount(value as CashAccount)} choices={labels.fixed("account")} />
         </Field>
         {!compact && (
           <>
             <Field label="Metodo di pagamento" htmlFor="pay-method">
-              <select id="pay-method" className="input small" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
-                <option value="">—</option>
-                {(methods.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+              <SearchSelect id="pay-method" value={methodId} onChange={setMethodId} choices={choicesWithNone(labels, "cash-method", (methods.data ?? []).map((m) => ({ value: String(m.id), label: m.name })))} />
             </Field>
             <Field label="Voce" htmlFor="pay-voce">
-              <SearchSelect id="pay-voce" value={voceId} onChange={setVoceId} choices={[{ value: "", label: "—" }, ...(voci.data ?? []).map((v) => ({ value: String(v.id), label: v.name }))]} />
+              <SearchSelect id="pay-voce" value={voceId} onChange={setVoceId} choices={choicesWithNone(labels, "voce", (voci.data ?? []).map((v) => ({ value: String(v.id), label: v.name })))} />
             </Field>
             <Field label="Descrizione" htmlFor="pay-description" className="wide">
               <input id="pay-description" className="input small" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />

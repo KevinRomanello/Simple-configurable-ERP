@@ -3,6 +3,7 @@ import type { InventoryLookups } from "./inventory";
 import { typeLevels } from "./typeBranches";
 import { Chips } from "../../core/Chips";
 import { SearchSelect } from "../../core/SearchSelect";
+import { useLabels } from "../../platform/labels";
 import { Field } from "../../core/ui";
 
 /**
@@ -32,6 +33,7 @@ export function useAreaTypeFilter(lookups: InventoryLookups | null, onTypeChange
 
 /** The fields of `useAreaTypeFilter`: the area, and a menu for each level of the type. */
 export function AreaTypeFields({ filter, idPrefix }: { filter: ReturnType<typeof useAreaTypeFilter>; idPrefix: string }) {
+  const labels = useLabels();
   const { areaCode, areas, levels, chooseArea, chooseType } = filter;
   return (
     <>
@@ -45,7 +47,7 @@ export function AreaTypeFields({ filter, idPrefix }: { filter: ReturnType<typeof
             value={level.selected ? String(level.selected.id) : ""}
             // clearing a menu goes back to the type of the menu before it
             onChange={(id) => chooseType(id !== "" ? id : level.parent ? String(level.parent.id) : "")}
-            choices={[{ value: "", label: level.parent ? `Any ${level.parent.name}` : "All types" }, ...level.options.map((t) => ({ value: String(t.id), label: t.name }))]}
+            choices={[{ value: "", label: level.parent ? `Any ${level.parent.name}` : "All types" }, ...level.options.map((t) => labels.choice("item-type", String(t.id), t.name))]}
           />
         </Field>
       ))}

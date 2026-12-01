@@ -71,6 +71,23 @@ export const vatRate = pgTable(
   (t) => [check("vat_rate_range", sql`${t.rate} >= 0 and ${t.rate} <= 100`)],
 );
 
+/**
+ * What an admin chose for a value the site shows as a label (docs/etichette.md): its colour and, for a value that is in the code (a state),
+ * its name. A value with no row is as its owner declares it (`labelKinds`). `key` is the id of an entry of a list, or the name of the state
+ * in the code; a list that loses an entry leaves its row here, and Ctrl+Z finds the colour again.
+ */
+export const label = pgTable(
+  "label",
+  {
+    id: id(),
+    kind: text().notNull(),
+    key: text().notNull(),
+    name: text(),
+    color: text(),
+  },
+  (t) => [unique("label_kind_key_uq").on(t.kind, t.key)],
+);
+
 /** The switches of the calculation and of the site: one row. */
 export const setting = pgTable(
   "setting",

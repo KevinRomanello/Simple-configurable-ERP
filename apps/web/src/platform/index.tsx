@@ -1,9 +1,11 @@
 import { faClockRotateLeft, faSliders, faUsers } from "@fortawesome/free-solid-svg-icons";
-import { AppSettings } from "./AppSettings";
-import { HistoryPage } from "./HistoryPage";
+import { lazyPage } from "../core/lazyPage";
 import { MenuLink, type Manifest } from "./manifest";
-import { SettingsPage } from "./SettingsPage";
-import { UsersPage } from "./UsersPage";
+
+const AppSettings = lazyPage(() => import("./AppSettings"), "AppSettings");
+const HistoryPage = lazyPage(() => import("./HistoryPage"), "HistoryPage");
+const SettingsPage = lazyPage(() => import("./SettingsPage"), "SettingsPage");
+const UsersPage = lazyPage(() => import("./UsersPage"), "UsersPage");
 
 /** The platform, always on (docs/moduli-architettura.md, §4.1): Users, Settings, History, and the App section of Settings. */
 export const platformManifest: Manifest = {

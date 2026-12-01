@@ -12,6 +12,7 @@ import { area } from "../../db/schema/platform";
 import { loadSnapshot } from "./snapshot";
 import { canWrite, getCurrentUser, type User } from "../../platform/auth/auth.service";
 import { listCategories, listVatRates } from "../../platform/lookups/lookups.service";
+import { checkPriority } from "./priorities.service";
 import { getDefaultVatRate } from "./lookups.service";
 import { assertCarExists, assertSeasonOpen, getCurrentSeason } from "../../platform/seasons/seasons.service";
 import { ensureSupplier } from "./suppliers.service";
@@ -320,6 +321,7 @@ async function carOf(tx: Tx, carSeasonId: number | null | undefined, ownSeasonId
 export async function createLine(projectId: number, input: CreateLineInput) {
   const actor = await getCurrentUser();
   await checkCategory(input.category);
+  await checkPriority(input.priority);
   return runWrite(actor, async (tx) => {
     const target = await writableProject(tx, actor, projectId);
     // Same as for projects: lines added at the same moment take turns on their project.
@@ -367,6 +369,7 @@ async function writableLine(tx: Tx, actor: User, lineId: number) {
 export async function updateLine(lineId: number, input: UpdateLineInput) {
   const actor = await getCurrentUser();
   await checkCategory(input.category);
+  await checkPriority(input.priority);
   return runWrite(actor, async (tx) => {
     const { seasonId } = await writableLine(tx, actor, lineId);
 

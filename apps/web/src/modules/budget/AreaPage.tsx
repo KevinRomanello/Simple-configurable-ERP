@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, type HTMLAttributes } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { budgetApi } from "./api";
 import { platformApi } from "../../platform/api";
+import { useLabels } from "../../platform/labels";
 import type { AreaSheet, CalcLine, Phase } from "../../core/calcTypes";
 import { Button } from "../../core/Button";
 import { Chips } from "../../core/Chips";
@@ -54,6 +55,7 @@ export function AreaPage() {
   const seasonOpen = useSeasonOpen();
   // where the goods are is known only while the inventory is on (its bridge fills the slot)
   const knowsArrivals = useSlot(arrivals).length > 0;
+  const labels = useLabels();
   // on a phone the grid does not fit: each project is a list of cards, of one phase at a time
   const phone = useMaxWidth(SCREEN.phone);
   // on a computer: a few columns and the rest of a line on a click, or the whole sheet
@@ -90,9 +92,10 @@ export function AreaPage() {
       supplierIdByName: new Map(suppliers.data.map((s) => [s.name.toLowerCase(), s.id])),
       cars: seasons.data,
       seasonId: season.id,
+      labels,
       arrivals: knowsArrivals,
     };
-  }, [categories.data, priorities.data, vatRates.data, fundsEstimate.data, fundsActual.data, allFunds.data, suppliers.data, seasons.data, season, knowsArrivals]);
+  }, [categories.data, priorities.data, vatRates.data, fundsEstimate.data, fundsActual.data, allFunds.data, suppliers.data, seasons.data, season, labels, knowsArrivals]);
 
   const commit: Commit = (line, patch) => {
     void act(() => budgetApi.updateLine(line.id, { version: line.version, ...patch }));

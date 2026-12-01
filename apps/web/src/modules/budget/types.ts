@@ -77,3 +77,9 @@ export interface Calculation {
   inflowVatRate: number;
   bankCompare: { summary: BankCompare; timeline: BankCompare };
 }
+/** GET /api/budget/settings/priorities */
+export interface PriorityRow {
+  id: number;
+  name: string;
+  usedBy: number;
+}

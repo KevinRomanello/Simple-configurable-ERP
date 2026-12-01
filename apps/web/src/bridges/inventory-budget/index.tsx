@@ -1,11 +1,13 @@
 import { faHourglassHalf } from "@fortawesome/free-solid-svg-icons";
 import { inventoryBudgetApi } from "./api";
 import { PurchasesToReceive } from "./HomeParts";
-import { PendingPage } from "./PendingPage";
 import { arrivals } from "../../modules/budget/public";
 import { purposeProjects } from "../../modules/inventory/public";
 import { fill } from "../../core/slots";
+import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
+
+const PendingPage = lazyPage(() => import("./PendingPage"), "PendingPage");
 
 /**
  * The bridge between the inventory and the budget (docs/moduli-architettura.md, §4.3): on only while both are. PENDING, in the Inventory

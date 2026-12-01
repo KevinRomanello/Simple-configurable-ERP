@@ -1,4 +1,4 @@
-import { PRIORITIES, SPONSOR_TYPES } from "@erp/calc";
+import { SPONSOR_TYPES } from "@erp/calc";
 import { z } from "zod";
 import { decimal, id, isoDate, LIMITS, longText, lookupCode, optionalText, shortText, version } from "../../core/validation";
 
@@ -30,7 +30,7 @@ const lineFields = {
   brand: optionalText(200),
   model: optionalText(200),
   category: lookupCode.nullable(),
-  priority: z.enum(PRIORITIES).nullable(),
+  priority: lookupCode.nullable(),
   note: longText.nullable(),
   /** The car of another season the line is bought for; null = the car of its own season. */
   carSeasonId: id.nullable(),

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { platformApi } from "./api";
 import { Chips } from "../core/Chips";
+import { StatesPanel } from "./LabelSettings";
 import { Field, Loading, Panel } from "../core/ui";
 import { useMe } from "./auth";
 import { ROW_ACTION_MODES, useRowActionMode } from "../core/rowAction";
@@ -26,6 +27,7 @@ export function AppSettings() {
     <>
       <AppearancePanel />
       {keptHere.length > 0 && <CoreLists lists={keptHere} />}
+      {canManageSettings && <StatesPanel />}
       {canManageSettings && <PhonePanel />}
       {canManageSettings && <ModulesPanel />}
       {canManageSettings && <TokensPanel />}

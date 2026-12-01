@@ -1,13 +1,15 @@
 import { faBoxesStacked, faChartPie, faPuzzlePiece } from "@fortawesome/free-solid-svg-icons";
+import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
-import { ComponentPage } from "./ComponentPage";
-import { ComponentsPage } from "./ComponentsPage";
 import { findItems } from "./findItems";
 import { HomeInventory } from "./HomeInventory";
-import { InventoryPage } from "./InventoryPage";
-import { InventorySettings } from "./InventorySettings";
-import { InventoryStatsPage } from "./InventoryStatsPage";
-import { ItemPage } from "./ItemPage";
+
+const ComponentPage = lazyPage(() => import("./ComponentPage"), "ComponentPage");
+const ComponentsPage = lazyPage(() => import("./ComponentsPage"), "ComponentsPage");
+const InventoryPage = lazyPage(() => import("./InventoryPage"), "InventoryPage");
+const InventorySettings = lazyPage(() => import("./InventorySettings"), "InventorySettings");
+const InventoryStatsPage = lazyPage(() => import("./InventoryStatsPage"), "InventoryStatsPage");
+const ItemPage = lazyPage(() => import("./ItemPage"), "ItemPage");
 
 /** The inventory (docs/moduli-architettura.md, §7.2): the items, the components, the statistics, and its section of Settings. */
 export const inventoryManifest: Manifest = {

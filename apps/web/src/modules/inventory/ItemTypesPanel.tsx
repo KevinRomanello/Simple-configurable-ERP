@@ -12,6 +12,7 @@ import { DraftNote } from "../../core/DraftNote";
 import { DeleteButton } from "../../core/ListButtons";
 import { AddSection, DataTable, Field, FormPanel, Loading, Panel, RowAction, type Column } from "../../core/ui";
 import { useAction } from "../../core/useAction";
+import { colorColumn } from "../../platform/LabelSettings";
 import { fieldSetter, useDraft, useRemembered } from "../../core/useDraft";
 
 // The types of the inventory on the Settings page (admins and project managers): a type (Resistor),
@@ -96,6 +97,7 @@ export function ItemTypesPanel({ categories }: { categories: BudgetCategory[] })
       sort: (t) => t.category,
       cell: (t) => <CategorySelect value={t.categoryId} categories={categories} label={`Budget category of ${t.name}`} onChange={(categoryId) => act(() => inventoryApi.updateType(t.id, { categoryId }))} />,
     },
+    colorColumn<ItemType>("item-type", (t) => t.name),
     {
       key: "hazards",
       header: "ASKS FLAMMABLE, TOXIC, CARCINOGENIC",

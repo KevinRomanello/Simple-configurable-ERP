@@ -10,7 +10,9 @@ import { registry, type RegField, type RegRecord, type RegTable, type RegView } 
 import { Button, IconButton } from "../../core/Button";
 import { Chips } from "../../core/Chips";
 import { useExportBlock, useProvideExportFormats } from "../../core/ExportBlocks";
-import { ValueInput, ValueView } from "./Values";
+import { paletteColor } from "../../core/palette";
+import { keysForSearch, SearchSelectEditor } from "../../core/SearchSelect";
+import { fieldChoices, ValueInput, ValueView } from "./Values";
 import { Loading, Message, PageHeader, Panel } from "../../core/ui";
 import { COMPUTED, GRID_EDITABLE, groupLevels, recordsQuery, showValue, SUMMARIES } from "./registry";
 import { downloadFromUrl, fileBase, saveFile } from "../../core/export/files";
@@ -44,7 +46,11 @@ type Tool = "filter" | "sort" | "fields" | "group" | "summary" | null;
 /** How tall a row of the grid is (NocoDB's Short, Medium, Tall, Extra). */
 const ROW_HEIGHTS = { short: 36, medium: 56, tall: 88, extra: 128 } as const;
 /** A colour of the registry used in a style: only a hex code, never anything else written in the view. */
-const safeColor = (color: string | null | undefined) => (color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined);
+const safeColor = (color: string | null | undefined) => {
+  if (color && /^#[0-9a-f]{3,8}$/i.test(color)) return color;
+  const name = paletteColor(color);
+  return name && `var(--label-${name})`;
+};
 
 function TableView({ table }: { table: RegTable }) {
   const act = useAction();
@@ -122,9 +128,9 @@ function TableView({ table }: { table: RegTable }) {
           sortable: false,
           valueGetter: (p) => p.data?.fields[f.name],
           valueFormatter: (p) => showValue(f, p.value),
-          cellRenderer: ["link", "attachment", "multiselect", "url", "user", "color", "geodata", "button"].includes(f.type) ? (p: ICellRendererParams<RegRecord>) => <ValueView field={f} value={p.value} /> : undefined,
+          cellRenderer: ["select", "link", "attachment", "multiselect", "url", "user", "color", "geodata", "button"].includes(f.type) ? (p: ICellRendererParams<RegRecord>) => <ValueView field={f} value={p.value} /> : undefined,
           editable,
-          ...(f.type === "select" ? { cellEditor: "agSelectCellEditor", cellEditorParams: { values: ["", ...(f.options.choices ?? []).map((c) => c.name)] } } : {}),
+          ...(f.type === "select" ? { cellEditor: SearchSelectEditor, cellEditorPopup: true, cellEditorPopupPosition: "under" as const, suppressKeyboardEvent: keysForSearch, cellEditorParams: { choices: [{ value: "", label: "—" }, ...fieldChoices(f)] } } : {}),
           ...(f.type === "checkbox" ? { cellEditor: "agCheckboxCellEditor", cellRenderer: "agCheckboxCellRenderer" } : {}),
           ...(f.type === "number" || f.type === "rating" ? { cellEditor: "agNumberCellEditor" } : {}),
           ...(f.type === "date" ? { cellEditor: "agDateStringCellEditor" } : {}),

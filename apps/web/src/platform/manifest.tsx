@@ -4,7 +4,7 @@
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { QueryClient } from "@tanstack/react-query";
-import { createContext, useContext, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from "react";
 import { matchPath, NavLink } from "react-router";
 import type { Fill } from "../core/slots";
 import { useMe } from "./auth";
@@ -132,7 +132,8 @@ export function seasonOfPage(manifests: Manifest[], pathname: string): PageRoute
 /** The manifests that are on for this site. */
 export function useManifests(): Manifest[] {
   const me = useMe();
-  return useContext(Manifests).filter((manifest) => manifestOn(manifest, me));
+  const all = useContext(Manifests);
+  return useMemo(() => all.filter((manifest) => manifestOn(manifest, me)), [all, me]);
 }
 
 /** A link of the menu. `end`: it is lit only for its own page, not for the pages below it (INVENTORY next to PENDING). */

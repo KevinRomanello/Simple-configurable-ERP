@@ -1,4 +1,4 @@
-import { PHASES, PRIORITIES } from "@erp/calc";
+import { PHASES } from "@erp/calc";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { id, lookupCode, shortText } from "../../core/validation";
@@ -12,7 +12,8 @@ const phaseQuery = z.object({ phase: z.enum(PHASES) });
 const itemsQuery = z.object({
   // "Components,Asset"; absent or empty means every category.
   categories: z.string().max(2_000).default("").transform((s) => s.split(",").map((c) => c.trim()).filter(Boolean)),
-  priority: z.enum(["all", ...PRIORITIES, "high-to-low", "low-to-high"]).default("all"),
+  // the name of a priority, or "all", "high-to-low", "low-to-high"
+  priority: lookupCode.default("all"),
   sort: z.enum(["estimate-date", "actual-date", "area-project"]).default("estimate-date"),
 });
 

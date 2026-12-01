@@ -7,6 +7,7 @@ import { DeleteButton } from "../../core/ListButtons";
 import { QuickAdd, usedBy } from "../../core/QuickAdd";
 import { DataTable, Panel, type Column } from "../../core/ui";
 import { useAction } from "../../core/useAction";
+import { colorColumn } from "../../platform/LabelSettings";
 import { Slot } from "../../core/slots";
 import { registerSettings } from "./slots";
 
@@ -24,6 +25,7 @@ function Voci() {
   const voci = useQuery({ queryKey: ["cash-categories"], queryFn: treasuryApi.cashCategories });
   const columns: Column<CashListItem>[] = [
     { key: "name", header: "VOCE", cell: (v) => <CommitInput wide value={v.name} label={`Name of ${v.name}`} onCommit={(name) => name !== "" && act(() => treasuryApi.updateCashCategory(v.id, { name }))} /> },
+    colorColumn<CashListItem>("voce", (v) => v.name),
     {
       key: "sponsorship",
       header: "SPONSORSHIP BY DEFAULT",
@@ -66,6 +68,7 @@ function Methods() {
   const methods = useQuery({ queryKey: ["cash-methods"], queryFn: treasuryApi.cashMethods });
   const columns: Column<CashListItem>[] = [
     { key: "name", header: "PAYMENT METHOD", cell: (m) => <CommitInput value={m.name} label={`Name of ${m.name}`} onCommit={(name) => name !== "" && act(() => treasuryApi.renameCashMethod(m.id, name))} /> },
+    colorColumn<CashListItem>("cash-method", (m) => m.name),
     usedBy<CashListItem>(),
     { key: "delete", header: "", num: true, cell: (m) => <DeleteButton label={m.name} usedBy={m.usedBy} onDelete={() => act(() => treasuryApi.deleteCashMethod(m.id))} /> },
   ];

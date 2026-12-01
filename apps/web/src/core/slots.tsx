@@ -1,7 +1,7 @@
 // The places of a page where another part of the site may add something (docs/moduli-architettura.md, §7.4). The owner of the page
 // defines the slot, with what it takes (`T`), and exports it from its public.ts; a module or a bridge fills it from its manifest, and
 // only the parts that are on fill anything. The page asks what is there (`useSlot`) or draws it (`Slot`), and works without it.
-import { createContext, useContext, type ComponentType } from "react";
+import { createContext, useContext, useMemo, type ComponentType } from "react";
 
 /** A slot: its name, and what a part puts there. */
 export interface SlotDef<T> {
@@ -25,11 +25,10 @@ const Fills = createContext<Fill[]>([]);
 /** Hands the fills of the parts that are on to the pages below it (the menu of the platform does it). */
 export const FillsProvider = Fills.Provider;
 
-/** What the parts that are on put in a slot, in the order of their manifests: nothing when none of them fills it. */
+/** What the parts that are on put in a slot, in the order of their manifests: nothing when none of them fills it. The same list until they change. */
 export function useSlot<T>(slot: SlotDef<T>): T[] {
-  return useContext(Fills)
-    .filter((f) => f.slot === slot.name)
-    .map((f) => f.value as T);
+  const fills = useContext(Fills);
+  return useMemo(() => fills.filter((f) => f.slot === slot.name).map((f) => f.value as T), [fills, slot]);
 }
 
 /** Draws the components that fill a slot, with the properties the page gives them. */

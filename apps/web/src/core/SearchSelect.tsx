@@ -2,6 +2,7 @@ import type { CustomCellEditorProps } from "ag-grid-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { scrollToReveal } from "./listScroll";
+import { Tag } from "./Tag";
 
 /** The width of the list of a grid cell, as in `.search-editor` (theme/components.css). */
 const EDITOR_WIDTH = 220;
@@ -10,6 +11,8 @@ const EDITOR_WIDTH = 220;
 export interface Choice {
   value: string;
   label: string;
+  /** The colour of its label, when it has one. */
+  color?: string | null;
 }
 
 /** The choices whose text contains what was typed (any case), in their own order. */
@@ -73,7 +76,7 @@ function Options({ shown, active, query, value, onPick, onHover, listId, floatin
             onHover(i);
           }}
         >
-          {c.label || "—"}
+          {c.label ? <Tag color={c.color}>{c.label}</Tag> : "—"}
         </li>
       ))}
       {shown.length === 0 && <li className="none">Nothing found</li>}
@@ -132,10 +135,10 @@ function useKeys(shown: Choice[], active: number, setActive: (n: number) => void
 }
 
 /**
- * A box to choose one of a list, with a search: type to narrow the list down. For long lists; a
- * short one (a handful of items) stays a plain `<select>`.
+ * A box to choose one of a list, with a search: type to narrow the list down. For long lists, and for the ones
+ * with labels (a plain `<select>` shows no colours); a short one without colours stays a plain `<select>`.
  */
-export function SearchSelect({ id, value, choices, onChange, disabled, label, className = "input small" }: {
+export function SearchSelect({ id, value, choices, onChange, disabled, label, className = "input small", autoFocus, onClose }: {
   id?: string;
   value: string;
   choices: Choice[];
@@ -143,8 +146,11 @@ export function SearchSelect({ id, value, choices, onChange, disabled, label, cl
   disabled?: boolean;
   label?: string;
   className?: string;
+  autoFocus?: boolean;
+  /** The box is left, with or without a choice (a cell of a table goes back to its text). */
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoFocus ?? false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
@@ -167,23 +173,28 @@ export function SearchSelect({ id, value, choices, onChange, disabled, label, cl
     setActive(0);
   };
 
+  const tagged = !open && Boolean(current?.color);
   return (
     <div className="search-select">
       <input
         ref={input}
         id={id}
+        autoFocus={autoFocus}
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
         aria-label={label}
-        className={className}
+        className={tagged ? `${className} tagged` : className}
         disabled={disabled}
         autoComplete="off"
         value={open ? query : (current?.label ?? "")}
         placeholder={open ? (current?.label ?? "Search…") : ""}
         onFocus={openList}
         onClick={openList}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setOpen(false);
+          onClose?.();
+        }}
         onChange={(e) => {
           setQuery(e.target.value);
           setActive(0);
@@ -198,17 +209,23 @@ export function SearchSelect({ id, value, choices, onChange, disabled, label, cl
           } else onKey(e);
         }}
       />
+      {/* a box of text cannot show a label: it is drawn over it */}
+      {tagged && <span className="search-tag"><Tag color={current!.color}>{current!.label}</Tag></span>}
       {open && place && createPortal(<Options shown={shown} active={active} query={query} value={value} onPick={pick} onHover={setActive} listId={listId} floating={place} />, document.body)}
     </div>
   );
 }
 
+/** While the search box of a cell of a grid is open, Enter and the arrows belong to its list, not to the grid. */
+export const keysForSearch = (p: { editing: boolean; event: KeyboardEvent | null }) =>
+  p.editing && ["Enter", "ArrowUp", "ArrowDown"].includes(p.event?.key ?? "");
+
 /**
  * The same search, as the editor of a cell of the budget grid (the free version of the grid has
- * only a plain list). `values` come from the column; an empty one means "nothing".
+ * only a plain list). `values` come from the column, or `choices` with their colours; an empty one means "nothing".
  */
-export function SearchSelectEditor({ value, values, onValueChange, stopEditing, eGridCell }: CustomCellEditorProps & { values: string[] }) {
-  const choices = useMemo(() => values.map((v) => ({ value: v, label: v })), [values]);
+export function SearchSelectEditor({ value, values, choices: given, onValueChange, stopEditing, eGridCell }: CustomCellEditorProps & { values?: string[]; choices?: Choice[] }) {
+  const choices = useMemo(() => given ?? (values ?? []).map((v) => ({ value: v, label: v })), [given, values]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();

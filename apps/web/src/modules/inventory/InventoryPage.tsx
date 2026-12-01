@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { inventoryApi } from "./api";
 import type { Area } from "../../platform/types";
@@ -10,6 +10,8 @@ import { ItemThumb } from "./ItemThumb";
 import { PriceSelector } from "./PriceSelector";
 import { ReceiveForm } from "./ReceiveForm";
 import { SearchSelect } from "../../core/SearchSelect";
+import { Label, useLabels } from "../../platform/labels";
+import { placeChoices } from "./places";
 import { Button } from "../../core/Button";
 import { Card, Cards, DataTable, Field, MoneyCard, PageHeader, Panel, type Column } from "../../core/ui";
 import { useMe } from "../../platform/auth";
@@ -31,7 +33,7 @@ const ITEM: Column<ItemRow> = {
       <span className="phone-only"><ItemThumb id={r.id} hasImage={r.hasImage} name={r.name} /></span>
       <div>
         <Link to={`/inventory/items/${r.id}`} className="item-link">{r.name}</Link>
-        {r.origin === "made" && <span className="pill teal">made</span>}
+        {r.origin === "made" && <Label kind="origin" value="made" />}
         {r.code && <div className="muted">{r.code}</div>}
       </div>
     </>
@@ -78,7 +80,7 @@ const STOCK: Column<ItemRow>[] = [
     sort: (r) => r.valueCents,
     cell: (r) => (r.valueCents === null ? <span className="muted">—</span> : money(r.valueCents)),
   },
-  { key: "where", header: "WHERE", sort: (r) => r.places.join(", ") || null, cell: (r) => (r.places.length ? r.places.join(", ") : <span className="muted">—</span>) },
+  { key: "where", header: "WHERE", sort: (r) => r.places.join(", ") || null, cell: (r) => (r.places.length ? r.places.map((p, i) => <Fragment key={p}>{i > 0 && ", "}<Label kind="location" value={p} name={p} /></Fragment>) : <span className="muted">—</span>) },
 ];
 
 /** A column for what is written in one parameter of the chosen type. */
@@ -97,7 +99,7 @@ const paramColumn = (param: TypeParam): Column<ItemRow> => ({
 function columnsFor(type: ItemType | undefined, areas: Area[], types: ItemType[]): Column<ItemRow>[] {
   if (type) return [PICTURE, ITEM, BRAND, MODEL, ...type.params.map(paramColumn), ...(type.hazards ? [HAZARD_COLUMN] : []), ...STOCK];
   const area: Column<ItemRow> = { key: "area", header: "AREA", sort: (r) => areas.find((a) => a.id === r.areaId)?.name ?? null, cell: (r) => areas.find((a) => a.id === r.areaId)?.name ?? none };
-  const kind: Column<ItemRow> = { key: "type", header: "TYPE", sort: (r) => types.find((t) => t.id === r.typeId)?.name ?? null, cell: (r) => types.find((t) => t.id === r.typeId)?.name ?? none };
+  const kind: Column<ItemRow> = { key: "type", header: "TYPE", sort: (r) => types.find((t) => t.id === r.typeId)?.name ?? null, cell: (r) => (r.typeId === null ? none : <Label kind="item-type" value={r.typeId} name={types.find((t) => t.id === r.typeId)?.name} />) };
   return [PICTURE, ITEM, BRAND, MODEL, area, kind, HAZARD_COLUMN, ...STOCK];
 }
 
@@ -106,6 +108,7 @@ export function InventoryPage() {
   const canEdit = useMe().permissions.canManageInventory;
   const [price, setPrice] = usePrice();
   const lookups = useInventoryLookups();
+  const labels = useLabels();
   // a search can come with the address (from HOME)
   const [search, setSearch] = useState(useSearchParams()[0].get("search") ?? "");
   const [origin, setOrigin] = useState("");
@@ -183,7 +186,7 @@ export function InventoryPage() {
               <>
                 <AreaTypeFields filter={areaType} idPrefix="inventory" />
                 <Field label="Where" htmlFor="inventory-location">
-                  <SearchSelect id="inventory-location" value={location} onChange={setLocation} choices={[{ value: "", label: "Anywhere" }, ...(lookups?.locations ?? []).map((l) => ({ value: l.code, label: l.label }))]} />
+                  <SearchSelect id="inventory-location" value={location} onChange={setLocation} choices={[{ value: "", label: "Anywhere" }, ...placeChoices(labels, lookups?.locations ?? [])]} />
                 </Field>
               </>
             )}
@@ -198,11 +201,7 @@ export function InventoryPage() {
               <section className="filter-group" aria-label="What kind">
                 <div className="inline-form">
                   <Field label="Kind" htmlFor="inventory-origin">
-                    <select id="inventory-origin" className="input small" value={origin} onChange={(e) => setOrigin(e.target.value)}>
-                      <option value="">Bought and made</option>
-                      <option value="bought">Bought</option>
-                      <option value="made">Made by the team</option>
-                    </select>
+                    <SearchSelect id="inventory-origin" value={origin} onChange={setOrigin} choices={[{ value: "", label: "Bought and made" }, { value: "bought", label: "Bought" }, ...labels.fixed("origin")]} />
                   </Field>
                   {type?.hazards !== false && <HazardChecks value={hazards} onChange={(key, checked) => setHazards({ ...hazards, [key]: checked })} />}
                 </div>

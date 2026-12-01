@@ -3,31 +3,26 @@ import { useState } from "react";
 import { budgetApi } from "./api";
 import { platformApi } from "../../platform/api";
 import type { ItemsView } from "../../core/calcTypes";
+import { SearchSelect } from "../../core/SearchSelect";
 import { DataTable, PageHeader, Panel, type Column } from "../../core/ui";
+import { Label, useLabels } from "../../platform/labels";
 import { AnalysisTabs } from "./viewTabs";
 import { date, money } from "../../core/format";
 
 type ItemLine = ItemsView["rows"][number];
 
-const PRIORITY_OPTIONS = [
-  ["all", "All priorities"],
-  ["High", "High"],
-  ["Medium", "Medium"],
-  ["Low", "Low"],
-] as const;
-
 const bold = () => "bold";
 
-const COLUMNS: Column<ItemLine>[] = [
+const columnsOf = (priorities: string[]): Column<ItemLine>[] => [
   { key: "area", header: "AREA", sort: (r) => r.areaName, cellClass: bold, cell: (r) => r.areaName },
   { key: "project", header: "PROJECT", sort: (r) => r.projectName, cellClass: bold, cell: (r) => r.projectName },
   { key: "item", header: "ITEM", sort: (r) => r.item, cell: (r) => r.item },
-  { key: "category", header: "CATEGORY", sort: (r) => r.category, cell: (r) => r.category },
+  { key: "category", header: "CATEGORY", sort: (r) => r.category, cell: (r) => <Label kind="category" value={r.category} name={r.category} /> },
   {
     key: "priority",
     header: "PRIORITY",
-    sort: (r) => ({ High: 1, Medium: 2, Low: 3 })[r.priority as string] ?? null,
-    cell: (r) => r.priority && <span className={`pill ${r.priority}`}>{r.priority}</span>,
+    sort: (r) => (r.priority === null ? null : priorities.indexOf(r.priority)),
+    cell: (r) => <Label kind="priority" value={r.priority} name={r.priority ?? undefined} />,
   },
   { key: "estOutflow", header: "EXPECTED OUTFLOW", num: true, sort: (r) => r.estimate.outflowCents, cell: (r) => money(r.estimate.outflowCents) },
   { key: "estFund", header: "EXPECTED CASH FROM", sort: (r) => r.estimate.fundName, cell: (r) => r.estimate.fundName },
@@ -42,6 +37,8 @@ const COLUMNS: Column<ItemLine>[] = [
 /** CATEGORY ANALYSES: a read-only list of the items, filtered by category and priority. */
 export function ItemsPage() {
   const categories = useQuery({ queryKey: ["categories"], queryFn: platformApi.categories });
+  const priorities = useQuery({ queryKey: ["priorities"], queryFn: budgetApi.priorities });
+  const labels = useLabels();
   const [selected, setSelected] = useState<string[]>([]);
   const [priority, setPriority] = useState<string>("all");
 
@@ -68,16 +65,19 @@ export function ItemsPage() {
             ))}
           </div>
           <div className="toolbar-end">
-            <select aria-label="Priority" className="input small" value={priority} onChange={(e) => setPriority(e.target.value)}>
-              {PRIORITY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <SearchSelect
+              label="Priority"
+              value={priority}
+              onChange={setPriority}
+              choices={[{ value: "all", label: "All priorities" }, ...(priorities.data ?? []).map((p) => labels.choice("priority", p, p))]}
+            />
           </div>
         </div>
 
         {/* the oldest expected buy date first, until a header is clicked */}
         <DataTable
           title="Category analyses"
-          columns={COLUMNS}
+          columns={columnsOf(priorities.data ?? [])}
           rows={items.data?.rows}
           rowKey={(r) => r.lineId}
           initialSort={{ key: "estDate", direction: 1 }}

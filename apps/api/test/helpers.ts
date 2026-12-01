@@ -13,6 +13,7 @@ import { SESSION_COOKIE } from "../src/platform/auth/auth.routes";
 import type { GoogleClient } from "../src/platform/auth/google";
 import { signSessionToken } from "../src/platform/auth/tokens";
 import { LOOKUP_DEFAULTS } from "../src/platform/lookups/defaults";
+import { PRIORITY_DEFAULTS } from "../src/modules/budget/priorities.service";
 import { testOwnerUrl } from "./db-urls";
 
 export interface Reply {
@@ -163,6 +164,11 @@ async function restoreSettings() {
   await ownerPool.query(`insert into unit (name) values ${units.text}`, units.params);
   const places = values(d.locations.map((l, i) => [l.code, l.room, l.shelf, l.level, i + 1]));
   await ownerPool.query(`insert into location (code, room, shelf, level, position) values ${places.text}`, places.params);
+  // the priorities and their colours, as migration 0046 writes them
+  await ownerPool.query("truncate table priority, label restart identity cascade");
+  const priorities = values(PRIORITY_DEFAULTS.map((name, i) => [name, i + 1]));
+  await ownerPool.query(`insert into priority (name, position) values ${priorities.text}`, priorities.params);
+  await ownerPool.query("insert into label (kind, key, color) values ('priority', '1', 'red'), ('priority', '2', 'amber'), ('priority', '3', 'green')");
   const s = d.settings;
   await ownerPool.query(
     "insert into setting (id, variance_threshold, vat_base_when_total_sponsor, inflow_vat_rate, bank_compare_summary, bank_compare_timeline) values (1, $1, $2, $3, $4, $5)",

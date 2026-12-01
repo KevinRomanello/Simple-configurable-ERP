@@ -21,6 +21,7 @@ import { cashflowRoutes } from "./modules/budget/cashflow.routes";
 import { fundsRoutes } from "./modules/budget/funds.routes";
 import { healthRoutes } from "./platform/health/health.routes";
 import { inventoryRoutes } from "./modules/inventory/inventory.routes";
+import { labelsRoutes } from "./platform/labels/labels.routes";
 import { lookupsRoutes } from "./platform/lookups/lookups.routes";
 import { addSeasonHook, seasonsRoutes } from "./platform/seasons/seasons.routes";
 import { suppliersRoutes } from "./modules/budget/suppliers.routes";
@@ -95,6 +96,7 @@ export function buildApp(options: AppOptions = {}) {
       await api.register(seasonsRoutes);
       await api.register(areasRoutes);
       await api.register(settingsRoutes);
+      await api.register(labelsRoutes);
       // a module and a bridge answer under their own name and nowhere else (/api/budget/…, /api/treasury-budget/…): the prefix is its key,
       // given here, so a route file never writes it and the gate of the switches turns off all of it (docs/moduli-architettura.md, §8.2)
       const owned: [key: string, routes: FastifyPluginAsync[]][] = [

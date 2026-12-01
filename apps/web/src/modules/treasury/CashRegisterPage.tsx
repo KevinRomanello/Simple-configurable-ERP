@@ -1,22 +1,24 @@
-import { faFileExcel, faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faFileExcel } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useAccounts } from "./accounts";
 import { treasuryApi } from "./api";
 import type { CashAccount, CashEntryBody, CashEntryRow, CashListItem, CashRegister } from "./types";
-import { Button, IconButton } from "../../core/Button";
+import { Button } from "../../core/Button";
 import { CashImport } from "./CashImport";
+import { MovementRow } from "./MovementRow";
 import { Chips } from "../../core/Chips";
 import { useSlot } from "../../core/slots";
 import { registerRowActions } from "./slots";
 import { CommitInput } from "../../core/CommitInput";
-import { EditCell } from "../../core/EditCell";
 import { TableBox } from "../../core/ExportBlocks";
 import { SearchSelect } from "../../core/SearchSelect";
 import { Cards, Field, FormPanel, Loading, Message, MoneyCard, PageHeader, RowAction, Table, Tabs } from "../../core/ui";
 import { SortTh } from "../../core/SortTh";
 import { useMe } from "../../platform/auth";
+import { choicesWithNone, Label, useLabels, type Labels } from "../../platform/labels";
 import { date, decimalText, money } from "../../core/format";
-import { nameIn, registerSort } from "./registerSort";
+import { registerSort } from "./registerSort";
 import { useSort } from "../../core/sort";
 import { todayIso } from "../../core/today";
 import { useAction } from "../../core/useAction";
@@ -28,11 +30,6 @@ import { DraftNote } from "../../core/DraftNote";
 // in place, the pencil of a row opens the whole movement. Every column sorts, like the other tables.
 // Not designed in Figma: the tables of the site. docs/registro-di-cassa.md
 
-const ACCOUNTS: { value: CashAccount; label: string }[] = [
-  { value: "cash", label: "CASSA" },
-  { value: "bank", label: "BANCA" },
-  { value: "paypal", label: "PAYPAL" },
-];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** What the boxes of a movement hold, as typed: the ids are texts, the amount is positive. */
@@ -86,6 +83,8 @@ const complete = (d: Draft) => d.on !== "" && Number(d.amount) > 0;
  */
 function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEntryRow; categories: CashListItem[]; methods: CashListItem[]; onClose: () => void }) {
   const act = useAction();
+  const labels = useLabels();
+  const accounts = useAccounts();
   // what an empty form is: after a movement is added the form stays open with the same day and account, and that is the new empty form
   const [empty, setEmpty] = useState<Draft>(() => newDraft(todayIso(), "bank"));
   // a movement's boxes as it is now: an untouched form follows it when it changes (Ctrl+Z, another person)
@@ -109,7 +108,7 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
       return;
     }
     if (await act(() => treasuryApi.createCashEntry(bodyOf(draft)))) {
-      setLast(`Added: ${draft.description.trim() || "movement"}, ${draft.direction === "in" ? "Entrate" : "Uscite"} ${draft.amount} (${ACCOUNTS.find((a) => a.value === draft.account)?.label})`);
+      setLast(`Added: ${draft.description.trim() || "movement"}, ${draft.direction === "in" ? "Entrate" : "Uscite"} ${draft.amount} (${accounts.find((a) => a.value === draft.account)?.label})`);
       const next = newDraft(draft.on, draft.account);
       saved.discard();
       setEmpty(next);
@@ -132,9 +131,7 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
           <input id={`${form}-on`} className="input small" type="date" min="2000-01-01" max="2100-12-31" value={draft.on} onChange={(e) => change({ on: e.target.value })} />
         </Field>
         <Field label="Conto" htmlFor={`${form}-account`}>
-          <select id={`${form}-account`} className="input small" value={draft.account} onChange={(e) => change({ account: e.target.value as CashAccount })}>
-            {ACCOUNTS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
-          </select>
+          <SearchSelect id={`${form}-account`} value={draft.account} onChange={(account) => change({ account: account as CashAccount })} choices={labels.fixed("account")} />
         </Field>
         <Field label="Entrate o uscite" htmlFor={`${form}-direction`}>
           <select id={`${form}-direction`} className="input small" value={draft.direction} onChange={(e) => change({ direction: e.target.value as "in" | "out", ...(e.target.value === "out" ? { sponsorship: false } : {}) })}>
@@ -149,13 +146,10 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
           <input id={`${form}-description`} className="input small" maxLength={500} autoFocus value={draft.description} onChange={(e) => change({ description: e.target.value })} />
         </Field>
         <Field label="Voce" htmlFor={`${form}-voce`}>
-          <SearchSelect id={`${form}-voce`} value={draft.categoryId} onChange={choose} choices={[{ value: "", label: "—" }, ...categories.map((c) => ({ value: String(c.id), label: c.name }))]} />
+          <SearchSelect id={`${form}-voce`} value={draft.categoryId} onChange={choose} choices={listChoices(labels, "voce", categories)} />
         </Field>
         <Field label="Metodo di pagamento" htmlFor={`${form}-method`}>
-          <select id={`${form}-method`} className="input small" value={draft.methodId} onChange={(e) => change({ methodId: e.target.value })}>
-            <option value="">—</option>
-            {methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          <SearchSelect id={`${form}-method`} value={draft.methodId} onChange={(methodId) => change({ methodId })} choices={listChoices(labels, "cash-method", methods)} />
         </Field>
       </div>
       <label className="checkbox">
@@ -174,10 +168,11 @@ function MovementForm({ entry, categories, methods, onClose }: { entry?: CashEnt
 /** The row of the sheet with the balances at the start of the year: typed, or carried over from the year before. */
 function OpeningRow({ register }: { register: CashRegister }) {
   const act = useAction();
+  const accounts = useAccounts();
   return (
     <tr className="opening">
       <td colSpan={6}>Saldo al 01/01/{register.year}</td>
-      {ACCOUNTS.map((a) => (
+      {accounts.map((a) => (
         <Fragment key={a.value}>
           <td colSpan={2} className="group-start" />
           <td className="num sum">
@@ -196,9 +191,14 @@ function OpeningRow({ register }: { register: CashRegister }) {
   );
 }
 
+/** The entries of a list of the register to choose from, with their labels. */
+const listChoices = (labels: Labels, kind: string, list: CashListItem[] = []) => choicesWithNone(labels, kind, list.map((i) => ({ value: String(i.id), label: i.name })));
+
 export function CashRegisterPage() {
   const { canManageCash } = useMe().permissions;
   const act = useAction();
+  const labels = useLabels();
+  const accounts = useAccounts();
   const [year, setYear] = useState<number | undefined>();
   const register = useQuery({ queryKey: ["cash-register", year ?? "now"], queryFn: () => treasuryApi.cashRegister(year), enabled: canManageCash });
   const categories = useQuery({ queryKey: ["cash-categories"], queryFn: treasuryApi.cashCategories, enabled: canManageCash });
@@ -217,13 +217,21 @@ export function CashRegisterPage() {
     p === null ? null : p.kind === "edit" ? `cash-movement:${p.id}` : (actions.find((a) => a.key === p.kind)?.draftKey?.(p.id) ?? null),
   );
   const sort = useSort(registerSort(categories.data ?? [], methods.data ?? []));
+  // the rows follow the search a moment after the keys, so that typing never waits for them
+  const searched = useDeferredValue(text.toLowerCase());
+  // what every row is given: the same until it changes, or every row would be drawn again each time (`MovementRow`)
+  const voceChoices = useMemo(() => listChoices(labels, "voce", categories.data), [labels, categories.data]);
+  const methodChoices = useMemo(() => listChoices(labels, "cash-method", methods.data), [labels, methods.data]);
+  const update = useCallback((e: CashEntryRow, body: Partial<CashEntryBody>) => act(() => treasuryApi.updateCashEntry(e.id, body)), [act]);
+  const open = useCallback((kind: string, id: number) => setPanel({ kind, id }), [setPanel]);
+  const remove = useCallback((e: CashEntryRow) => {
+    if (window.confirm(`Delete "${e.description || "this movement"}" of ${date(e.on)}?`)) void act(() => treasuryApi.deleteCashEntry(e.id));
+  }, [act]);
 
   if (!canManageCash) return <Message>Only the treasury and the admins can see the register.</Message>;
   if (!register.data || !categories.data || !methods.data) return <Loading />;
   const data = register.data;
   const voci = categories.data;
-  const nameOf = nameIn;
-  const update = (e: CashEntryRow, body: Partial<CashEntryBody>) => act(() => treasuryApi.updateCashEntry(e.id, body));
 
   const shown = data.entries.filter(
     (e) =>
@@ -231,11 +239,11 @@ export function CashRegisterPage() {
       (month === "" || e.on.slice(5, 7) === month) &&
       (voce === "" || String(e.categoryId ?? "") === voce) &&
       (!toCheck || !e.invoiceChecked) &&
-      (text === "" || e.description.toLowerCase().includes(text.toLowerCase())),
+      (searched === "" || e.description.toLowerCase().includes(searched)),
   );
   /** The panel of the action that is open for a movement: which row it belongs to is in what it says. */
   const rowAction = (e: CashEntryRow) => {
-    const context: [string, string][] = [["Date", date(e.on)], ["Account", ACCOUNTS.find((a) => a.value === e.account)?.label ?? ""], [e.cents < 0 ? "Paid" : "Received", money(Math.abs(e.cents))]];
+    const context: [string, string][] = [["Date", date(e.on)], ["Account", accounts.find((a) => a.value === e.account)?.label ?? ""], [e.cents < 0 ? "Paid" : "Received", money(Math.abs(e.cents))]];
     const close = () => setPanel(null);
     if (panel?.kind === "edit") {
       return (
@@ -253,9 +261,6 @@ export function CashRegisterPage() {
       )
     );
   };
-  const remove = (e: CashEntryRow) => {
-    if (window.confirm(`Delete "${e.description || "this movement"}" of ${date(e.on)}?`)) void act(() => treasuryApi.deleteCashEntry(e.id));
-  };
 
   return (
     <>
@@ -269,9 +274,7 @@ export function CashRegisterPage() {
       />
       {importing && <CashImport categories={voci} methods={methods.data} onClose={() => setImporting(false)} />}
       <Cards>
-        <MoneyCard caption="Cassa" cents={data.closing.cash} />
-        <MoneyCard caption="Banca" cents={data.closing.bank} />
-        <MoneyCard caption="Paypal" cents={data.closing.paypal} />
+        {accounts.map((a) => <MoneyCard key={a.value} caption={a.label} cents={data.closing[a.value]} />)}
         <MoneyCard caption="Totale (cassa + banca)" cents={data.total.closing} />
       </Cards>
 
@@ -281,7 +284,7 @@ export function CashRegisterPage() {
             <input id="register-search" className="input small" placeholder="Descrizione" value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
           <Field label="Conto" className="fit">
-            <Chips label="Conto" value={account} onChange={setAccount} options={[{ value: "all", label: "All accounts" }, ...ACCOUNTS.map((a) => ({ value: a.value, label: a.label }))]} />
+            <Chips label="Conto" value={account} onChange={setAccount} options={[{ value: "all", label: "All accounts" }, ...accounts]} />
           </Field>
           <Field label="Month" htmlFor="register-month">
             <select id="register-month" className="input small" value={month} onChange={(e) => setMonth(e.target.value)}>
@@ -290,10 +293,7 @@ export function CashRegisterPage() {
             </select>
           </Field>
           <Field label="Voce" htmlFor="register-voce">
-            <select id="register-voce" className="input small" value={voce} onChange={(e) => setVoce(e.target.value)}>
-              <option value="">All</option>
-              {voci.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </select>
+            <SearchSelect id="register-voce" value={voce} onChange={setVoce} choices={[{ value: "", label: "All" }, ...voceChoices.slice(1)]} />
           </Field>
           <label className="checkbox">
             <input type="checkbox" checked={toCheck} onChange={(e) => setToCheck(e.target.checked)} />
@@ -308,7 +308,7 @@ export function CashRegisterPage() {
             <thead>
               <tr>
                 <th colSpan={6} />
-                {ACCOUNTS.map((a) => <th key={a.value} colSpan={3} className="group-start">{a.label}</th>)}
+                {accounts.map((a) => <th key={a.value} colSpan={3} className="group-start"><Label kind="account" value={a.value} /></th>)}
                 <th>TOTALE</th>
                 <th />
               </tr>
@@ -319,7 +319,7 @@ export function CashRegisterPage() {
                 <SortTh sort={sort} by="method">METODO DI PAGAMENTO</SortTh>
                 <SortTh sort={sort} by="invoice">CHECK FATTURA</SortTh>
                 <SortTh sort={sort} by="sponsorship">SPONSORSHIP</SortTh>
-                {ACCOUNTS.map((a) => (
+                {accounts.map((a) => (
                   <Fragment key={a.value}>
                     <SortTh sort={sort} by={`${a.value}.in`} className="num group-start">ENTRATE</SortTh>
                     <SortTh sort={sort} by={`${a.value}.out`} className="num">USCITE</SortTh>
@@ -334,57 +334,16 @@ export function CashRegisterPage() {
               <OpeningRow register={data} />
               {sort.sorted(shown).map((e) => (
                 <Fragment key={e.id}>
-                  <tr className={panel?.id === e.id ? "row-selected" : undefined}>
-                    <td>
-                      <EditCell kind="date" value={e.on} display={date(e.on)} label="the date" onCommit={(v) => v !== "" && update(e, { on: v })} />
-                    </td>
-                    <td className="lines">
-                      <EditCell kind="text" value={e.description} label="the description" onCommit={(v) => update(e, { description: v })} />
-                      {e.inflow && <span className="muted">received the inflow {e.inflow.sourceName}</span>}
-                      {e.lines.length > 0 && <span className="muted">paid {e.lines.map((l) => `${l.item} ${money(l.cents)}`).join(", ")}</span>}
-                    </td>
-                    <td className="lines">
-                      <EditCell
-                        kind="choice"
-                        value={String(e.categoryId ?? "")}
-                        display={nameOf(voci, e.categoryId) || undefined}
-                        label="the Voce"
-                        options={[{ value: "", label: "—" }, ...voci.map((v) => ({ value: String(v.id), label: v.name }))]}
-                        onCommit={(v) => update(e, { categoryId: v === "" ? null : Number(v) })}
-                      />
-                    </td>
-                    <td>
-                      <EditCell
-                        kind="choice"
-                        value={String(e.methodId ?? "")}
-                        display={nameOf(methods.data, e.methodId) || undefined}
-                        label="the payment method"
-                        options={[{ value: "", label: "—" }, ...methods.data.map((m) => ({ value: String(m.id), label: m.name }))]}
-                        onCommit={(v) => update(e, { methodId: v === "" ? null : Number(v) })}
-                      />
-                    </td>
-                    <td><input type="checkbox" aria-label="Check fattura" checked={e.invoiceChecked} onChange={(event) => update(e, { invoiceChecked: event.target.checked })} /></td>
-                    <td><input type="checkbox" aria-label="Sponsorship" disabled={e.cents < 0} checked={e.sponsorship} onChange={(event) => update(e, { sponsorship: event.target.checked })} /></td>
-                    {ACCOUNTS.map((a) => (
-                      <Fragment key={a.value}>
-                        <td className="num group-start">
-                          {e.account === a.value && e.cents > 0 && <EditCell kind="amount" value={decimalText(e.cents, 2)} display={money(e.cents)} label="the amount" onCommit={(v) => update(e, { amount: v })} />}
-                        </td>
-                        <td className="num">
-                          {e.account === a.value && e.cents < 0 && <EditCell kind="amount" value={decimalText(-e.cents, 2)} display={money(-e.cents)} label="the amount" onCommit={(v) => update(e, { amount: v })} />}
-                        </td>
-                        <td className={`num sum${e.account === a.value ? "" : " muted"}`}>{money(e.balances[a.value])}</td>
-                      </Fragment>
-                    ))}
-                    <td className="num sum">{money(e.total)}</td>
-                    <td className="num">
-                      {actions.map((a) => (
-                        <a.Buttons key={a.key} row={e} open={() => setPanel({ kind: a.key, id: e.id })} />
-                      ))}
-                      <IconButton icon={faPen} label="Change the whole movement" onClick={() => setPanel({ kind: "edit", id: e.id })} />
-                      <IconButton icon={faTrash} label="Delete movement" danger onClick={() => remove(e)} />
-                    </td>
-                  </tr>
+                  <MovementRow
+                    entry={e}
+                    voci={voceChoices}
+                    methods={methodChoices}
+                    actions={actions}
+                    selected={panel?.id === e.id}
+                    onUpdate={update}
+                    onOpen={open}
+                    onRemove={remove}
+                  />
                   {panel?.id === e.id && rowAction(e)}
                 </Fragment>
               ))}

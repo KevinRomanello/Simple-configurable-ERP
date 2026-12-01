@@ -17,10 +17,11 @@ export interface SortControl {
   toggle: (key: string) => void;
 }
 
+// "Item 2" before "Item 10", and capitals do not count
+const texts = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 function compare(x: string | number, y: string | number): number {
-  if (typeof x === "number" && typeof y === "number") return x - y;
-  // "Item 2" before "Item 10", and capitals do not count
-  return String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+  return typeof x === "number" && typeof y === "number" ? x - y : texts.compare(String(x), String(y));
 }
 
 /** How `Array.sort` wants two values compared; an empty value is after any other, whatever the direction. */

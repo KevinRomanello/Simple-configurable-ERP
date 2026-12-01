@@ -1686,9 +1686,50 @@ textarea.input {
   line-height: 1.4;
   white-space: nowrap;
 }
-.pill.High { background: var(--error-soft); color: var(--error-strong); }
-.pill.Medium { background: var(--warning-soft); color: var(--warning-strong); }
-.pill.Low { background: var(--success-soft); color: var(--success-strong); }
+/* a label (Tag): the colour an admin chose for a value (docs/etichette.md) */
+.pill.c-grey { background: var(--label-grey); color: var(--label-grey-text); }
+.pill.c-red { background: var(--label-red); color: var(--label-red-text); }
+.pill.c-orange { background: var(--label-orange); color: var(--label-orange-text); }
+.pill.c-amber { background: var(--label-amber); color: var(--label-amber-text); }
+.pill.c-lime { background: var(--label-lime); color: var(--label-lime-text); }
+.pill.c-green { background: var(--label-green); color: var(--label-green-text); }
+.pill.c-teal { background: var(--label-teal); color: var(--label-teal-text); }
+.pill.c-sky { background: var(--label-sky); color: var(--label-sky-text); }
+.pill.c-blue { background: var(--label-blue); color: var(--label-blue-text); }
+.pill.c-violet { background: var(--label-violet); color: var(--label-violet-text); }
+.pill.c-purple { background: var(--label-purple); color: var(--label-purple-text); }
+.pill.c-pink { background: var(--label-pink); color: var(--label-pink-text); }
+/* the colours to choose a label among (Settings) */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  max-width: 264px;
+  padding: var(--space-xs) 0;
+}
+.swatch-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--stroke-sub);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.swatch-btn[aria-pressed="true"] {
+  outline: 2px solid var(--stroke-full);
+  outline-offset: 1px;
+}
+.swatch-btn.c-grey { background: var(--label-grey); }
+.swatch-btn.c-red { background: var(--label-red); }
+.swatch-btn.c-orange { background: var(--label-orange); }
+.swatch-btn.c-amber { background: var(--label-amber); }
+.swatch-btn.c-lime { background: var(--label-lime); }
+.swatch-btn.c-green { background: var(--label-green); }
+.swatch-btn.c-teal { background: var(--label-teal); }
+.swatch-btn.c-sky { background: var(--label-sky); }
+.swatch-btn.c-blue { background: var(--label-blue); }
+.swatch-btn.c-violet { background: var(--label-violet); }
+.swatch-btn.c-purple { background: var(--label-purple); }
+.swatch-btn.c-pink { background: var(--label-pink); }
 .pill.teal { background: var(--bg-soft); color: var(--text-sub); }
 /* a budget line (or an arrival) bought for the car of another season */
 .pill.car { background: var(--warning-soft); color: var(--warning-strong); }
@@ -2126,10 +2167,6 @@ textarea.input {
   width: 90px;
   text-align: right;
 }
-.pill.arrival-ordered { background: var(--warning-soft); color: var(--warning-strong); }
-.pill.arrival-partial { background: var(--info-soft); color: var(--info-strong); }
-.pill.arrival-received { background: var(--success-soft); color: var(--success-strong); }
-.pill.arrival-over { background: var(--error-soft); color: var(--error-strong); }
 
 /* --- the button that adds something inside a section, and its form right under it ---------------------- */
 .add-section {
@@ -2147,16 +2184,46 @@ textarea.input {
   position: relative;
 }
 .search-select::after {
-  content: "▾";
+  content: "";
   position: absolute;
-  right: var(--space-xs);
+  right: var(--choice-arrow-inset);
   top: 50%;
+  width: calc(2 * var(--choice-arrow-half));
+  height: var(--choice-arrow-half);
   transform: translateY(-50%);
-  color: var(--text-sub);
+  background-image: var(--choice-arrow);
+  background-repeat: no-repeat;
+  background-size: var(--choice-arrow-half) var(--choice-arrow-half);
+  background-position: 0 0, var(--choice-arrow-half) 0;
   pointer-events: none;
 }
 .search-select input {
-  padding-right: var(--space-l);
+  padding-right: var(--choice-arrow-room);
+}
+/* the label of what is chosen, over the box while it is closed */
+.search-select input.tagged {
+  color: transparent;
+}
+.search-tag {
+  position: absolute;
+  inset: 0 var(--space-l) 0 var(--space-xs);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+.search-tag .pill {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-list .pill,
+.edit-cell .pill {
+  font-size: 12px;
+}
+/* a long name (a Voce) goes on two lines in its cell, instead of making the column wide */
+.edit-cell .pill {
+  white-space: normal;
+  border-radius: 10px;
 }
 .search-list {
   position: absolute;
@@ -2733,6 +2800,10 @@ body.no-scroll {
   font: inherit;
   text-align: inherit;
   cursor: text;
+}
+.edit-cell.fit {
+  width: auto;
+  margin-inline: 0;
 }
 .edit-cell:hover,
 .edit-cell:focus-visible {
@@ -3602,8 +3673,32 @@ div.ra-under .ra-under-box {
 .data-table td .search-select input.input,
 .search-select input.input {
   width: 100%;
-  padding-right: var(--space-l);
+  padding-right: var(--choice-arrow-room);
   text-overflow: ellipsis;
+}
+
+/* The arrow of a box to choose from: drawn by the site, not by the browser, which put it against the right edge (the user, 1 December
+   2026). A small ▼ in --text-sub, as far from the right edge as the text of a box is from the left (--space-s), the same on a menu
+   (`select.input`) and on a list with a search (`.search-select`, above); the text stops before it. Last in the file, so that it wins
+   over the rules of the small boxes, of the boxes in a table cell and of the disabled ones. */
+:root {
+  --choice-arrow-half: 4px;
+  --choice-arrow-inset: var(--space-s);
+  --choice-arrow-room: calc(var(--choice-arrow-inset) + 2 * var(--choice-arrow-half) + var(--space-xs));
+  --choice-arrow: linear-gradient(45deg, transparent 50%, var(--text-sub) 50%), linear-gradient(135deg, var(--text-sub) 50%, transparent 50%);
+}
+select.input,
+select.input.small,
+select.input:disabled,
+.data-table td select.input {
+  appearance: none;
+  padding-right: var(--choice-arrow-room);
+  background-image: var(--choice-arrow);
+  background-repeat: no-repeat;
+  background-size: var(--choice-arrow-half) var(--choice-arrow-half);
+  background-position:
+    calc(100% - var(--choice-arrow-inset) - var(--choice-arrow-half)) 50%,
+    calc(100% - var(--choice-arrow-inset)) 50%;
 }
 
 /* the name of a half of a pair (EXPECTED, ACTUAL: modules/budget/PhasePair.tsx): a label, the subject is the title of the row */

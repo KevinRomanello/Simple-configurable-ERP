@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ColDef, ColGroupDef } from "ag-grid-community";
 import type { Row } from "./areaColumns";
+import { labelsOf } from "../../platform/labels";
 import { areaColumns, type GridLookups } from "./areaColumns";
 import { lineTable } from "./lineTable";
 
 const lookups: GridLookups = {
   categories: [], priorities: [], vatRates: [], funds: { estimate: [], actual: [] }, fundById: new Map(), fundByName: new Map(),
-  supplierNames: [], supplierIdByName: new Map(), cars: [], seasonId: 1, arrivals: true,
+  supplierNames: [], supplierIdByName: new Map(), cars: [], seasonId: 1, labels: labelsOf(undefined), arrivals: true,
 };
 const columns = (more: boolean) => areaColumns(lookups, () => undefined, () => undefined, true, { estimate: more, actual: more }, 0);
 

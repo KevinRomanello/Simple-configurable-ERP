@@ -25,6 +25,8 @@ export function useAction() {
         return false;
       } finally {
         await queryClient.invalidateQueries();
+        // the screen hears of the new data in the next task: whoever waits for the write finds them drawn
+        await new Promise((done) => setTimeout(done));
       }
     },
     [queryClient, notify, expired],

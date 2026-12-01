@@ -1,7 +1,7 @@
 import { faAnglesLeft, faBars, faChevronDown, faHouse, faRightFromBracket, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
 import { platformApi } from "./api";
 import { forgetUser, useMe } from "./auth";
@@ -9,10 +9,12 @@ import { ignorePasswordManagers } from "../core/ignorePasswordManagers";
 import { useUndoKeys } from "./undoKeys";
 import { byOrder, MenuLink, seasonOfPage, useManifests, type MenuEntry, type MenuGroup } from "./manifest";
 import { ROLE_NAME } from "./permissions";
+import { LabelsProvider } from "./labels";
 import { useChosenSeasonId } from "./season";
 import { SCREEN, useMaxWidth } from "../core/screen";
 import { IconButton } from "../core/Button";
-import { PageScope } from "../core/ui";
+import { Loading, PageScope } from "../core/ui";
+import { loadAllPages } from "../core/lazyPage";
 import { QuickFind } from "./SearchDialog";
 import { ExportProvider } from "../core/ExportBlocks";
 import { FillsProvider } from "../core/slots";
@@ -132,12 +134,17 @@ export function Shell() {
   const me = useMe();
   // the fields of the working site are never a form for a password manager (the public forms of the registry are outside it)
   useEffect(() => ignorePasswordManagers(), []);
+  // once the first page is there, the code of the others is loaded too
+  useEffect(() => {
+    const timer = setTimeout(loadAllPages, 2_000);
+    return () => clearTimeout(timer);
+  }, []);
   useUndoKeys(); // Ctrl+Z and Ctrl+Shift+Z on every page
   // a module that is turned off is not in the menu at all, and nothing is asked of it (Settings › App › Modules)
   const manifests = useManifests();
   const menuGroups = manifests.flatMap((manifest) => manifest.menuGroups ?? []).sort(byOrder);
   const entries = manifests.flatMap((manifest) => manifest.menu ?? []);
-  const fills = manifests.flatMap((manifest) => manifest.fills ?? []);
+  const fills = useMemo(() => manifests.flatMap((manifest) => manifest.fills ?? []), [manifests]);
   const queryClient = useQueryClient();
   // behind the organisation's login there is nothing to sign out of here
   const signInOptions = useQuery({ queryKey: ["sign-in-options"], queryFn: platformApi.signInOptions });
@@ -219,11 +226,15 @@ export function Shell() {
         <ExportProvider>
           {/* what the parts that are on put in the pages of the others (the slots) */}
           <FillsProvider value={fills}>
-            {/* one page per address and per season: the areas, items and components share a page, and without
-                the key a form left open on one would still be open (and write) on the next, or in another season */}
-            <PageScope.Provider value={season === "chosen" ? <SeasonSwitcher /> : null}>
-              <Outlet key={`${chosenSeason ?? "today"}:${pathname}`} />
-            </PageScope.Provider>
+            <LabelsProvider>
+              {/* one page per address and per season: the areas, items and components share a page, and without
+                  the key a form left open on one would still be open (and write) on the next, or in another season */}
+              <PageScope.Provider value={season === "chosen" ? <SeasonSwitcher /> : null}>
+                <Suspense key={`${chosenSeason ?? "today"}:${pathname}`} fallback={<Loading />}>
+                  <Outlet />
+                </Suspense>
+              </PageScope.Provider>
+            </LabelsProvider>
           </FillsProvider>
         </ExportProvider>
       </main>

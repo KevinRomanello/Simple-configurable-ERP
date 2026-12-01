@@ -2,18 +2,20 @@ import { faChartLine, faDatabase, faMagnifyingGlass, faRepeat, faScaleBalanced, 
 import { useQuery } from "@tanstack/react-query";
 import { Navigate } from "react-router";
 import { platformApi } from "../../platform/api";
+import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
-import { AnalysisPage } from "./AnalysisPage";
-import { AreaPage } from "./AreaPage";
-import { BudgetSettings } from "./BudgetSettings";
-import { CashFlowPage } from "./CashFlowPage";
 import { findLines } from "./findLines";
-import { FundsPage } from "./FundsPage";
-import { GanttPage } from "./GanttPage";
 import { HomeAreas, LateInflows } from "./HomeParts";
-import { ItemsPage } from "./ItemsPage";
-import { SuppliersPage } from "./SuppliersPage";
-import { TotalPage } from "./TotalPage";
+
+const AnalysisPage = lazyPage(() => import("./AnalysisPage"), "AnalysisPage");
+const AreaPage = lazyPage(() => import("./AreaPage"), "AreaPage");
+const BudgetSettings = lazyPage(() => import("./BudgetSettings"), "BudgetSettings");
+const CashFlowPage = lazyPage(() => import("./CashFlowPage"), "CashFlowPage");
+const FundsPage = lazyPage(() => import("./FundsPage"), "FundsPage");
+const GanttPage = lazyPage(() => import("./GanttPage"), "GanttPage");
+const ItemsPage = lazyPage(() => import("./ItemsPage"), "ItemsPage");
+const SuppliersPage = lazyPage(() => import("./SuppliersPage"), "SuppliersPage");
+const TotalPage = lazyPage(() => import("./TotalPage"), "TotalPage");
 
 /** A page per area. The derived area (what is outside the budget) has none: it is a row of TOTAL, the Gantt and the analyses. */
 function AreaLinks() {

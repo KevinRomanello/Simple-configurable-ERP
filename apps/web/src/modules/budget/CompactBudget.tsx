@@ -16,6 +16,7 @@ import { statusIcons, type GridLookups } from "./areaColumns";
 import { columnHelp } from "./columnHelp";
 import { compactColumn, compactColumnIds, type CompactColumnId, type Known } from "./compactColumns";
 import { EditLine, LineFacts } from "./LineDetail";
+import { Label } from "../../platform/labels";
 import { lineState } from "./lineState";
 import { NewLine } from "./NewLine";
 import { ProjectHead, type SheetProject } from "./ProjectHead";
@@ -226,7 +227,7 @@ function cell(id: CompactColumnId, line: CalcLine, known: Known, lookups: GridLo
   if (id === "state") {
     return (
       <span className="icon-row">
-        {lineState(line, known).map((s) => <span key={s.key} className={`pill ${s.tone}`} title={s.title}>{s.label}</span>)}
+        {lineState(line, known).map((s) => <Label key={s.kind} kind={s.kind} value={s.value} title={s.title} />)}
       </span>
     );
   }

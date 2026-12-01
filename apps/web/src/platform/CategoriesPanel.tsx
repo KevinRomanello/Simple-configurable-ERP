@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { platformApi } from "./api";
+import { colorColumn } from "./LabelSettings";
 import type { SettingsView } from "./types";
 import { CommitInput } from "../core/CommitInput";
 import { DeleteButton } from "../core/ListButtons";
@@ -18,6 +19,7 @@ export function CategoriesPanel({ categories, itemFields }: { categories: Settin
   const act = useAction();
   const columns: Column<CategoryRow>[] = [
     { key: "name", header: "CATEGORY", cell: (c) => <CommitInput value={c.name} label={`Name of ${c.name}`} onCommit={(name) => name !== "" && act(() => platformApi.updateCategory(c.id, { name }))} /> },
+    colorColumn<CategoryRow>("category", (c) => c.name),
     ...(itemFields?.columns ?? []),
     usedBy<CategoryRow>(),
     { key: "delete", header: "", num: true, cell: (c) => <DeleteButton label={c.name} usedBy={c.usedBy} onDelete={() => act(() => platformApi.deleteCategory(c.id))} /> },

@@ -8,7 +8,7 @@ import { listBridges, listModuleDefs } from "./platform/appmodules/appmodules.se
 // prefix of all its routes; this test reads the routes the server really has, so a route registered any other way is caught.
 
 /** The first pieces of the addresses of the core, which is never off: a new one is a choice, written here. */
-const CORE = ["areas", "audit", "auth", "changes", "flags", "health", "lookups", "me", "modules", "seasons", "settings", "tokens", "users"];
+const CORE = ["areas", "audit", "auth", "changes", "flags", "health", "labels", "lookups", "me", "modules", "seasons", "settings", "tokens", "users"];
 
 describe("the addresses of the server", () => {
   it("are under the key of a module or a bridge, or are among the core's; and no address of the core has the name of a module", async () => {

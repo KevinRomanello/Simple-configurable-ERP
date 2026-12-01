@@ -1,13 +1,15 @@
 import { faAddressBook, faTableList } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
+import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import type { Me } from "../../platform/types";
 import { registry } from "./api";
-import { FormPage } from "./FormPage";
 import { HomeForms } from "./HomeForms";
-import { RegistryHome } from "./RegistryHome";
-import { RegistrySettings } from "./RegistrySettings";
-import { TablePage } from "./TablePage";
+
+const FormPage = lazyPage(() => import("./FormPage"), "FormPage");
+const RegistryHome = lazyPage(() => import("./RegistryHome"), "RegistryHome");
+const RegistrySettings = lazyPage(() => import("./RegistrySettings"), "RegistrySettings");
+const TablePage = lazyPage(() => import("./TablePage"), "TablePage");
 
 const useTables = () => useQuery({ queryKey: ["registry-tables"], queryFn: registry.tables });
 const useMyForms = () => useQuery({ queryKey: ["registry-forms"], queryFn: registry.myForms });

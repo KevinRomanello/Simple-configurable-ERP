@@ -1,5 +1,7 @@
 import type { MakeDefaults, InventoryLookups } from "./inventory";
 import { SearchSelect } from "../../core/SearchSelect";
+import { useLabels } from "../../platform/labels";
+import { placeChoices } from "./places";
 import { Field } from "../../core/ui";
 import { useProjects } from "./projects";
 
@@ -18,7 +20,7 @@ export function MakeDefaultsFields({ value, onChange, lookups, idPrefix = "make"
 }) {
   const none = required ? "Choose…" : "(choose each time)";
   const projects = useProjects();
-  const places = lookups.locations.map((l) => <option key={l.code} value={l.code}>{l.label}</option>);
+  const labels = useLabels();
 
   return (
     <div className="form-grid">
@@ -35,10 +37,7 @@ export function MakeDefaultsFields({ value, onChange, lookups, idPrefix = "make"
         </Field>
       )}
       <Field label="Put the pieces in" htmlFor={`${idPrefix}-to`}>
-        <select id={`${idPrefix}-to`} className="input small" value={value.to} onChange={(e) => onChange({ to: e.target.value })}>
-          {!required && <option value="">{none}</option>}
-          {places}
-        </select>
+        <SearchSelect id={`${idPrefix}-to`} value={value.to} onChange={(to) => onChange({ to })} choices={[...(required ? [] : [{ value: "", label: none }]), ...placeChoices(labels, lookups.locations)]} />
       </Field>
       <Field label="Exactly" htmlFor={`${idPrefix}-spot`}>
         <input id={`${idPrefix}-spot`} className="input small" maxLength={100} placeholder="Optional" value={value.spot} onChange={(e) => onChange({ spot: e.target.value })} />

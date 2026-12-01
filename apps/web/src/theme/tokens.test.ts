@@ -33,3 +33,28 @@ describe("the dark tokens", () => {
     expect(missing.sort()).toEqual(["--on-primary", "--on-primary-negative", "--on-primary-positive", "--primary-default"]);
   });
 });
+
+describe("the colours of the labels", () => {
+  const value = (selector: string, name: string) => declarations(selector).find((d) => d.startsWith(`${name}:`))!.split(": ")[1]!;
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high! + 0.05) / (low! + 0.05);
+  };
+  const names = declarations(":root").map((d) => /^--label-([a-z]+):/.exec(d)?.[1]).filter((n) => n !== undefined);
+
+  it("read on their own text, in light and in dark", () => {
+    expect(names).toHaveLength(12);
+    for (const selector of [":root", ':root[data-theme="dark"]']) {
+      for (const name of names) expect([name, contrast(value(selector, `--label-${name}`), value(selector, `--label-${name}-text`)) >= 4.5]).toEqual([name, true]);
+    }
+  });
+
+  it("have a pill each (theme/components.css)", () => {
+    const components = readFileSync(new URL("./components.css", import.meta.url), "utf8");
+    expect(names.filter((name) => !components.includes(`.pill.c-${name} `))).toEqual([]);
+  });
+});

@@ -2,6 +2,7 @@ import type { ItemDraft, TypeParam } from "./types";
 import { asksHazards, categoryOf, FIELD_HINTS, FIELD_LABELS, paramErrors, typeOf, visibleFields, type InventoryLookups } from "./inventory";
 import { parseNumber, showNumber } from "./params";
 import { SearchSelect } from "../../core/SearchSelect";
+import { useLabels } from "../../platform/labels";
 import { HazardChecks } from "./HazardPills";
 import { Field } from "../../core/ui";
 
@@ -36,6 +37,7 @@ export function ItemEditor({
     onChange({ typeId, ...(draft.areaId === "" && chosen?.areaId != null ? { areaId: String(chosen.areaId) } : {}) });
   };
 
+  const labels = useLabels();
   return (
     <div className="form-grid">
       <Field>
@@ -65,7 +67,7 @@ export function ItemEditor({
           id={`${idPrefix}-type`}
           value={draft.typeId}
           onChange={chooseType}
-          choices={[{ value: "", label: "(none)" }, ...types.map((t) => ({ value: String(t.id), label: `${draft.areaId === "" ? `${t.path} (${areaName(t.areaId)})` : t.path}${t.category ? ` · ${t.category}` : ""}` }))]}
+          choices={[{ value: "", label: "(none)" }, ...types.map((t) => labels.choice("item-type", String(t.id), `${draft.areaId === "" ? `${t.path} (${areaName(t.areaId)})` : t.path}${t.category ? ` · ${t.category}` : ""}`))]}
         />
       </Field>
       <Field>

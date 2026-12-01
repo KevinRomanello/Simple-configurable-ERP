@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { budgetApi } from "./api";
+import { PrioritiesPanel } from "./PrioritiesPanel";
 import type { BankCompare, Calculation } from "./types";
 import { platformApi } from "../../platform/api";
 import { SeasonsPanel } from "../../platform/SeasonsPanel";
@@ -11,7 +12,7 @@ import { Field, Info, Loading, Panel } from "../../core/ui";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
 
-/** The Budget section of Settings (admins, docs/impostazioni.md): the seasons, the switches of the calculation and the VAT rates. */
+/** The Budget section of Settings (admins, docs/impostazioni.md): the seasons, the switches of the calculation, the priorities and the VAT rates. */
 export function BudgetSettings() {
   const view = useQuery({ queryKey: ["settings"], queryFn: platformApi.settings });
   // the switches of the calculation are the budget's: they come from its own address
@@ -21,6 +22,7 @@ export function BudgetSettings() {
     <>
       <SeasonsPanel />
       <CalculationPanel key={JSON.stringify(calculation.data)} calculation={calculation.data} />
+      <PrioritiesPanel />
       <VatRatesPanel rates={view.data.vatRates} />
     </>
   );

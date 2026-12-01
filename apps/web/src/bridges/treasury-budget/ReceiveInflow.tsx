@@ -4,6 +4,7 @@ import { treasuryBudgetApi } from "./api";
 import { registerLists, type CashAccount } from "../../modules/treasury/public";
 import type { Inflow } from "../../modules/budget/public";
 import { SearchSelect } from "../../core/SearchSelect";
+import { choicesWithNone, useLabels } from "../../platform/labels";
 import { Field, FormPanel } from "../../core/ui";
 import { date, moneyFromDecimal } from "../../core/format";
 import { todayIso } from "../../core/today";
@@ -11,11 +12,6 @@ import { useAction } from "../../core/useAction";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 import { DraftNote } from "../../core/DraftNote";
 
-const ACCOUNTS: { value: CashAccount; label: string }[] = [
-  { value: "bank", label: "BANCA" },
-  { value: "cash", label: "CASSA" },
-  { value: "paypal", label: "PAYPAL" },
-];
 
 /**
  * "Mark as received": an expected inflow has arrived. Either the movement is made now in the register
@@ -36,6 +32,7 @@ interface ReceiveInflowDraft {
 
 export function ReceiveInflow({ inflow, compact = false, onClose }: { inflow: Inflow; compact?: boolean; onClose: () => void }) {
   const act = useAction();
+  const labels = useLabels();
   const categories = useQuery({ queryKey: ["cash-categories"], queryFn: registerLists.voci });
   const methods = useQuery({ queryKey: ["cash-methods"], queryFn: registerLists.methods });
   const receivable = useQuery({ queryKey: ["receivable"], queryFn: treasuryBudgetApi.receivable });
@@ -103,9 +100,7 @@ export function ReceiveInflow({ inflow, compact = false, onClose }: { inflow: In
             <input id="receive-on" className="input small" type="date" min="2000-01-01" max="2100-12-31" value={on} onChange={(e) => setOn(e.target.value)} />
           </Field>
           <Field label="Conto" htmlFor="receive-account">
-            <select id="receive-account" className="input small" value={account} onChange={(e) => setAccount(e.target.value as CashAccount)}>
-              {ACCOUNTS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
-            </select>
+            <SearchSelect id="receive-account" value={account} onChange={(value) => setAccount(value as CashAccount)} choices={labels.fixed("account")} />
           </Field>
           <Field label="Importo (€)" htmlFor="receive-amount">
             <input id="receive-amount" className="input small" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -113,13 +108,10 @@ export function ReceiveInflow({ inflow, compact = false, onClose }: { inflow: In
           {!compact && (
             <>
               <Field label="Voce" htmlFor="receive-voce">
-                <SearchSelect id="receive-voce" value={categoryId} onChange={setCategoryId} choices={[{ value: "", label: "—" }, ...(categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name }))]} />
+                <SearchSelect id="receive-voce" value={categoryId} onChange={setCategoryId} choices={choicesWithNone(labels, "voce", (categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name })))} />
               </Field>
               <Field label="Metodo di pagamento" htmlFor="receive-method">
-                <select id="receive-method" className="input small" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
-                  <option value="">—</option>
-                  {(methods.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </select>
+                <SearchSelect id="receive-method" value={methodId} onChange={setMethodId} choices={choicesWithNone(labels, "cash-method", (methods.data ?? []).map((m) => ({ value: String(m.id), label: m.name })))} />
               </Field>
             </>
           )}

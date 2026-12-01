@@ -29,9 +29,9 @@ Un controllo a fondo di tutta l'app, fatto **senza modificare il codice**: cosa 
 | P2 | «Oggi» per l'API è in UTC | bassa (bug) | **fatto** |
 | P7 | Mancano alcuni indici del database | bassa (prestazioni, in futuro) | **fatto** |
 | P10 | Avvisi di sicurezza su una dipendenza | bassa | **fatto** |
-| P6 | Il sito si scarica tutto al primo accesso (2 MB) | bassa (prestazioni) | aperto |
-| P8 | La pagina Settings fa molte query piccole | bassa (prestazioni) | aperto |
-| P9 | CASH FLOW calcola le righe quattro volte | bassa (prestazioni) | aperto |
+| P6 | Il sito si scarica tutto al primo accesso (2 MB) | bassa (prestazioni) | **corretto** (30 novembre 2026) |
+| P8 | La pagina Settings fa molte query piccole | bassa (prestazioni) | lasciato così: 1,4 ms alla taglia reale |
+| P9 | CASH FLOW calcola le righe quattro volte | bassa (prestazioni) | lasciato così: 34 ms alla taglia reale, quasi tutti per leggere lo snapshot |
 | P11 | Due import inutilizzati, nessun linter nel progetto | bassa (manutenzione) | import **fatti**; linter aperto |
 | P3 | Rinomina di una categoria mentre si salva una riga | bassa (raro) | proposta: lasciarlo così |
 
@@ -128,6 +128,8 @@ L'apertura resta uguale, ed è la parte che il documento chiamava «seconda moss
 **Soluzione proposta.** Caricare ogni pagina solo quando la si apre (`React.lazy` in `App.tsx`): la griglia arriva solo con le pagine del budget, i grafici solo con le viste. Il primo accesso si alleggerisce molto; le pagine successive si aprono come adesso.
 
 **Prova.** La dimensione dei file prima e dopo, dal build; il giro nel browser.
+
+**Fatto (30 novembre 2026).** Le pagine e le sezioni di Settings sono `lazyPage` nei manifesti: la prima pagina scarica **176 KB** compressi invece di 701. Le misure e come funziona in [prestazioni.md](prestazioni.md), §7.
 
 ### P7. Mancano alcuni indici del database
 

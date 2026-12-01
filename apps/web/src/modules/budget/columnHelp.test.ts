@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColDef, ColGroupDef } from "ag-grid-community";
+import { labelsOf } from "../../platform/labels";
 import { areaColumns, type GridLookups, type Row } from "./areaColumns";
 import { columnHelp } from "./columnHelp";
 import { compactColumn, compactColumnIds } from "./compactColumns";
@@ -15,6 +16,7 @@ const lookups: GridLookups = {
   supplierIdByName: new Map(),
   cars: [],
   seasonId: 1,
+  labels: labelsOf(undefined),
   arrivals: true,
 };
 
