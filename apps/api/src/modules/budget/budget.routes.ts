@@ -2,10 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { id, lookupCode } from "../../core/validation";
 import {
-  createLineInput, createProjectInput, updateLineInput, updateProjectInput,
+  copyToActualInput, createLineInput, createProjectInput, updateLineInput, updateProjectInput,
 } from "./budget.schema";
 import {
-  createLine, createProject, deleteLine, deleteProject, getAreaSheet, updateLine,
+  copyToActual, createLine, createProject, deleteLine, deleteProject, getAreaSheet, updateLine,
   updateProject,
 } from "./budget.service";
 
@@ -31,6 +31,7 @@ export async function budgetRoutes(app: FastifyInstance) {
   app.post("/projects/:id/lines", async (request, reply) =>
     reply.code(201).send(await createLine(idParam.parse(request.params).id, createLineInput.parse(request.body))),
   );
+  app.post("/lines/copy-to-actual", (request) => copyToActual(copyToActualInput.parse(request.body).lineIds));
   app.patch("/lines/:id", (request) =>
     updateLine(idParam.parse(request.params).id, updateLineInput.parse(request.body)),
   );

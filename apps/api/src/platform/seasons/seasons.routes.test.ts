@@ -128,6 +128,7 @@ describe("Settings: the car and the lock of a season", () => {
       await api.patch(`/api/budget/projects/${projectId}`, { name: "Y" }),
       await api.post(`/api/budget/projects/${projectId}/lines`, { item: "X" }),
       await api.patch(`/api/budget/lines/${line.id}`, { version: line.version, item: "Y" }),
+      await api.post("/api/budget/lines/copy-to-actual", { lineIds: [line.id] }),
       await api.del(`/api/budget/lines/${line.id}`),
       await api.post("/api/budget/funds", { name: "Other", vatRate: 22 }),
       await api.patch(`/api/budget/funds/${acme}`, { name: "Acme 2" }),

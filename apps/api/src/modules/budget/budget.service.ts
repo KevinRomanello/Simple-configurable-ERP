@@ -387,6 +387,57 @@ export async function updateLine(lineId: number, input: UpdateLineInput) {
   });
 }
 
+/**
+ * Copies EXPECTED into ACTUAL, in one change, on the lines that have an EXPECTED quantity and no ACTUAL quantity nor price: the quantity,
+ * the price, the VAT, the funds, the supplier and the purchase date. What ACTUAL already has stays; the arrival date is not copied (ACTUAL's
+ * comes from the arrivals). The other lines are left as they are. Answers with how many lines were copied.
+ */
+export async function copyToActual(lineIds: number[]) {
+  const actor = await getCurrentUser();
+  return runWrite(actor, async (tx) => {
+    let copied = 0;
+    for (const lineId of lineIds) {
+      await writableLine(tx, actor, lineId);
+      // who is changing the line meanwhile goes first
+      await tx.select({ id: budgetLine.id }).from(budgetLine).where(eq(budgetLine.id, lineId)).for("update");
+      const rows = await tx.select().from(lineFigures).where(eq(lineFigures.lineId, lineId));
+      const expected = rows.find((r) => r.phase === "estimate");
+      const actual = rows.find((r) => r.phase === "actual");
+      const bought = actual && [actual.quantity, actual.unitNetCost, actual.unitGrossCost].some((v) => Number(v) > 0);
+      if (!expected || Number(expected.quantity) === 0 || bought) continue;
+      await copyFigures(tx, expected, actual);
+      await tx.update(budgetLine).set({ version: sql`${budgetLine.version} + 1` }).where(eq(budgetLine.id, lineId));
+      copied += 1;
+    }
+    return { copied };
+  });
+}
+
+type FiguresRow = typeof lineFigures.$inferSelect;
+
+/** Writes the figures of EXPECTED in ACTUAL, except what ACTUAL has already. */
+async function copyFigures(tx: Tx, expected: FiguresRow, actual: FiguresRow | undefined) {
+  const values = {
+    quantity: expected.quantity,
+    unitNetCost: expected.unitNetCost,
+    unitGrossCost: expected.unitGrossCost,
+    sponsorType: expected.sponsorType,
+    sponsorValue: expected.sponsorValue,
+    vatRate: actual?.vatRate ?? expected.vatRate,
+    supplierId: actual?.supplierId ?? expected.supplierId,
+    purchaseDate: actual?.purchaseDate ?? expected.purchaseDate,
+  };
+  const [saved] = await tx
+    .insert(lineFigures)
+    .values({ lineId: expected.lineId, phase: "actual", ...values })
+    .onConflictDoUpdate({ target: [lineFigures.lineId, lineFigures.phase], set: values })
+    .returning({ id: lineFigures.id });
+  const fundsOf = (figuresId: number) => tx.select().from(lineFund).where(eq(lineFund.figuresId, figuresId));
+  const funds = await fundsOf(expected.id);
+  if (funds.length === 0 || (await fundsOf(saved!.id)).length > 0) return;
+  await tx.insert(lineFund).values(funds.map((f) => ({ figuresId: saved!.id, position: f.position, fundId: f.fundId })));
+}
+
 export async function deleteLine(lineId: number) {
   const actor = await getCurrentUser();
   await runWrite(actor, async (tx) => {

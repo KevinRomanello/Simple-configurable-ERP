@@ -1,4 +1,4 @@
-import { faCheck, faCoins, faHourglassHalf, faTag, faTrash, faTriangleExclamation, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faCoins, faCopy, faHourglassHalf, faTag, faTrash, faTriangleExclamation, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ColDef, ColGroupDef, ICellRendererParams, ValueSetterParams } from "ag-grid-community";
 import { Fragment } from "react";
@@ -15,6 +15,7 @@ import { carLabel } from "../../platform/season";
 import { missingMake, missingMakeText } from "./missingMake";
 import { gridCompare } from "../../core/sort";
 import { columnHelp } from "./columnHelp";
+import { canCopyToActual } from "./copyToActual";
 
 /** The pinned "yellow row" of a project: same shape as a line, but only results. */
 type PhaseView = Partial<PhaseCalc> & Pick<PhaseCalc, "amounts" | "teamVatCents">;
@@ -398,10 +399,10 @@ const arrivalColumn: ColDef<Row> = {
 
 type Columns = (ColDef<Row> | ColGroupDef<Row>)[];
 
-/** The same columns for someone who may only look: nothing editable, no delete button. */
+/** The same columns for someone who may only look: nothing editable, no buttons. */
 function readOnly(columns: Columns): Columns {
   return columns
-    .filter((c) => !("colId" in c && c.colId === "remove"))
+    .filter((c) => !("colId" in c && (c.colId === "remove" || c.colId === "copy")))
     .map((c) => ("children" in c ? { ...c, children: readOnly(c.children as Columns) as ColDef<Row>[] } : { ...c, editable: false }));
 }
 
@@ -440,6 +441,9 @@ export function needsMoreFunds(lines: CalcLine[]): MoreFunds {
   return { estimate: needs("estimate"), actual: needs("actual") };
 }
 
+/** Without the column of the copy buttons, when no line of the project can be copied. */
+export const withCopy = (columns: Columns, any: boolean): Columns => (any ? columns : columns.filter((c) => !("colId" in c && c.colId === "copy")));
+
 /** The columns of the phases that are shown: the group of a phase that is hidden goes (the download follows what is shown). */
 export function withPhases(columns: Columns, phases: "both" | "estimate" | "actual"): Columns {
   if (phases === "both") return columns;
@@ -451,15 +455,16 @@ export function areaColumns(
   lookups: GridLookups,
   commit: Commit,
   remove: (line: CalcLine) => void,
+  copy: (line: CalcLine) => void,
   canEdit: boolean,
   moreFunds: MoreFunds,
   iconsInStatus: number,
 ): Columns {
-  const columns = withMinWidths(withHelp(editableColumns(lookups, commit, remove, moreFunds, iconsInStatus)));
+  const columns = withMinWidths(withHelp(editableColumns(lookups, commit, remove, copy, moreFunds, iconsInStatus)));
   return canEdit ? columns : readOnly(columns);
 }
 
-function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: CalcLine) => void, moreFunds: MoreFunds, iconsInStatus: number): Columns {
+function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: CalcLine) => void, copy: (line: CalcLine) => void, moreFunds: MoreFunds, iconsInStatus: number): Columns {
   return [
     {
       colId: "status",
@@ -578,6 +583,20 @@ function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: Ca
       maxWidth: 260,
       valueGetter: (p) => (isLine(p.data) ? (p.data.note ?? "") : ""),
       ...editableCell(commit, (v) => ({ note: blank(v) ? null : String(v) })),
+    },
+    {
+      colId: "copy",
+      headerName: "",
+      width: 48,
+      pinned: "right",
+      sortable: false,
+      tooltipValueGetter: (p) => (isLine(p.data) && canCopyToActual(p.data) ? "Copy EXPECTED to ACTUAL" : undefined),
+      cellRenderer: (p: ICellRendererParams<Row>) =>
+        isLine(p.data) && canCopyToActual(p.data) ? (
+          <button className="icon-btn" aria-label="Copy EXPECTED to ACTUAL" onClick={() => copy(p.data as CalcLine)}>
+            <FontAwesomeIcon icon={faCopy} />
+          </button>
+        ) : null,
     },
     {
       colId: "remove",

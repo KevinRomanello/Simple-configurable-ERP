@@ -137,6 +137,65 @@ describe("lines", () => {
   });
 });
 
+describe("copying EXPECTED into ACTUAL", () => {
+  const copy = (...lineIds: number[]) => api.post("/api/budget/lines/copy-to-actual", { lineIds });
+  const add = async (projectId: number, item: string, figures: object) => (await api.post(`/api/budget/projects/${projectId}/lines`, { item, figures })).body.id as number;
+  const EXPECTED = { quantity: 3, unitNetCost: "10.50", sponsorType: "none", vatRate: 22, purchaseDate: "2027-03-15", arrivalDate: "2027-04-01" };
+  const lines = async () => (await sheet()).projects[0].lines as any[];
+
+  it("copies all of it but the arrival date, on as many lines as asked, and is undone as one change", async () => {
+    const { id } = await project();
+    const supplierId = (await api.post("/api/budget/suppliers", { name: "Shop" })).body.id;
+    const team = (await api.get("/api/budget/funds")).body.find((f: any) => f.kind === "team").id;
+    const first = await add(id, "Sensor", { estimate: { ...EXPECTED, supplierId, fundIds: [team] } });
+    const second = await add(id, "Cable", { estimate: { quantity: 1, unitGrossCost: "12.20", vatRate: 22 } });
+    const saved = await copy(first, second);
+    expect([saved.status, saved.body]).toEqual([200, { copied: 2 }]);
+    const [sensor, cable] = await lines();
+    expect(sensor.actual.figures).toEqual({ ...sensor.estimate.figures, arrivalDate: null });
+    expect(sensor.actual).toMatchObject({ supplierName: "Shop", fundName: sensor.estimate.fundName });
+    expect(sensor.version).toBe(2);
+    expect(cable.actual.figures).toMatchObject({ quantityMilli: 1000, unitGrossE4: 122_000 }); // a price typed with the VAT stays one
+    expect(cable.actual.amounts).toEqual(cable.estimate.amounts);
+
+    const ids = String(saved.headers["x-change-ids"]).split(",").map(Number);
+    expect((await api.post("/api/changes/undo", { ids })).status).toBe(200);
+    expect((await lines()).map((l) => l.actual.figures)).toEqual([null, null]);
+  });
+
+  it("keeps the several funds of a line, in their order", async () => {
+    const { id } = await project();
+    const [a, b] = [await sponsorId(api, "Alpha", { group: "G" }), await sponsorId(api, "Beta", { group: "G" })];
+    const line = await add(id, "Motor", { estimate: { ...EXPECTED, fundIds: [b, a] } });
+    await copy(line);
+    expect((await lines())[0].actual.figures.fundIds).toEqual([b, a]);
+  });
+
+  it("leaves what is bought, or not expected, as it is; and what ACTUAL has already stays", async () => {
+    const { id } = await project();
+    const bought = await add(id, "Bought", { estimate: EXPECTED, actual: { quantity: 1, unitNetCost: "9" } });
+    const priced = await add(id, "Priced", { estimate: EXPECTED, actual: { unitNetCost: "9" } });
+    const nothing = await add(id, "Nothing", { estimate: { unitNetCost: "5" } });
+    const dated = await add(id, "Dated", { estimate: EXPECTED, actual: { purchaseDate: "2026-11-02" } });
+    const before = await lines();
+    expect((await copy(bought, priced, nothing, dated)).body).toEqual({ copied: 1 });
+    const after = await lines();
+    expect(after.slice(0, 3)).toEqual(before.slice(0, 3));
+    expect(after[3].actual.figures).toMatchObject({ quantityMilli: 3000, purchaseDate: "2026-11-02" });
+  });
+
+  it("is for who may change the area, all or nothing", async () => {
+    const mine = await add((await project("Steering", "mt-dmt")).id, "Mine", { estimate: EXPECTED });
+    const other = await add((await project("Server", "sw")).id, "Other", { estimate: EXPECTED });
+    const pm = api.as({ email: "pm-mt@team.test", role: "pm", areas: ["mt-dmt"] });
+    expect((await pm.post("/api/budget/lines/copy-to-actual", { lineIds: [mine, other] })).status).toBe(403);
+    expect((await lines())[0].actual.figures).toBeNull();
+    expect((await pm.post("/api/budget/lines/copy-to-actual", { lineIds: [mine] })).body).toEqual({ copied: 1 });
+    expect((await api.as({ email: "v@team.test", role: "viewer" }).post("/api/budget/lines/copy-to-actual", { lineIds: [mine] })).status).toBe(403);
+    expect([(await copy(99_999)).status, (await api.post("/api/budget/lines/copy-to-actual", { lineIds: [] })).status]).toEqual([404, 400]);
+  });
+});
+
 describe("validation", () => {
   async function newLine() {
     const { id } = await project();

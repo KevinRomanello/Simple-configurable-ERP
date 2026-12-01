@@ -9,7 +9,7 @@ const lookups: GridLookups = {
   categories: [], priorities: [], vatRates: [], funds: { estimate: [], actual: [] }, fundById: new Map(), fundByName: new Map(),
   supplierNames: [], supplierIdByName: new Map(), cars: [], seasonId: 1, labels: labelsOf(undefined), arrivals: true,
 };
-const columns = (more: boolean) => areaColumns(lookups, () => undefined, () => undefined, true, { estimate: more, actual: more }, 0);
+const columns = (more: boolean) => areaColumns(lookups, () => undefined, () => undefined, () => undefined, true, { estimate: more, actual: more }, 0);
 
 const amounts = { netCents: 10_000, vatCents: 2200, grossCents: 12_200, outflowCents: 12_200, sponsorCents: 0, complete: true };
 const phase = {

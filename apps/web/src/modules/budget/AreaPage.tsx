@@ -22,13 +22,14 @@ import { useDragOrder } from "../../core/useDragOrder";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 import { useBudgetView, usePhaseView, useProjectView, type BudgetView, type PhaseView } from "./useProjectView";
 import { gridTheme } from "../../theme/grid";
-import { areaColumns, mostStatusIcons, needsMoreFunds, withPhases, type Commit, type GridLookups, type MoreFunds, type Row, type SubtotalRow } from "./areaColumns";
+import { areaColumns, mostStatusIcons, needsMoreFunds, withCopy, withPhases, type Commit, type GridLookups, type MoreFunds, type Row, type SubtotalRow } from "./areaColumns";
 import { VatReportTable } from "./VatReportTable";
 import { useExportBlock } from "../../core/ExportBlocks";
 import { tableFromGrid } from "../../core/export/table";
 import { GridSortHeader } from "./GridSortHeader";
 import { Card, Cards, DataTable, Field, FormPanel, Loading, Message, PageHeader, Panel, TIP_DELAY, type Column } from "../../core/ui";
 import { CompactBudget } from "./CompactBudget";
+import { canCopyToActual, useCopyToActual } from "./copyToActual";
 import { LineCards } from "./LineCards";
 import { lineTable } from "./lineTable";
 import { NewLine } from "./NewLine";
@@ -100,6 +101,7 @@ export function AreaPage() {
   const commit: Commit = (line, patch) => {
     void act(() => budgetApi.updateLine(line.id, { version: line.version, ...patch }));
   };
+  const copyToActual = useCopyToActual();
   const removeLine = (line: CalcLine) => {
     if (window.confirm(`Delete "${line.item}"?`)) void act(() => budgetApi.deleteLine(line.id));
   };
@@ -107,7 +109,7 @@ export function AreaPage() {
   const canEdit = sheet.data ? canEditArea(me, sheet.data.area.id) && seasonOpen : false;
   // the columns of a project depend on whether a line of it needs another fund (ALSO FROM), so each panel builds its own
   const allColumns = useMemo(
-    () => (lookups ? (moreFunds: MoreFunds, iconsInStatus: number) => areaColumns(lookups, commit, removeLine, canEdit, moreFunds, iconsInStatus) : null),
+    () => (lookups ? (moreFunds: MoreFunds, iconsInStatus: number) => areaColumns(lookups, commit, removeLine, (line) => void copyToActual([line]), canEdit, moreFunds, iconsInStatus) : null),
     [lookups, canEdit], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const buildColumns = useMemo(
@@ -259,7 +261,8 @@ function ProjectPanel({ project, buildColumns, canEdit, lookups, cards, closed, 
   const subtotal = useMemo(() => [subtotalRow(project)], [project]);
   const more = needsMoreFunds(project.lines);
   const iconsInStatus = mostStatusIcons(project.lines, lookups.arrivals);
-  const columns = useMemo(() => buildColumns(more, iconsInStatus), [buildColumns, more.estimate, more.actual, iconsInStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const anyToCopy = project.lines.some(canCopyToActual);
+  const columns = useMemo(() => withCopy(buildColumns(more, iconsInStatus), anyToCopy), [buildColumns, more.estimate, more.actual, iconsInStatus, anyToCopy]); // eslint-disable-line react-hooks/exhaustive-deps
   // a column that appears (or goes away) changes what the others can share, and a closed project was not measured: fit them again
   useEffect(() => {
     if (!closed) gridRef.current?.api?.autoSizeAllColumns(true);

@@ -1,6 +1,7 @@
-import { faCheck, faChevronDown, faChevronRight, faGripVertical, faPen, faPlus, faTrash, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faChevronDown, faChevronRight, faCopy, faGripVertical, faPen, faPlus, faTrash, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useState, type HTMLAttributes } from "react";
 import { budgetApi } from "./api";
+import { canCopyToActual, useCopyToActual } from "./copyToActual";
 import type { AreaSheet } from "../../core/calcTypes";
 import { Button, IconButton } from "../../core/Button";
 import { money } from "../../core/format";
@@ -24,6 +25,8 @@ export function ProjectHead({ project, canEdit, closed, onToggle, handle, adding
   onAdd: () => void;
 }) {
   const act = useAction();
+  const copyToActual = useCopyToActual();
+  const toCopy = project.lines.filter(canCopyToActual);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(project.name);
   const [owner, setOwner] = useState(project.ownerName ?? "");
@@ -63,6 +66,11 @@ export function ProjectHead({ project, canEdit, closed, onToggle, handle, adding
           <span>EXPECTED <strong>{money(project.subtotal.estimate.outflowCents)}</strong></span>
           <span>ACTUAL <strong>{money(project.subtotal.actual.outflowCents)}</strong></span>
         </span>
+        {canEdit && !editing && toCopy.length > 0 && (
+          <Button small variant="ghost" icon={faCopy} title="Copies EXPECTED into ACTUAL, everything in one go, on the lines that are not bought yet" onClick={() => void copyToActual(toCopy)}>
+            Copy to ACTUAL ({toCopy.length})
+          </Button>
+        )}
         {canEdit && !editing && <Button small variant="ghost" icon={adding ? undefined : faPlus} onClick={onAdd}>{adding ? "Close" : "Add item"}</Button>}
         {canEdit && <IconButton icon={faTrash} label="Delete project" danger onClick={remove} />}
       </span>

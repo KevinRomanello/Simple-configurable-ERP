@@ -25,12 +25,12 @@ type Column = ColDef<Row> | ColGroupDef<Row>;
 const headings = (columns: Column[]): Column[] => columns.flatMap((c) => ("children" in c ? [c, ...headings(c.children as Column[])] : [c]));
 
 // ALSO FROM is there only when a fund runs short: it is asked for here, so it is checked too
-const all = headings(areaColumns(lookups, () => undefined, () => undefined, true, { estimate: true, actual: true }, 0));
+const all = headings(areaColumns(lookups, () => undefined, () => undefined, () => undefined, true, { estimate: true, actual: true }, 0));
 const label = (c: Column) => ("colId" in c && c.colId ? c.colId : (c.headerName ?? ""));
 
 describe("the explanation of the columns of the budget", () => {
-  it("every column and every block has one (the bin has none)", () => {
-    const without = all.filter((c) => !c.headerTooltip && label(c) !== "remove").map(label);
+  it("every column and every block has one (the buttons have none)", () => {
+    const without = all.filter((c) => !c.headerTooltip && !["remove", "copy"].includes(label(c))).map(label);
     expect(without).toEqual([]);
   });
 
@@ -39,7 +39,7 @@ describe("the explanation of the columns of the budget", () => {
   });
 
   it("leaves out ARRIVED and the arrival date of ACTUAL while the inventory is off, and keeps the typed arrival date of EXPECTED", () => {
-    const without = headings(areaColumns({ ...lookups, arrivals: false }, () => undefined, () => undefined, true, { estimate: true, actual: true }, 0)).map(label);
+    const without = headings(areaColumns({ ...lookups, arrivals: false }, () => undefined, () => undefined, () => undefined, true, { estimate: true, actual: true }, 0)).map(label);
     expect(without).not.toContain("actual.arrival");
     expect(without).not.toContain("actual.arrivalDate");
     expect(without).toContain("estimate.arrivalDate");

@@ -59,5 +59,8 @@ export const updateLineInput = z
   .object({ version })
   .extend(z.object(lineFields).partial().shape);
 
+/** The lines whose EXPECTED goes into ACTUAL. */
+export const copyToActualInput = z.object({ lineIds: z.array(id).min(1).max(1000) });
+
 export type CreateLineInput = z.infer<typeof createLineInput>;
 export type UpdateLineInput = z.infer<typeof updateLineInput>;

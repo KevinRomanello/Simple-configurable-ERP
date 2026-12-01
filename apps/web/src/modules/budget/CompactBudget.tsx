@@ -1,4 +1,4 @@
-import { faChevronDown, faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { faChevronDown, faChevronRight, faCopy } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Fragment, useEffect, useRef, type HTMLAttributes } from "react";
 import { useSearchParams } from "react-router";
@@ -14,6 +14,7 @@ import { useRemembered } from "../../core/useDraft";
 import { RowAction, Table } from "../../core/ui";
 import { statusIcons, type GridLookups } from "./areaColumns";
 import { columnHelp } from "./columnHelp";
+import { canCopyToActual, useCopyToActual } from "./copyToActual";
 import { compactColumn, compactColumnIds, type CompactColumnId, type Known } from "./compactColumns";
 import { EditLine, LineFacts } from "./LineDetail";
 import { Label } from "../../platform/labels";
@@ -148,6 +149,7 @@ function CompactProject({ project, ids, known, lookups, canEdit, tablet, lines, 
   const body = useRef<HTMLTableSectionElement>(null);
   // the file has every column of the sheet, and a closed project all its lines
   useExportBlock({ title: project.name, kind: "table", element: () => body.current, collect: () => ({ kind: "table", table: fullTable(project, lines) }) });
+  const copyToActual = useCopyToActual();
   const columns = ids.length + 1;
   const shown = !closed && !folded;
 
@@ -189,7 +191,7 @@ function CompactProject({ project, ids, known, lookups, canEdit, tablet, lines, 
                   }} />
               </td>
               {ids.map((id, i) => (
-                <td key={id} className={cellClass(id, ids[i - 1], line)}>{cell(id, line, known, lookups, tablet)}</td>
+                <td key={id} className={cellClass(id, ids[i - 1], line)}>{cell(id, line, known, lookups, tablet, canEdit && canCopyToActual(line) ? () => void copyToActual([line]) : undefined)}</td>
               ))}
             </tr>
             {isOpen && (
@@ -223,11 +225,19 @@ function cellClass(id: CompactColumnId, before: CompactColumnId | undefined, lin
   );
 }
 
-function cell(id: CompactColumnId, line: CalcLine, known: Known, lookups: GridLookups, tablet: boolean) {
+function cell(id: CompactColumnId, line: CalcLine, known: Known, lookups: GridLookups, tablet: boolean, onCopy?: () => void) {
   if (id === "state") {
     return (
       <span className="icon-row">
         {lineState(line, known).map((s) => <Label key={s.kind} kind={s.kind} value={s.value} title={s.title} />)}
+        {onCopy && (
+          <IconButton icon={faCopy} label={`Copy ${line.item} from EXPECTED to ACTUAL`}
+            onClick={(e) => {
+              // the row under it opens the line
+              e.stopPropagation();
+              onCopy();
+            }} />
+        )}
       </span>
     );
   }
