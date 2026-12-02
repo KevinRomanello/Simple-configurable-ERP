@@ -9,7 +9,7 @@ import { Chips } from "../../core/Chips";
 import { FIELD_ICONS } from "./fieldIcons";
 import { ValueInput, ValueView } from "./Values";
 import { Picture, PictureLink } from "../../core/Picture";
-import { Peek } from "../../core/ui";
+import { Loading, Peek, SaveButton, SaveForm } from "../../core/ui";
 import { COMPUTED, FIELD_TYPE_LABELS, isPicture, showValue } from "./registry";
 import { DraftGuardContext, useGuard } from "../../core/draftGuard";
 import { useAction } from "../../core/useAction";
@@ -151,9 +151,9 @@ function RecordFields({ table, recordId, name, onCreated }: { table: RegTable; r
   };
 
   return (
-    <form className="peek-fields" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <SaveForm className="peek-fields" onSave={save}>
       <DraftNote draft={saved} name={name} />
-      {recordId !== null && !record.data && <p className="muted">Loading…</p>}
+      {recordId !== null && !record.data && <Loading />}
       <div className="peek-rows">
         {shown.map((f) => (
           <div key={f.id} className="peek-row">
@@ -178,11 +178,11 @@ function RecordFields({ table, recordId, name, onCreated }: { table: RegTable; r
       </div>
       {(changed || recordId === null) && (
         <div className="peek-save">
-          <Button small icon={faFloppyDisk} type="submit" disabled={!changed}>{recordId === null ? "Create" : "Save"}</Button>
+          <SaveButton small icon={faFloppyDisk} disabled={!changed}>{recordId === null ? "Create" : "Save"}</SaveButton>
           {recordId !== null && <Button small variant="ghost" onClick={saved.discard}>Undo changes</Button>}
         </div>
       )}
-    </form>
+    </SaveForm>
   );
 }
 
@@ -270,7 +270,7 @@ function Comments({ tableId, recordId }: { tableId: number; recordId: number }) 
 /** What changed in the record, who and when: only the fields the person may see. */
 function History({ tableId, recordId }: { tableId: number; recordId: number }) {
   const history = useQuery({ queryKey: ["registry-history", tableId, recordId], queryFn: () => registry.history(tableId, recordId) });
-  if (!history.data) return <p className="muted">Loading…</p>;
+  if (!history.data) return <Loading />;
   if (history.data.length === 0) return <p className="muted">No changes yet.</p>;
   const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
   return (

@@ -1,5 +1,5 @@
 import { faCalendarPlus, faFileExcel } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useCallback, useDeferredValue, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { totalLabel } from "./accounts";
 import { treasuryApi } from "./api";
@@ -21,7 +21,7 @@ import { useNotify } from "../../core/Notice";
 import { SearchSelect } from "../../core/SearchSelect";
 import { useSlot } from "../../core/slots";
 import { useSort, type SortControl } from "../../core/sort";
-import { Cards, Field, Loading, Message, MoneyCard, PageHeader, PageScope, RowAction, Table, Tabs } from "../../core/ui";
+import { Cards, Field, Loading, Message, MoneyCard, PageHeader, PageScope, RowAction, Stale, Table, Tabs } from "../../core/ui";
 import { useAction } from "../../core/useAction";
 import { useRemembered } from "../../core/useDraft";
 import { useMe } from "../../platform/auth";
@@ -65,6 +65,8 @@ export function RegisterPage({ title, about, table }: {
     queryKey: ["cash-register", season ? "season" : (year ?? "now")],
     queryFn: () => treasuryApi.cashRegister(season ? { by: "season" } : { year }),
     enabled: canManageCash,
+    // another year or period: the page stays, with the movements of before faded, until the new ones are there
+    placeholderData: keepPreviousData,
   });
   const newYear = useAdder("cash-year:new");
   const categories = useQuery({ queryKey: ["cash-categories"], queryFn: treasuryApi.cashCategories, enabled: canManageCash });
@@ -182,13 +184,14 @@ export function RegisterPage({ title, about, table }: {
         </>
       }
       // by calendar year, as the sheet of the treasury, each year is a view of the page; by season, the season is chosen next to the title
-      tabs={season ? undefined : <Tabs label="Year" value={data.period.name} onChange={(y) => setYear(Number(y))} tabs={data.years.map((y) => ({ key: String(y), label: String(y) }))} />}
+      tabs={season ? undefined : <Tabs label="Year" value={String(year ?? data.period.name)} onChange={(y) => setYear(Number(y))} tabs={data.years.map((y) => ({ key: String(y), label: String(y) }))} />}
     />
   );
 
   return (
     <>
       {season ? <PageScope.Provider value={<SeasonSwitcher />}>{header}</PageScope.Provider> : header}
+      <Stale when={register.isPlaceholderData} />
       {newYear.adding && !season && (
         <DraftGuardContext.Provider value={newYear.report}>
           <NewYear

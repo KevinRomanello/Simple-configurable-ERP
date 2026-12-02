@@ -1,8 +1,9 @@
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../Button";
 import { FormActions } from "./FormActions";
 import { Panel } from "./Panel";
+import { SaveButton, SaveForm } from "./SaveForm";
 
 /**
  * The box of a form that adds something: title (with its explanation, if needed, behind an ⓘ), the fields and,
@@ -20,29 +21,15 @@ export function FormPanel({ title, description, submitLabel, canSubmit = true, o
   layout?: "inline" | "stack";
   children: ReactNode;
 }) {
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (canSubmit) void onSubmit();
-  };
-  const buttons = (
-    <>
-      <Button small icon={faPlus} type="submit" disabled={!canSubmit}>{submitLabel}</Button>
-      <Button small variant="ghost" onClick={onCancel}>Cancel</Button>
-    </>
-  );
   return (
     <Panel title={title} help={description} className="form-panel">
-      {layout === "inline" ? (
-        <form className="inline-form" onSubmit={submit}>
-          {children}
-          <FormActions>{buttons}</FormActions>
-        </form>
-      ) : (
-        <form className="stack tight" onSubmit={submit}>
-          {children}
-          <FormActions>{buttons}</FormActions>
-        </form>
-      )}
+      <SaveForm className={layout === "inline" ? "inline-form" : "stack tight"} onSave={() => (canSubmit ? onSubmit() : undefined)}>
+        {children}
+        <FormActions>
+          <SaveButton small icon={faPlus} disabled={!canSubmit}>{submitLabel}</SaveButton>
+          <Button small variant="ghost" onClick={onCancel}>Cancel</Button>
+        </FormActions>
+      </SaveForm>
     </Panel>
   );
 }

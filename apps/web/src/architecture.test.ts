@@ -39,9 +39,9 @@ describe("the site and the engine of the registry", () => {
 
   it("keeps what is written in every form (useDraft), so that leaving a page loses nothing", () => {
     // not forms to keep: the frame of the forms, the choice of a file (a file is not kept), and the public form (nobody is logged in)
-    const never = ["./core/ui/FormPanel.tsx", "./modules/inventory/Datasheets.tsx", "./modules/registry/FormPage.tsx"];
-    // a form is a FormPanel, a bare form, or the editor of an item (the one form not built from the first two)
-    const hasForm = (text: string) => /<FormPanel\b|<form\b|<ItemEditor\b/.test(text);
+    const never = ["./core/ui/FormPanel.tsx", "./core/ui/SaveForm.tsx", "./modules/inventory/Datasheets.tsx", "./modules/registry/FormPage.tsx"];
+    // a form is a FormPanel, a SaveForm, a bare form, or the editor of an item (the one form not built from those)
+    const hasForm = (text: string) => /<FormPanel\b|<SaveForm\b|<form\b|<ItemEditor\b/.test(text);
     // the call, not the import (the file of useDraft also holds useRemembered, which keeps only what is open)
     const keeps = (text: string) => /\buseDraft\s*[<(]/.test(text);
     const forms = Object.entries(files).filter(([, text]) => hasForm(text));
@@ -51,6 +51,24 @@ describe("the site and the engine of the registry", () => {
     // an excepted file must still exist and still have a form (a list of exceptions that only grows stale is no list)
     const stale = never.filter((path) => !files[path] || !hasForm(files[path]!));
     expect(stale).toEqual([]);
+  });
+
+  it("saves once however often a form is sent: every form is a SaveForm (a FormPanel is one), never a bare <form>", () => {
+    // the public form of the registry has pages (Next) and its own «Sending…»
+    const allowed = ["./core/ui/SaveForm.tsx", "./modules/registry/FormPage.tsx"];
+    const bare = Object.entries(files).filter(([path, text]) => !allowed.includes(path) && /<form\b/.test(text)).map(([path]) => path);
+    expect(bare).toEqual([]);
+    expect(allowed.filter((path) => !/<form\b/.test(files[path] ?? ""))).toEqual([]);
+  });
+
+  it("says when a read fails: data are waited with Loading (or a DataTable), never with a hand-written «Loading…»", () => {
+    // the two that are outside the signed-in site and say their own failures: the sign-in and the public form
+    const allowed = ["./platform/auth.tsx", "./modules/registry/FormPage.tsx"];
+    const own = Object.entries(files).filter(([path, text]) => !allowed.includes(path) && />Loading…</.test(text)).map(([path]) => path);
+    expect(own).toEqual([]);
+    // the code of a page is waited with its shape alone (lazyPage says when it cannot be loaded)
+    const wrong = Object.entries(files).filter(([, text]) => /fallback=\{<Loading\b/.test(text)).map(([path]) => path);
+    expect(wrong).toEqual([]);
   });
 
   it("moves rows with the handle, never with arrows: the order of a list is its drag handle (DataTable reorder, useDragOrder)", () => {

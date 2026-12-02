@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Navigate, useParams } from "react-router";
-import { Loading, PageHeader, Tabs } from "../core/ui";
+import { PageHeader, Tabs, Skeleton } from "../core/ui";
 import { useMe } from "./auth";
 import { useManifests } from "./manifest";
 import { currentSection, settingsSections } from "./settingsSections";
@@ -36,7 +36,7 @@ export function SettingsPage() {
         notice={allowed.length === 1 && me.readOnly ? "Editing is turned off on phones: use a computer for the other settings." : undefined}
         tabs={allowed.length > 1 && <Tabs label="Sections of the settings" tabs={sections.map((s) => ({ key: s.key, label: s.label, to: `/settings/${s.key}` }))} />}
       />
-      <Suspense key={section} fallback={<Loading />}>
+      <Suspense key={section} fallback={<Skeleton />}>
         <Content />
       </Suspense>
     </>

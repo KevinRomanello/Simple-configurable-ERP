@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { budgetApi } from "./api";
 import { PrioritiesPanel } from "./PrioritiesPanel";
 import type { BankCompare, Calculation } from "./types";
@@ -8,7 +8,7 @@ import { SeasonsPanel } from "../../platform/SeasonsPanel";
 import { VatRatesPanel } from "../../platform/VatRatesPanel";
 import { Button } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
-import { Field, Info, Loading, Panel } from "../../core/ui";
+import { Field, Info, Loading, Panel, SaveButton, SaveForm } from "../../core/ui";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
 
@@ -47,8 +47,7 @@ function CalculationPanel({ calculation }: { calculation: Calculation }) {
   const changed = JSON.stringify(initial) !== JSON.stringify(draft);
   const set = (change: Partial<typeof draft>) => setDraft({ ...draft, ...change });
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     const ok = await act(() =>
       budgetApi.updateCalculation({
         varianceThreshold: Number(draft.variancePercent) / 100,
@@ -68,7 +67,7 @@ function CalculationPanel({ calculation }: { calculation: Calculation }) {
 
   return (
     <Panel title="Calculation">
-      <form className="stack" onSubmit={save}>
+      <SaveForm className="stack" onSave={save}>
         <DraftNote draft={saved} name="The calculation settings" />
         <Setting explanation="TOTAL highlights in red the variances between expected and actual outflow beyond this, up or down.">
           <Field label="Variance highlighted in TOTAL (%)" htmlFor="set-variance">
@@ -121,10 +120,10 @@ function CalculationPanel({ calculation }: { calculation: Calculation }) {
           </div>
         </Setting>
         <div className="inline-form">
-          <Button small type="submit" disabled={!changed}>Save</Button>
+          <SaveButton small disabled={!changed}>Save</SaveButton>
           <Button small variant="ghost" disabled={!changed} onClick={saved.discard}>Undo</Button>
         </div>
-      </form>
+      </SaveForm>
     </Panel>
   );
 }

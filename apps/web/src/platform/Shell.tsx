@@ -13,7 +13,7 @@ import { LabelsProvider } from "./labels";
 import { useChosenSeasonId } from "./season";
 import { SCREEN, useMaxWidth } from "../core/screen";
 import { IconButton } from "../core/Button";
-import { Loading, PageScope } from "../core/ui";
+import { PageScope, Skeleton } from "../core/ui";
 import { loadAllPages } from "../core/lazyPage";
 import { QuickFind } from "./SearchDialog";
 import { ExportProvider } from "../core/ExportBlocks";
@@ -230,7 +230,7 @@ export function Shell() {
               {/* one page per address and per season: the areas, items and components share a page, and without
                   the key a form left open on one would still be open (and write) on the next, or in another season */}
               <PageScope.Provider value={season === "chosen" ? <SeasonSwitcher /> : null}>
-                <Suspense key={`${chosenSeason ?? "today"}:${pathname}`} fallback={<Loading />}>
+                <Suspense key={`${chosenSeason ?? "today"}:${pathname}`} fallback={<Skeleton />}>
                   <Outlet />
                 </Suspense>
               </PageScope.Provider>

@@ -1,5 +1,5 @@
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { inventoryApi, type ReceiveBody } from "./api";
 import type { ItemDraft, ItemRow, PurchaseToReceive } from "./types";
 import { useProjects } from "./projects";
@@ -15,7 +15,7 @@ import { SearchSelect } from "../../core/SearchSelect";
 import { useLabels } from "../../platform/labels";
 import { placeChoices } from "./places";
 import { ItemEditor } from "./ItemEditor";
-import { Field, FormActions } from "../../core/ui";
+import { Field, FormActions, SaveButton, SaveForm } from "../../core/ui";
 
 /**
  * Puts goods on the shelf. Started from a purchase of the budget (`line`) the prices, the project
@@ -97,8 +97,7 @@ export function ReceiveForm({
     // a new item needs a name; its type is optional (without one it keeps the category of the purchase)
     (mode === "existing" ? itemId !== "" : draft.name.trim() !== "" && Object.keys(paramErrors(draft, lookups.types)).length === 0);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     const body: ReceiveBody = { quantity: amount, receivedOn, location, spot: spot.trim() };
     if (mode === "existing") body.itemId = Number(itemId);
     else body.newItem = draftBody(draft, lookups);
@@ -116,7 +115,7 @@ export function ReceiveForm({
   };
 
   return (
-    <form className="receive" onSubmit={submit}>
+    <SaveForm className="receive" onSave={submit}>
       <DraftNote draft={saved} />
       {line ? (
         <p className="muted">
@@ -193,9 +192,9 @@ export function ReceiveForm({
       </div>
 
       <FormActions>
-        <Button small icon={faCheck} type="submit" disabled={!ready}>Put on the shelf</Button>
+        <SaveButton small icon={faCheck} disabled={!ready}>Put on the shelf</SaveButton>
         {onCancel && <Button small variant="ghost" onClick={() => saved.leave(onCancel)}>Cancel</Button>}
       </FormActions>
-    </form>
+    </SaveForm>
   );
 }

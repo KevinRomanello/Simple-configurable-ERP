@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { budgetApi } from "./api";
 import type { MoneyIn, Phase, TotalsBlock, TotalsFigures } from "../../core/calcTypes";
 import type { TotalsView } from "./types";
 import { BarsChart } from "../../core/BarsChart";
 import { Chips } from "../../core/Chips";
-import { DataTable, Field, Loading, PageHeader, Panel, type Column } from "../../core/ui";
+import { DataTable, Field, Loading, PageHeader, Panel, Stale, type Column } from "../../core/ui";
 import { TotalTabs } from "./viewTabs";
 import { blockTitle } from "./blocks";
 import { date, money, ratio } from "../../core/format";
@@ -118,7 +118,10 @@ export function TotalPage({ kind }: { kind: TotalsKind }) {
   const [phase, setPhase] = useState<Phase>("actual");
   const options = seasons ? choicesOf(kind, seasons, todayIso()) : null;
   const value = chosen || options?.current || "";
-  const main = useQuery({ queryKey: ["totals", kind, value], queryFn: () => fetchTotals(kind, value), enabled: value !== "" });
+  const main = useQuery({ queryKey: ["totals", kind, value], queryFn: () => fetchTotals(kind, value), enabled: value !== "", placeholderData: keepPreviousData });
+  // whose figures are on screen: while the ones of another choice are on their way, still the one before, and the titles say it
+  const [read, setRead] = useState(value);
+  if (!main.isPlaceholderData && read !== value) setRead(value);
   const other = useQuery({ queryKey: ["totals", kind, compareWith], queryFn: () => fetchTotals(kind, compareWith), enabled: compareWith !== "" });
   if (!options || !main.data) return <Loading />;
 
@@ -129,7 +132,7 @@ export function TotalPage({ kind }: { kind: TotalsKind }) {
   const otherBlock = other.data?.blocks.find((b) => b.block === block.block);
   const rows = rowsOf(block, byProject);
   const labels = byProject ? 2 : 1;
-  const a = nameOf(value);
+  const a = nameOf(main.isPlaceholderData ? read : value);
   const b = nameOf(compareWith);
   const undated = data.undated && (data.undated.estimate > 0 || data.undated.actual > 0)
     ? `Without a purchase date, in no year: ${money(data.undated.estimate)} expected, ${money(data.undated.actual)} actual.`
@@ -138,6 +141,7 @@ export function TotalPage({ kind }: { kind: TotalsKind }) {
   return (
     <>
       <PageHeader title="TOTAL" description={text.description} notice={undated} tabs={<TotalTabs />} />
+      <Stale when={main.isPlaceholderData} />
       <Panel>
         <div className="toolbar">
           <div className="inline-form">

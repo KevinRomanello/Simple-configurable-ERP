@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { treasuryApi } from "./api";
 import type { StatementRow } from "../../core/calcTypes";
 import { TableBox } from "../../core/ExportBlocks";
-import { Loading, Message, PageHeader, PageScope, Panel, Table, Tabs } from "../../core/ui";
+import { Loading, Message, PageHeader, PageScope, Panel, Stale, Table, Tabs } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { SeasonSwitcher } from "../../platform/SeasonSwitcher";
 import { money } from "../../core/format";
@@ -24,6 +24,7 @@ export function StatementPage() {
     queryKey: ["cash-statement", season ? "season" : (year ?? "now")],
     queryFn: () => treasuryApi.cashStatement(season ? { by: "season" } : { year }),
     enabled: canManageCash,
+    placeholderData: keepPreviousData,
   });
 
   if (!canManageCash) return <Message>Only the treasury and the admins can see the financial statement.</Message>;
@@ -35,13 +36,14 @@ export function StatementPage() {
       title="FINANCIAL STATEMENT"
       description={`The income and the costs of a ${season ? "season, September to August (the one chosen next to the title)" : "calendar year"}, in the same rows and with the same way of adding up as the sheet of the treasury, worked out from the register. The sheet of the treasury is by calendar year: only that view can be compared with it.`}
       actions={<PeriodChoice value={by} onChange={setBy} />}
-      tabs={season ? undefined : <Tabs label="Year" value={period.name} onChange={(y) => setYear(Number(y))} tabs={years.map((y) => ({ key: String(y), label: String(y) }))} />}
+      tabs={season ? undefined : <Tabs label="Year" value={String(year ?? period.name)} onChange={(y) => setYear(Number(y))} tabs={years.map((y) => ({ key: String(y), label: String(y) }))} />}
     />
   );
 
   return (
     <>
       {season ? <PageScope.Provider value={<SeasonSwitcher />}>{header}</PageScope.Provider> : header}
+      <Stale when={statement.isPlaceholderData} />
 
       <Panel>
         <TableBox title={`Financial statement ${period.name}`}>

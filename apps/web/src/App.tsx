@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { isUnauthorized } from "./core/api";
 import { NoticeProvider } from "./core/Notice";
-import { Loading } from "./core/ui";
+import { Skeleton } from "./core/ui";
 import { MANIFESTS } from "./manifests";
 import { AuthGate, forgetUser, useMe } from "./platform/auth";
 import { manifestOn, ManifestsProvider } from "./platform/manifest";
@@ -24,7 +24,7 @@ export function App() {
           <BrowserRouter>
             <Routes>
               {MANIFESTS.flatMap((manifest) => manifest.openRoutes ?? []).map((route) => (
-                <Route key={route.path} path={route.path} element={<Suspense fallback={<Loading />}>{route.element}</Suspense>} />
+                <Route key={route.path} path={route.path} element={<Suspense fallback={<Skeleton />}>{route.element}</Suspense>} />
               ))}
               <Route path="*" element={<AuthGate><SignedIn /></AuthGate>} />
             </Routes>

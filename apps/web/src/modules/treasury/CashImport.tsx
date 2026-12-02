@@ -282,7 +282,7 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
 
           {unmapped.length > 0 && <p className="hint warning">Choose the account of {unmapped.map((a) => `«${a.name}»`).join(", ")} first.</p>}
           <div className="actions">
-            <Button small disabled={!canApply} onClick={() => void apply()}>
+            <Button small disabled={!canApply} onClick={apply}>
               {mode === "add" ? `Add ${many(preview.addedCount, "movement")}${updateChanged && preview.changedCount > 0 ? ` and change ${preview.changedCount}` : ""}` : `Replace the ${preview.year} register`}
             </Button>
             <Button small variant="ghost" onClick={onClose}>Cancel</Button>

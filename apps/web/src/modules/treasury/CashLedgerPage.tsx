@@ -5,13 +5,12 @@ import type { CashEntryBody } from "./types";
 import { EditCell } from "../../core/EditCell";
 import { money } from "../../core/format";
 import { SortTh } from "../../core/SortTh";
-import { Label } from "../../platform/labels";
 
 // CASH LEDGER: the same movements as CASH REGISTER, laid out like the new sheet the treasury is trying out: one column says
 // the account of a movement (FORMA), and after the movement there is what each account holds. Being compared with CASH REGISTER, to keep
 // one of the two. docs/registro-di-cassa.md
 
-/** A movement in CASH LEDGER. What its account holds after it is in the colour of the account, like its FORMA: the two go together. */
+/** A movement in CASH LEDGER. Of the balances after it, the one of its account is bright and the others are faint, as in CASH REGISTER. */
 const LedgerRow = memo(function LedgerRow({ entry: e, accounts, voci, methods, accountChoices, actions, selected, onUpdate, onOpen, onRemove }: MovementRowProps) {
   const update = (body: Partial<CashEntryBody>) => onUpdate(e, body);
   // a closed account is not offered, except to the movements that are on it
@@ -24,14 +23,9 @@ const LedgerRow = memo(function LedgerRow({ entry: e, accounts, voci, methods, a
       <td className="num">{e.cents > 0 && <MovementAmount entry={e} update={update} />}</td>
       <td className="num">{e.cents < 0 && <MovementAmount entry={e} update={update} />}</td>
       <td className="num sum">{money(e.total)}</td>
-      {accounts.map(({ key }, i) => {
-        const held = money(e.balances[key] ?? 0);
-        return (
-          <td key={key} className={`num${i === 0 ? " group-start" : ""}${e.account === key ? "" : " muted"}`}>
-            {e.account === key ? <Label kind="account" value={key} name={held} /> : held}
-          </td>
-        );
-      })}
+      {accounts.map(({ key }, i) => (
+        <td key={key} className={`num${i === 0 ? " group-start" : ""}${e.account === key ? "" : " muted"}`}>{money(e.balances[key] ?? 0)}</td>
+      ))}
       <MovementButtons entry={e} actions={actions} onOpen={onOpen} onRemove={onRemove} />
     </tr>
   );
@@ -74,7 +68,7 @@ const oneColumn: RegisterTable = {
   Row: LedgerRow,
 };
 
-const SAME = "The same movements as CASH REGISTER, laid out like the new sheet of the treasury: FORMA is the account of a movement (click it to move the movement to another one), PROGRESSIVO is what the accounts that count in the total hold after it, and PROGRESSIVI what each account holds, the one of the movement in its colour. A change made here is made there too. Whether money in is sponsorship is in the pencil of the movement.";
+const SAME = "The same movements as CASH REGISTER, laid out like the new sheet of the treasury: FORMA is the account of a movement (click it to move the movement to another one), PROGRESSIVO is what the accounts that count in the total hold after it, and PROGRESSIVI what each account holds, with the one of the movement bright and the others faint. A change made here is made there too. Whether money in is sponsorship is in the pencil of the movement.";
 
 export function CashLedgerPage() {
   return (

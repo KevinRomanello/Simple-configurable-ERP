@@ -1,6 +1,6 @@
 import { faChevronDown, faLayerGroup, faMoneyBillWave, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { Fragment, useState } from "react";
 import { treasuryBudgetApi } from "./api";
@@ -14,7 +14,7 @@ import { PayForm } from "./PayForm";
 import { PayLines } from "./PayLines";
 import { isOrder, SORT, toPayEntries, type OrderRow } from "./toPayOrders";
 import { SortTh } from "../../core/SortTh";
-import { Card, Cards, EmptyRow, Field, Loading, Message, MoneyCard, PageHeader, Panel, RowAction, Table, Tabs } from "../../core/ui";
+import { Card, Cards, EmptyRow, Field, Loading, Message, MoneyCard, PageHeader, Panel, RowAction, Stale, Table, Tabs } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { date, money } from "../../core/format";
 import { Label } from "../../platform/labels";
@@ -62,7 +62,7 @@ export function ToPayPage() {
     setParams({}, { replace: true });
     setRemembered(next);
   };
-  const toPay = useQuery({ queryKey: ["to-pay", allSeasons], queryFn: () => treasuryBudgetApi.toPay(allSeasons), enabled: canSeeToPay });
+  const toPay = useQuery({ queryKey: ["to-pay", allSeasons], queryFn: () => treasuryBudgetApi.toPay(allSeasons), enabled: canSeeToPay, placeholderData: keepPreviousData });
   const toLink = useQuery({ queryKey: ["to-link"], queryFn: treasuryBudgetApi.toLink, enabled: canManageCash });
   const sort = useSort(SORT);
 
@@ -229,6 +229,7 @@ export function ToPayPage() {
           )
         }
       />
+      <Stale when={toPay.isPlaceholderData} />
 
       {list === "tie" && canManageCash ? (
         <ToLink />

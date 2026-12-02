@@ -27,6 +27,7 @@ import { VatReportTable } from "./VatReportTable";
 import { useExportBlock } from "../../core/ExportBlocks";
 import { tableFromGrid } from "../../core/export/table";
 import { GridSortHeader } from "./GridSortHeader";
+import { isRefused } from "../../core/api";
 import { Card, Cards, DataTable, Field, FormPanel, Loading, Message, PageHeader, Panel, TIP_DELAY, type Column } from "../../core/ui";
 import { CompactBudget } from "./CompactBudget";
 import { canCopyToActual, useCopyToActual } from "./copyToActual";
@@ -118,7 +119,7 @@ export function AreaPage() {
   );
 
   // the derived area (what is outside the budget) has no page of its own: it is in TOTAL, the Gantt and the analyses
-  if (sheet.isError || sheet.data?.area.derived) return <Message>Area not found.</Message>;
+  if (isRefused(sheet.error) || sheet.data?.area.derived) return <Message>Area not found.</Message>;
   if (!sheet.data || !lookups || !allColumns || !buildColumns) return <Loading />;
   const data = sheet.data;
 

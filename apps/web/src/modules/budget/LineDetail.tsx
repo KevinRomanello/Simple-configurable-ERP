@@ -1,11 +1,11 @@
 import { faTrash } from "@fortawesome/free-solid-svg-icons";
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { budgetApi } from "./api";
 import type { CalcLine, Phase } from "../../core/calcTypes";
 import { Button, IconButton } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
 import { SearchSelect } from "../../core/SearchSelect";
-import { Field, FormActions, Panel } from "../../core/ui";
+import { Field, FormActions, Panel, SaveButton, SaveForm } from "../../core/ui";
 import { date, money, moneyE4, quantity } from "../../core/format";
 import { editDraft, linePatch, PHASES, severalFunds, type EditDraft } from "./lineEdit";
 import type { PhaseDraft } from "./lineDraft";
@@ -59,8 +59,7 @@ export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; 
   const change = (part: Partial<EditDraft>) => setDraft((d) => ({ ...d, ...part }));
   const changePhase = (phase: Phase) => (part: Partial<PhaseDraft>) => setDraft((d) => ({ ...d, [phase]: { ...d[phase], ...part } }));
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (await act(() => budgetApi.updateLine(line.id, patch))) {
       saved.discard();
       onDone();
@@ -69,7 +68,7 @@ export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; 
 
   return (
     <Panel title={`Change ${line.item}`}>
-      <form className="stack tight" onSubmit={save}>
+      <SaveForm className="stack tight" onSave={save}>
         <DraftNote draft={saved} name={line.item} />
         <div className="form-grid">
           <Field label="Item" htmlFor={`${idPrefix}-item`}>
@@ -97,12 +96,12 @@ export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; 
           ))}
         </div>
         <FormActions>
-          <Button small type="submit" disabled={!changed || draft.item.trim() === ""}>Save</Button>
+          <SaveButton small disabled={!changed || draft.item.trim() === ""}>Save</SaveButton>
           <Button small variant="ghost" onClick={() => saved.leave(onDone)}>Cancel</Button>
           <span className="spacer" />
           <IconButton icon={faTrash} label={`Delete ${line.item}`} danger onClick={onRemove} />
         </FormActions>
-      </form>
+      </SaveForm>
     </Panel>
   );
 }

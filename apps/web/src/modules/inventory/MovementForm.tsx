@@ -1,5 +1,5 @@
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { inventoryApi, type MovementBody } from "./api";
 import type { InventoryItem, StockPlace } from "./types";
 import { quantity as showQuantity } from "../../core/format";
@@ -12,7 +12,7 @@ import { useAction } from "../../core/useAction";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 import { DraftNote } from "../../core/DraftNote";
 import { Button } from "../../core/Button";
-import { Field, FormActions } from "../../core/ui";
+import { Field, FormActions, SaveButton, SaveForm } from "../../core/ui";
 import { useProjects } from "./projects";
 
 const KINDS = [
@@ -74,8 +74,7 @@ export function MovementForm({
 
   const ready = kind === "adjustment" ? counted !== "" : amount !== "";
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     const body: MovementBody = { itemId: item.id, kind, occurredOn, location: place.location, spot: place.spot };
     if (kind === "adjustment") body.counted = counted;
     else body.quantity = amount;
@@ -92,7 +91,7 @@ export function MovementForm({
   };
 
   return (
-    <form className="receive" onSubmit={submit}>
+    <SaveForm className="receive" onSave={submit}>
       <DraftNote draft={saved} />
       <p className="muted">
         At {place.label}{place.spot ? ` (${place.spot})` : ""}: {showQuantity(place.quantityMilli)} {item.unit}
@@ -141,9 +140,9 @@ export function MovementForm({
         </div>
       </div>
       <FormActions>
-        <Button small icon={faCheck} type="submit" disabled={!ready}>Save</Button>
+        <SaveButton small icon={faCheck} disabled={!ready}>Save</SaveButton>
         <Button small variant="ghost" onClick={() => saved.leave(onCancel)}>Cancel</Button>
       </FormActions>
-    </form>
+    </SaveForm>
   );
 }

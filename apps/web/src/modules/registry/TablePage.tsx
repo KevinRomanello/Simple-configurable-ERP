@@ -365,8 +365,8 @@ function TableView({ table }: { table: RegTable }) {
         {tool !== "summary" && summaries.length > 0 && records.data?.aggregates && (
           <p className="hint">{records.data.aggregates.map((a) => `${SUMMARIES.find((s) => s.fn === a.fn)?.label ?? a.fn} of ${a.field}: ${a.value ?? "—"}`).join(" · ")}</p>
         )}
-        {records.error && <Message>{records.error.message}</Message>}
-        {!records.data && !records.error && <Loading />}
+        {records.error && records.data && <Message>{records.error.message}</Message>}
+        {!records.data && <Loading />}
         {records.data && records.data.total === 0 && <p className="empty">No records{filter || q ? " match" : " yet"}.</p>}
       </Panel>
 

@@ -1,5 +1,5 @@
 import { faTrash } from "@fortawesome/free-solid-svg-icons";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { inventoryApi } from "./api";
@@ -13,7 +13,8 @@ import { ItemThumb } from "./ItemThumb";
 import { LineChart } from "../../core/LineChart";
 import { PriceSelector } from "./PriceSelector";
 import { SearchSelect } from "../../core/SearchSelect";
-import { AddSection, Card, Cards, DataTable, DetailHeader, Field, FormPanel, Loading, Message, Panel, type Column } from "../../core/ui";
+import { isRefused } from "../../core/api";
+import { AddSection, Card, Cards, DataTable, DetailHeader, Field, FormPanel, Loading, Message, Panel, Stale, type Column } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { money, moneyE4, monthOfDate, quantity } from "../../core/format";
 import { itemLabel, useInventoryLookups } from "./inventory";
@@ -64,11 +65,11 @@ export function ComponentPage() {
   const act = useAction();
   const canEdit = useMe().permissions.canManageInventory;
   const [price, setPrice] = usePrice();
-  const detail = useQuery({ queryKey: ["inventory-component", componentId, price], queryFn: () => inventoryApi.component(componentId, price) });
+  const detail = useQuery({ queryKey: ["inventory-component", componentId, price], queryFn: () => inventoryApi.component(componentId, price), placeholderData: keepPreviousData });
   const items = useQuery({ queryKey: ["inventory-items", price, {}], queryFn: () => inventoryApi.inventoryItems(price) });
   const lookups = useInventoryLookups();
 
-  if (detail.isError) return <Message>This is not something the team makes, or it does not exist.</Message>;
+  if (isRefused(detail.error)) return <Message>This is not something the team makes, or it does not exist.</Message>;
   if (!detail.data) return <Loading />;
   const { item, bom, series, notes, available, canMakeMilli, limitedBy } = detail.data;
   const taken = new Set(bom.lines.map((l) => l.partId));
@@ -137,6 +138,7 @@ export function ComponentPage() {
         title={item.name}
         subtitle={<>{item.brand || item.model ? <>{[item.brand, item.model].filter(Boolean).join(" · ")} · </> : null}{item.purpose ?? "Made by the team"} · <Link to={`/inventory/items/${item.id}`} className="item-link">open the item</Link><HazardPills item={item} /></>}
       />
+      <Stale when={detail.isPlaceholderData} />
 
       <Cards>
         {row && <Card caption="On the shelf">{quantity(row.onHandMilli)} {item.unit}</Card>}

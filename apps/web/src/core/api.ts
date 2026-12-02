@@ -19,6 +19,8 @@ export class ApiError extends Error {
 
 /** The session is missing, expired or was revoked: the person has to sign in again. */
 export const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
+/** The server says no, and asking again would not change it (not found, not that kind of thing): not a failure to retry. */
+export const isRefused = (error: unknown) => error instanceof ApiError && error.status >= 400 && error.status < 500;
 
 /**
  * What to tell the person about a refused request: the server's sentence and, for input that did

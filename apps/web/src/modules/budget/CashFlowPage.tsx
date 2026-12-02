@@ -1,6 +1,6 @@
 import { faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useState } from "react";
 import { budgetApi } from "./api";
 import type { Bank, Inflow } from "./types";
 import type { Phase } from "../../core/calcTypes";
@@ -8,7 +8,7 @@ import { Button, IconButton } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
 import { MonthlyChart, MonthlyTable } from "./MonthlyInflows";
 import { PhasePair } from "./PhasePair";
-import { Card, Cards, DataTable, Field, FormPanel, MoneyCard, PageHeader, Panel, RowAction, type Column } from "../../core/ui";
+import { Card, Cards, DataTable, Field, FormPanel, MoneyCard, PageHeader, Panel, RowAction, SaveButton, SaveForm, type Column } from "../../core/ui";
 import { DraftGuardContext, useAdder } from "../../core/draftGuard";
 import { date, moneyFromDecimal } from "../../core/format";
 import { useCanChangeInflows, useCanManageCash } from "../../platform/season";
@@ -92,8 +92,7 @@ function BankForm({ bank, onDone }: { bank: Bank | null; onDone: () => void }) {
   const [form, setForm, saved] = useDraft("bank", initial, { base: JSON.stringify(initial) });
   const { amount, day } = form;
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (await act(() => budgetApi.setBank({ amount, asOfDate: day || null }))) {
       saved.discard();
       onDone();
@@ -107,7 +106,7 @@ function BankForm({ bank, onDone }: { bank: Bank | null; onDone: () => void }) {
   };
 
   return (
-    <form className="inline-form" onSubmit={save}>
+    <SaveForm className="inline-form" onSave={save}>
       <DraftNote draft={saved} name="The BANK" />
       <Field label="Cash value" htmlFor="bank-amount">
         <input id="bank-amount" className="input small" type="number" min="0" step="0.01" value={amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
@@ -115,9 +114,9 @@ function BankForm({ bank, onDone }: { bank: Bank | null; onDone: () => void }) {
       <Field label="In date" htmlFor="bank-date">
         <input id="bank-date" className="input small" type="date" value={day} onChange={(e) => setForm((f) => ({ ...f, day: e.target.value }))} />
       </Field>
-      <Button small type="submit" disabled={amount === ""}>Save BANK</Button>
+      <SaveButton small disabled={amount === ""}>Save BANK</SaveButton>
       <Button small variant="ghost" disabled={!bank} onClick={clear}>Clear</Button>
-    </form>
+    </SaveForm>
   );
 }
 

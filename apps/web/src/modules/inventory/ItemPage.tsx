@@ -1,6 +1,6 @@
 import { faImage, faPen, faPlus, faRotateLeft, faTrash, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { inventoryApi, type MovementBody } from "./api";
@@ -31,7 +31,8 @@ import { DraftGuardContext, useAdder } from "../../core/draftGuard";
 import { useDraft, useRemembered } from "../../core/useDraft";
 import { TableBox } from "../../core/ExportBlocks";
 import { SortTh } from "../../core/SortTh";
-import { Card, Cards, DataTable, DetailHeader, EmptyRow, Loading, Message, Panel, RowAction, Table, type Column } from "../../core/ui";
+import { isRefused } from "../../core/api";
+import { Card, Cards, DataTable, DetailHeader, EmptyRow, Loading, Message, Panel, RowAction, Stale, Table, type Column } from "../../core/ui";
 import { useSort, type SortAccessors } from "../../core/sort";
 
 const PART_COLUMNS: Column<BomLine>[] = [
@@ -120,7 +121,7 @@ export function ItemPage() {
   const canEdit = useMe().permissions.canManageInventory;
   const [price, setPrice] = usePrice();
   const lookups = useInventoryLookups();
-  const detail = useQuery({ queryKey: ["inventory-item", itemId, price], queryFn: () => inventoryApi.inventoryItem(itemId, price) });
+  const detail = useQuery({ queryKey: ["inventory-item", itemId, price], queryFn: () => inventoryApi.inventoryItem(itemId, price), placeholderData: keepPreviousData });
   const items = useQuery({ queryKey: ["inventory-items", price, {}], queryFn: () => inventoryApi.inventoryItems(price) });
   // the form that changes the item: it starts open when it has a draft, and closing it with the button asks first when something is written
   const editor = useAdder(`item-edit:${itemId}`);
@@ -133,7 +134,7 @@ export function ItemPage() {
   const picker = useRef<HTMLInputElement>(null);
   const byPlace = useSort(PLACES_SORT);
 
-  if (detail.isError) return <Message>Item not found.</Message>;
+  if (isRefused(detail.error)) return <Message>Item not found.</Message>;
   if (!detail.data || !lookups) return <Loading />;
   const { item, values, datasheets, stock, history, movements, bom } = detail.data;
   const placeKey = (p: StockPlace) => `${p.location}\u0000${p.spot}`;
@@ -184,6 +185,7 @@ export function ItemPage() {
           </div>
         )}
       </DetailHeader>
+      <Stale when={detail.isPlaceholderData} />
 
       {editor.adding && (
         <DraftGuardContext.Provider value={editor.report}>

@@ -1,10 +1,12 @@
 import { faGripVertical } from "@fortawesome/free-solid-svg-icons";
 import { Fragment, type ReactNode } from "react";
 import { useDragOrder } from "../useDragOrder";
+import { useFailedRead } from "../failedRead";
 import { useSort, type SortState, type SortValue } from "../sort";
 import { IconButton } from "../Button";
 import { TableBox } from "../ExportBlocks";
 import { SortTh } from "../SortTh";
+import { NotRead } from "./Message";
 import { Table } from "./Table";
 
 /** One column of a table. */
@@ -49,16 +51,21 @@ export function EmptyRow({ colSpan, children }: { colSpan: number; children: Rea
   );
 }
 
-/** The rows that are still loading: their shape, in the place they will have. */
+/** The rows that are still loading: their shape, in the place they will have; when they could not be read, it says so there. */
 function LoadingRow({ colSpan }: { colSpan: number }) {
+  const failed = useFailedRead();
   return (
     <tr data-export-skip="">
       <td colSpan={colSpan}>
-        <span className="skeleton" role="status" aria-label="Loading">
-          <span className="skeleton-line" />
-          <span className="skeleton-line" />
-          <span className="skeleton-line" />
-        </span>
+        {failed ? (
+          <NotRead failed={failed} />
+        ) : (
+          <span className="skeleton" role="status" aria-label="Loading">
+            <span className="skeleton-line" />
+            <span className="skeleton-line" />
+            <span className="skeleton-line" />
+          </span>
+        )}
       </td>
     </tr>
   );

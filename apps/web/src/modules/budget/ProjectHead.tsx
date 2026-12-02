@@ -67,7 +67,7 @@ export function ProjectHead({ project, canEdit, closed, onToggle, handle, adding
           <span>ACTUAL <strong>{money(project.subtotal.actual.outflowCents)}</strong></span>
         </span>
         {canEdit && !editing && toCopy.length > 0 && (
-          <Button small variant="ghost" icon={faCopy} title="Copies EXPECTED into ACTUAL, everything in one go, on the lines that are not bought yet" onClick={() => void copyToActual(toCopy)}>
+          <Button small variant="ghost" icon={faCopy} title="Copies EXPECTED into ACTUAL, everything in one go, on the lines that are not bought yet" onClick={() => copyToActual(toCopy)}>
             Copy to ACTUAL ({toCopy.length})
           </Button>
         )}
