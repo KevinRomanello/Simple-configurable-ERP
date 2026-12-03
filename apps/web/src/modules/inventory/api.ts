@@ -46,6 +46,10 @@ export interface TypeBody {
   categoryId?: number;
   /** The type it is a kind of; null makes it a type of its own. */
   parentId?: number | null;
+  /** The parameters of its parents it does not have. */
+  hiddenParams?: number[];
+  /** Where its items arrive (a code); null: the place of the nearest parent. */
+  defaultLocation?: string | null;
 }
 export interface ParamBody {
   name: string;
@@ -116,7 +120,7 @@ export const inventoryApi = {
   setCategoryFields: (categoryId: number, fields: ItemField[]) => put<void>(`/inventory/category-fields/${categoryId}`, { fields }),
   setUncategorizedFields: (fields: ItemField[]) => put<void>("/inventory/uncategorized-fields", { fields }),
   createUnit: (name: string) => post<{ id: number }>("/inventory/units", { name }),
-  renameUnit: (id: number, name: string) => patch<void>(`/inventory/units/${id}`, { name }),
+  updateUnit: (id: number, body: { name?: string; whole?: boolean }) => patch<void>(`/inventory/units/${id}`, body),
   deleteUnit: (id: number) => del(`/inventory/units/${id}`),
   /** One place, or one for each level named (all or none). */
   createLocation: (body: { room: string; shelf?: string; levels?: string[] }) => post<{ id: number; code: string; created: number }>("/inventory/locations", body),

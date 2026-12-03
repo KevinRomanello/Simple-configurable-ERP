@@ -138,6 +138,8 @@ Dopo la ristrutturazione l'utente l'ha trovata ancora prudente. Approvati con il
 
 **La stagione** è accanto al titolo delle pagine che ne dipendono, una sola per tutte ([stagioni-anni-fiscali-e-macchine.md](stagioni-anni-fiscali-e-macchine.md), §1); la striscia gialla solo dove conta.
 
+**Le caselle numeriche e la rotella** (3 dicembre 2026): una casella numerica con il fuoco non cambia valore quando si scorre la pagina con la rotella o il trackpad (il browser lo fa da solo, e capitava di cambiare un numero senza accorgersene); la regola è una sola, in `apps/web/src/main.tsx`, e vale per ogni casella.
+
 **Le linee fra le aree di una pagina** (chieste dall'utente lo stesso giorno: in CASH FLOW e altrove mancavano): una regola sola in `components.css`, per tutte le pagine. Una linea sottile (`--stroke-sub`, prima `--stroke-soft`, che in scuro quasi non si vedeva) sotto il titolo (o le schede), dopo le cifre e fra una sezione e l'altra, a metà dello spazio (32 px sopra e sotto; 24 sul telefono). Non c'è prima della prima sezione, perché c'è già quella del titolo, né attorno a un modulo aperto, che ha il suo fondo. Un filtro e la sua tabella stanno nello stesso blocco (`.stack.tight`): CASH REGISTER è stata sistemata così.
 
 **La riga di cui è aperto un pannello** si colora **tutta**, anche nelle colonne che riassumono (in CASH REGISTER PROGRESSIVO e CUMULATO restavano scure: il loro fondo vinceva); restano solo i colori che dicono qualcosa della cella (rosso, verde, arancione).

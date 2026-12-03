@@ -63,7 +63,8 @@ export function ReceiveForm({
     item: { ...emptyDraft(), name: line?.item ?? "", brand: line?.brand ?? "", model: line?.model ?? "", category: line?.category ?? "", areaId: lineArea ? String(lineArea.id) : "" },
     amount: line ? String(line.remainingMilli / 1000) : "",
     receivedOn: todayIso(),
-    location: lookups.locations[0]?.code ?? "",
+    // empty: the place of the type of the item (docs/inventario.md, §19), else the first one
+    location: "",
     spot: "",
     unitNet: "",
     vatRate: 22,
@@ -73,8 +74,10 @@ export function ReceiveForm({
   }));
   // what is written is kept while it is typed (docs/stile-interfaccia.md)
   const [form, setForm, saved] = useDraft<ReceiveDraft>(line ? `receive:line:${line.lineId}` : `receive:item:${presetItemId ?? "none"}`, initial);
-  const { mode, itemId, amount, receivedOn, location, spot, unitNet, vatRate, free, projectId, car } = form;
+  const { mode, itemId, amount, receivedOn, spot, unitNet, vatRate, free, projectId, car } = form;
   const draft = form.item;
+  const typeId = mode === "existing" ? items.find((i) => String(i.id) === itemId)?.typeId : Number(draft.typeId) || null;
+  const location = form.location || lookups.types.find((t) => t.id === typeId)?.place || lookups.locations[0]?.code || "";
   const set = fieldSetter(setForm);
   const setMode = set("mode");
   const setItemId = set("itemId");

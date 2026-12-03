@@ -13,6 +13,7 @@ import { area } from "../../db/schema/platform";
 import { loadInventory, partInput } from "./inventory.data";
 import type { ComponentsQuery, PriceQuery } from "./inventory.schema";
 import { assertCanManageInventory, makeProjectsOf, withMakeProject } from "./items.service";
+import { assertWhole } from "./movements.service";
 import { subtreeIds } from "./types.service";
 
 /** Whether going down the bills of materials from `from` reaches `target`. */
@@ -225,6 +226,7 @@ export async function addPart(componentId: number, input: { partId: number; quan
     const [part] = await tx.select().from(inventoryItem).where(eq(inventoryItem.id, input.partId));
     if (!part) throw notFound("Part");
     if (part.id === component.id) throw invalid("An item cannot be a part of itself");
+    await assertWhole(tx, part.unit, quantityMilli, `"${part.name}"`);
 
     const parts = (await tx.select().from(componentPart)).map(partInput);
     if (parts.some((p) => p.componentId === componentId && p.partId === part.id)) {
@@ -251,6 +253,10 @@ export async function updatePart(componentId: number, partId: number, input: { q
   }
   if (input.note !== undefined) changes.note = input.note;
   return runWrite(actor, async (tx) => {
+    if (changes.quantity !== undefined) {
+      const [part] = await tx.select().from(inventoryItem).where(eq(inventoryItem.id, partId));
+      if (part) await assertWhole(tx, part.unit, toScaled(changes.quantity, 3), `"${part.name}"`);
+    }
     const [updated] = await tx
       .update(componentPart)
       .set(changes)

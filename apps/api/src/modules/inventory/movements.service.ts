@@ -1,11 +1,11 @@
 import { buildNeeds, builtPricesE4, costContext, roundDiv, stockRows, takeFromShelf, type Take, type UnitPricesE4 } from "@erp/calc";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { contracts } from "../../core/contracts";
 import { conflict, invalid, notFound } from "../../core/errors";
 import { fromScaled, toScaled } from "../../core/money";
 import { runWrite, type Tx } from "../../core/tx";
-import { componentPart, inventoryItem, stockMovement } from "../../db/schema/inventory";
+import { componentPart, inventoryItem, stockMovement, unit } from "../../db/schema/inventory";
 import { listVatRates } from "../../platform/lookups/lookups.service";
 import { currentActive } from "../../platform/platform.public";
 import { assertCarExists } from "../../platform/seasons/seasons.service";
@@ -61,6 +61,13 @@ async function typedPrices(input: { unitNet?: string; vatRate?: number; free: bo
   return { net, gross, team: input.free ? 0 : gross };
 }
 
+/** A quantity of something counted in a unit of whole pieces must be whole: 1,02 pcs is refused, 1,5 m is fine. */
+export async function assertWhole(reader: Pick<Tx, "select">, unitName: string, quantityMilli: number, what: string) {
+  if (quantityMilli % 1000 === 0) return;
+  const [row] = await reader.select({ whole: unit.whole }).from(unit).where(sql`lower(${unit.name}) = lower(${unitName})`);
+  if (row?.whole) throw invalid(`${what} is counted in ${unitName}: write a whole number`);
+}
+
 /** The place and the quantity of an arrival, checked before anything is written: the quantity in thousandths. */
 export async function checkReceipt(input: { location: string; quantity: string }): Promise<number> {
   await assertLocation(input.location);
@@ -89,6 +96,7 @@ export async function receiveIn(
     if (!item) throw notFound("Item");
     if (priced.make) item = await takeMakeFromPurchase(tx, item, priced.make);
   }
+  await assertWhole(tx, item.unit, quantityMilli, `"${item.name}"`);
   const [movement] = await tx
     .insert(stockMovement)
     .values({
@@ -155,6 +163,7 @@ export async function addMovement(input: z.infer<typeof movementInput>) {
       if (quantityMilli <= 0) throw invalid("The quantity must be above zero");
       if (quantityMilli > here) throw conflict(`Only ${fromScaled(here, 3)} ${item.unit} of "${item.name}" are recorded at this place`);
     }
+    await assertWhole(tx, item.unit, input.kind === "adjustment" ? toScaled(input.counted!, 3) : quantityMilli, `"${item.name}"`);
 
     const [movement] = await tx
       .insert(stockMovement)
@@ -209,6 +218,7 @@ export async function build(input: z.infer<typeof buildInput>) {
     if (!made) throw notFound("Item");
     if (made.origin !== "made") throw invalid(`"${made.name}" is not made by the team: it has no parts to build it from`);
     if (links.length === 0) throw invalid(`"${made.name}" has no parts yet: add them before building it`);
+    await assertWhole(tx, made.unit, quantityMilli, `"${made.name}"`);
 
     const data = await loadInventory(tx);
     const names = new Map(data.items.map((i) => [i.id, i]));

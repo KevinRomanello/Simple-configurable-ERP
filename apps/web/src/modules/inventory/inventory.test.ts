@@ -19,7 +19,7 @@ describe("visibleFields", () => {
 
 const param = { typeId: 7, unit: null, prefixes: false, choices: [], filledIn: 0, inherited: false };
 const resistor: ItemType = {
-  id: 7, name: "Resistor", parentId: null, depth: 0, path: "Resistor", areaId: 3, hazards: false, categoryId: 2, category: "Asset", items: 0,
+  id: 7, name: "Resistor", parentId: null, depth: 0, path: "Resistor", areaId: 3, hazards: false, categoryId: 2, category: "Asset", items: 0, hiddenParams: [], defaultLocation: null, place: null,
   params: [
     { ...param, id: 1, name: "Resistance", kind: "number", unit: "Ω", prefixes: true, position: 1 },
     { ...param, id: 2, name: "Package", kind: "list", choices: ["0603", "0805"], position: 2 },

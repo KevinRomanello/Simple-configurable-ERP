@@ -13,6 +13,9 @@ import { DeleteButton } from "../../core/ListButtons";
 import { AddSection, DataTable, Field, FormPanel, Loading, Panel, RowAction, type Column } from "../../core/ui";
 import { useAction } from "../../core/useAction";
 import { colorColumn } from "../../platform/LabelSettings";
+import { useLabels } from "../../platform/labels";
+import { SearchSelect } from "../../core/SearchSelect";
+import { placeChoices } from "./places";
 import { fieldSetter, useDraft, useRemembered } from "../../core/useDraft";
 
 // The types of the inventory on the Settings page (admins and project managers): a type (Resistor),
@@ -23,6 +26,7 @@ const KINDS: { value: ParamKind; label: string }[] = [
   { value: "list", label: "List" },
   { value: "text", label: "Text" },
   { value: "yesno", label: "Yes / no" },
+  { value: "link", label: "Link" },
 ];
 
 const paramLabel = (p: TypeParam) => (p.unit ? `${p.name} (${p.unit})` : p.name);
@@ -60,6 +64,8 @@ export function ItemTypesPanel({ categories }: { categories: BudgetCategory[] })
   const [under, setUnder] = useRemembered<number | null>("item-types:under", null, (id) => (id === null ? null : `new-type:${id}`));
   /** Whether the types are drawn as a tree above the table. */
   const [tree, setTree] = useState(false);
+  const labels = useLabels();
+  const places = useQuery({ queryKey: ["locations"], queryFn: inventoryApi.locations }).data ?? [];
   if (!types.data || !areas.data) return <Panel title="Item types"><Loading /></Panel>;
   // the derived area has no items and nobody is assigned to it
   const allAreas = areas.data.filter((a) => !a.derived);
@@ -102,6 +108,15 @@ export function ItemTypesPanel({ categories }: { categories: BudgetCategory[] })
       key: "hazards",
       header: "ASKS FLAMMABLE, TOXIC, CARCINOGENIC",
       cell: (t) => <input type="checkbox" aria-label={`${t.name}: asks flammable, toxic, carcinogenic`} checked={t.hazards} onChange={(e) => act(() => inventoryApi.updateType(t.id, { hazards: e.target.checked }))} />,
+    },
+    {
+      key: "place",
+      header: "ARRIVES IN",
+      cell: (t) => (
+        <SearchSelect value={t.defaultLocation ?? ""} label={`Where the items of ${t.name} arrive`}
+          onChange={(code) => act(() => inventoryApi.updateType(t.id, { defaultLocation: code || null }))}
+          choices={[{ value: "", label: t.parentId !== null && t.place ? `As its parent (${places.find((p) => p.code === t.place)?.label ?? t.place})` : "(none)" }, ...placeChoices(labels, places)]} />
+      ),
     },
     { key: "params", header: "WHAT IS WRITTEN ABOUT IT", cell: (t) => (t.params.length ? t.params.map(paramLabel).join(" · ") : <span className="muted">nothing yet</span>) },
     { key: "items", header: "ITEMS", num: true, sort: (t) => t.items, cell: (t) => t.items || "" },
@@ -226,6 +241,13 @@ function ParamsPanel({ type, types }: { type: ItemType; types: ItemType[] }) {
   // the order is that of the type's own parameters; the ones of its parents come first and are changed on the parent
   const ownerName = (p: TypeParam) => types.find((t) => t.id === p.typeId)?.name ?? "a parent";
   const parentOnly = (p: TypeParam, what: ReactNode) => (p.inherited ? <span className="muted">{what}</span> : null);
+  // the ones of its parents it hides are listed too, to be had again: they are those of the parent the type does not have
+  const parent = types.find((t) => t.id === type.parentId);
+  const hidden = (parent?.params ?? []).filter((p) => type.hiddenParams.includes(p.id)).map((p) => ({ ...p, inherited: true }));
+  const rows = [...type.params, ...hidden];
+  const isHidden = (p: TypeParam) => type.hiddenParams.includes(p.id);
+  const setHidden = (p: TypeParam, hide: boolean) =>
+    act(() => inventoryApi.updateType(type.id, { hiddenParams: hide ? [...type.hiddenParams, p.id] : type.hiddenParams.filter((id) => id !== p.id) }));
   const remove = (p: TypeParam) => {
     const lost = p.filledIn > 0 ? ` What is written in it for ${p.filledIn} items goes with it (the History keeps it).` : "";
     if (window.confirm(`Delete "${p.name}" from ${type.name}?${lost}`)) void act(() => inventoryApi.deleteParam(p.id));
@@ -236,10 +258,17 @@ function ParamsPanel({ type, types }: { type: ItemType; types: ItemType[] }) {
       header: "PARAMETER",
       cell: (p) =>
         p.inherited ? (
-          <span>{p.name} <span className="muted">(from {ownerName(p)})</span></span>
+          <span className={isHidden(p) ? "muted" : undefined}>{p.name} <span className="muted">(from {ownerName(p)}{isHidden(p) ? ", not for this type" : ""})</span></span>
         ) : (
           <CommitInput wide value={p.name} label={`Name of ${p.name}`} onCommit={(name) => name !== "" && act(() => inventoryApi.updateParam(p.id, { name }))} />
         ),
+    },
+    {
+      key: "here",
+      header: "FOR THIS TYPE",
+      cell: (p) => p.inherited && (
+        <input type="checkbox" aria-label={`${type.name} has ${p.name}`} checked={!isHidden(p)} onChange={(e) => setHidden(p, !e.target.checked)} />
+      ),
     },
     {
       key: "kind",
@@ -271,8 +300,14 @@ function ParamsPanel({ type, types }: { type: ItemType; types: ItemType[] }) {
         Renaming is always possible. The kind changes only while nothing is written in it. Changing the unit does not convert what is
         written: 10 stays 10. A choice that items have can be renamed (they follow), not taken away.
       </>}>
-      {type.params.some((p) => p.inherited) && <p className="hint">The ones that come from a parent are changed on the parent: its sub-types follow.</p>}
-      <DataTable title={`Parameters of ${type.name}`} columns={columns} rows={type.params} rowKey={(p) => p.id} empty="Nothing yet: add the first parameter"
+      {rows.some((p) => p.inherited) && (
+        <p className="hint">
+          The ones that come from a parent are changed on the parent: its sub-types follow. Untick «For this type» and this type
+          and the ones under it do not have it (what is written stays, out of sight, and comes back with the tick). To have it here in another
+          way (a text instead of a number), untick it and add one with the same name.
+        </p>
+      )}
+      <DataTable title={`Parameters of ${type.name}`} columns={columns} rows={rows} rowKey={(p) => p.id} empty="Nothing yet: add the first parameter"
         reorder={{ label: (p) => p.name, movable: (p) => !p.inherited, onOrder: (order) => act(() => inventoryApi.orderParams(type.id, order)) }} />
       <AddSection label="Add parameter" draftKey={`new-param:${type.id}`} form={(close) => <NewParam typeId={type.id} onDone={close} />} />
     </Panel>

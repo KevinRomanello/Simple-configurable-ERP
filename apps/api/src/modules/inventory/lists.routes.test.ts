@@ -48,6 +48,35 @@ describe("units", () => {
   });
 });
 
+describe("whole pieces", () => {
+  const arrive = (itemId: number, quantity: string) =>
+    api.post("/api/inventory/receive", { itemId, quantity, receivedOn: "2026-10-01", location: "s1-r1", unitNet: "1", vatRate: 22 });
+
+  it("a quantity of something counted in pieces is whole; in metres it may be a part", async () => {
+    const screw = (await api.post("/api/inventory/items", { name: "Screw", unit: "pcs" })).body;
+    const cable = (await api.post("/api/inventory/items", { name: "Cable", unit: "m" })).body;
+    expect((await arrive(screw.id, "1.02")).status).toBe(400);
+    expect((await arrive(screw.id, "10")).status).toBe(201);
+    expect((await arrive(cable.id, "1.5")).status).toBe(201);
+    const move = (body: object) => api.post("/api/inventory/movements", { itemId: screw.id, occurredOn: "2026-10-02", location: "s1-r1", ...body });
+    expect((await move({ kind: "use", quantity: "0.5" })).status).toBe(400);
+    expect((await move({ kind: "adjustment", counted: "9.5" })).status).toBe(400);
+    expect((await move({ kind: "use", quantity: "2" })).status).toBe(201);
+  });
+
+  it("a unit counts whole pieces only when nothing counted in it has a part of one", async () => {
+    const metres = (await lists()).units.find((u: { name: string }) => u.name === "m");
+    expect(metres.whole).toBe(false);
+    expect((await lists()).units.find((u: { name: string }) => u.name === "pcs").whole).toBe(true);
+    const cable = (await api.post("/api/inventory/items", { name: "Cable", unit: "m" })).body;
+    await arrive(cable.id, "1.5");
+    expect((await api.patch(`/api/inventory/units/${metres.id}`, { whole: true })).status).toBe(409);
+    await arrive(cable.id, "0.5");
+    const kilos = (await lists()).units.find((u: { name: string }) => u.name === "kg");
+    expect((await api.patch(`/api/inventory/units/${kilos.id}`, { whole: true })).status).toBe(204);
+  });
+});
+
 describe("places", () => {
   it("a new place gets a code that never changes, even when it is renamed", async () => {
     const created = await api.post("/api/inventory/locations", { room: "Workshop", shelf: "Back shelf" });

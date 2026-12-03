@@ -10,7 +10,7 @@ import {
 } from "./inventory.schema";
 import { createItem, deleteItem, getImage, getItem, listItems, removeImage, setImage, updateItem } from "./items.service";
 import {
-  createLocation, createUnit, deleteLocation, deleteUnit, getCategoryFields, listLocations, listUnits, orderLocations, readLists, renameUnit,
+  createLocation, createUnit, deleteLocation, deleteUnit, getCategoryFields, listLocations, listUnits, orderLocations, readLists, updateUnit,
   setCategoryFields, setUncategorizedFields, updateLocation,
 } from "./lists.service";
 import { addMovement, build, receive, undoMovement } from "./movements.service";
@@ -148,7 +148,7 @@ export async function inventoryRoutes(app: FastifyInstance) {
   });
   app.post("/units", async (request, reply) => reply.code(201).send(await createUnit(z.object({ name: shortText(20) }).parse(request.body).name)));
   app.patch("/units/:id", async (request, reply) => {
-    await renameUnit(itemParam.parse(request.params).id, z.object({ name: shortText(20) }).parse(request.body).name);
+    await updateUnit(itemParam.parse(request.params).id, z.object({ name: shortText(20), whole: z.boolean() }).partial().parse(request.body));
     return reply.code(204).send();
   });
   app.delete("/units/:id", async (request, reply) => {

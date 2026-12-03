@@ -192,13 +192,13 @@ describe("what happens on the shelf", () => {
     const item = await itemWithStock("Screw", "10");
     const down = await move({ itemId: item.id, kind: "adjustment", counted: "7" });
     expect(down.body).toMatchObject({ kind: "adjustment", quantity: "-3.000" });
-    const up = await move({ itemId: item.id, kind: "adjustment", counted: "12.5" });
-    expect(up.body.quantity).toBe("5.500");
-    expect(await stockOf(item.id)).toEqual([["s1-r1", "", 12.5]]);
-    expect((await move({ itemId: item.id, kind: "adjustment", counted: "12.5" })).status).toBe(400); // nothing to correct
+    const up = await move({ itemId: item.id, kind: "adjustment", counted: "12" });
+    expect(up.body.quantity).toBe("5.000");
+    expect(await stockOf(item.id)).toEqual([["s1-r1", "", 12]]);
+    expect((await move({ itemId: item.id, kind: "adjustment", counted: "12" })).status).toBe(400); // nothing to correct
     expect((await move({ itemId: item.id, kind: "adjustment", counted: "5", location: "s1-r3" })).status).toBe(201); // found somewhere else
     expect((await move({ itemId: item.id, kind: "adjustment", counted: "0", location: "s1-r3" })).status).toBe(201);
-    expect(await stockOf(item.id)).toEqual([["s1-r1", "", 12.5]]);
+    expect(await stockOf(item.id)).toEqual([["s1-r1", "", 12]]);
   });
 
   it("disposes of goods", async () => {

@@ -162,8 +162,9 @@ async function restoreSettings() {
   await ownerPool.query(`insert into category_field (category_id, field) values ${fields.text}`, fields.params);
   const rates = values(d.vatRates.map((r) => [r]));
   await ownerPool.query(`insert into vat_rate (rate) values ${rates.text}`, rates.params);
-  const units = values(d.units.map((u) => [u]));
-  await ownerPool.query(`insert into unit (name) values ${units.text}`, units.params);
+  // the units of pieces take no decimals, as migration 0051 says
+  const units = values(d.units.map((u) => [u, ["pcs", "set", "box"].includes(u)]));
+  await ownerPool.query(`insert into unit (name, whole) values ${units.text}`, units.params);
   const places = values(d.locations.map((l, i) => [l.code, l.room, l.shelf, l.level, i + 1]));
   await ownerPool.query(`insert into location (code, room, shelf, level, position) values ${places.text}`, places.params);
   // the priorities and their colours, as migration 0046 writes them

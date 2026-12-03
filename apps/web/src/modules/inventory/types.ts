@@ -19,7 +19,7 @@ export interface CategoryFields {
   byCategory: Record<string, ItemField[]>;
 }
 /** What is written in a parameter of an item type: a number (with its unit), one of a list, a text, a yes or no. */
-export type ParamKind = "number" | "list" | "text" | "yesno";
+export type ParamKind = "number" | "list" | "text" | "yesno" | "link";
 export interface TypeParam {
   id: number;
   typeId: number;
@@ -55,7 +55,13 @@ export interface ItemType {
   categoryId: number | null;
   category: string | null;
   items: number;
+  /** What is written about its items: its parents' first (without the ones hidden along the way), then its own. */
   params: TypeParam[];
+  /** The parameters of its parents this type hides. */
+  hiddenParams: number[];
+  /** Its own place for arriving items, and the one that counts (its own or that of the nearest parent); codes of places. */
+  defaultLocation: string | null;
+  place: string | null;
 }
 /** What is written about an item, by parameter: a number as an exact decimal in its unit ("4700"), a text, yes or no. */
 export type ParamValues = Record<number, string | boolean>;
@@ -233,7 +239,8 @@ export interface InventoryLists {
   /** The fields of each category that has some, by category id (a category not there shows none). */
   categoryFields: Record<number, ItemField[]>;
   uncategorizedFields: ItemField[];
-  units: { id: number; name: string; usedBy: number }[];
+  /** `whole`: counted in whole pieces (no 1,02 pcs). */
+  units: { id: number; name: string; whole: boolean; usedBy: number }[];
   locations: { id: number; code: string; room: string; shelf: string; level: string; label: string; usedBy: number }[];
 }
 

@@ -41,8 +41,8 @@ Nella griglia del budget, la colonna **ARRIVAL DATE** del consuntivo (ACTUAL) **
 | Tabella | Contenuto | Note |
 | --- | --- | --- |
 | `inventory_item` | articolo: nome, **marca** e **modello** (insieme sono unici, senza maiuscole: §22), codice (unico se c'è), categoria, **area** (`area_id`, vuota = di tutte), **tipo** (`type_id`), unità, origine (`bought`/`made`), a cosa serve, codici di sicurezza, smaltimento, stoccaggio, manutenzione, tre segni `flammable` / `toxic` / `carcinogenic`, e solo per gli articoli fatti da noi da cosa parte «Make new»: `make_project_id`, `make_to`, `make_to_spot` (§21) | l'origine non si cambia dopo; mai due articoli con lo stesso nome (l'errore dice quale) |
-| `item_type` | un tipo: nome (unico, senza maiuscole), area (vuota = di tutte), `hazards` (se chiede infiammabile, tossico, cancerogeno) | §19 |
-| `item_type_param` | un parametro del tipo: nome (unico nel tipo), genere (`number`, `list`, `text`, `yesno`), unità e prefissi (solo i numeri), scelte (solo le liste), ordine | i vincoli sono nel database: unità e prefissi solo sui numeri, scelte solo sulle liste |
+| `item_type` | un tipo: nome (unico, senza maiuscole), area (vuota = di tutte), `hazards` (se chiede infiammabile, tossico, cancerogeno), `hidden_params` (i parametri dei padri che non ha), `default_location` (dove arrivano i suoi articoli) | §19, §23 |
+| `item_type_param` | un parametro del tipo: nome (unico nel tipo), genere (`number`, `list`, `text`, `yesno`, `link`), unità e prefissi (solo i numeri), scelte (solo le liste), ordine | i vincoli sono nel database: unità e prefissi solo sui numeri, scelte solo sulle liste |
 | `item_param_value` | ciò che è scritto in un parametro per un articolo: **una sola** delle colonne `number` (numerico esatto, nell'unità del parametro), `text`, `flag` | un valore per articolo e parametro; va via con l'articolo o con il parametro |
 | `item_datasheet` | una scheda dati: articolo, nome, dimensione, chi l'ha caricata e quando | solo i dati **sulla** scheda: è questa tabella che si legge per fare l'elenco (§15) |
 | `item_datasheet_file` | i byte del PDF, uno per scheda | letta **solo** quando qualcuno apre la scheda; **non** nello storico (come le immagini) |
@@ -395,3 +395,22 @@ Nel budget una voce ha **ITEM**, **BRAND** e **MODEL** ([come-funziona.md](come-
 - **Gli articoli che c'erano.** La migrazione `0038_inventory_item_brand_model.sql` mette a tutti **`TBD`** come marca e modello, perché li si cambi a mano (decisione del team, 23 novembre 2026). Un `TBD` non è «vuoto»: non lo riempie un arrivo, va cambiato dal modulo dell'articolo. Nel database di sviluppo erano 35 articoli; la modifica è nello storico come ogni altra.
 - **Fuori da questo lavoro:** il budget non cambia; i parametri dei tipi restano com'erano; l'import e le schede di riga non lo toccano.
 - **Prove:** 11 nell'API (`inventory.routes.test.ts`: il trio nel creare e nel cambiare, la distinta con l'etichetta intera, PENDING e Receive) e 1 nel motore (`pendingLines`), 2 nel sito (`inventory.test.ts`).
+
+## 23. Sotto-tipi con parametri a scelta, link, posto predefinito, pezzi interi (3 dicembre 2026)
+
+Chiesti dall'utente per comodità: certe cose stanno sotto un tipo che ha parametri diversi o che non hanno.
+
+- **Un sotto-tipo sceglie quali parametri dei padri ha.** In Settings › Inventory, nei parametri di un tipo, ogni parametro ereditato ha la spunta **«For this type»**: tolta, quel parametro non c'è più per questo tipo e per quelli sotto (non si chiede nel modulo, non è una colonna né un filtro dell'elenco, e il server rifiuta di scriverlo). Ciò che era scritto **resta, nascosto**, e torna con la spunta. Si tiene in `item_type.hidden_params`; tutto passa da una funzione sola, `paramsOfType` in `types.service.ts` (modulo, elenco, valori, filtri).
+- **Cambiare un parametro ereditato** (un numero che qui è un testo): si toglie la spunta e si aggiunge al sotto-tipo un parametro **con lo stesso nome**. Il nome è unico fra i parametri che un articolo ha davvero, quindi è libero solo dove quello del padre è nascosto; rimettere la spunta allora è rifiutato (409) finché i due nomi coincidono.
+- **Parametro di tipo Link**: un indirizzo `http://` o `https://` (altro è rifiutato). Nella pagina dell'articolo e nell'elenco è un pulsante col nome del sito che lo apre in una nuova scheda (`ParamValue.tsx`); si filtra per un pezzo del testo.
+- **Posto predefinito del tipo** («Arrives in» nella tabella dei tipi): quando arriva un articolo di quel tipo (dal budget o con Add goods) il luogo parte già scelto; si cambia solo se serve. Senza un posto suo, vale quello del padre più vicino che ne ha uno. Se il luogo si cancella, il tipo resta senza.
+- **Pezzi interi**: ogni unità ha **«Whole pieces»** (`unit.whole`); la migrazione `0051` la accende per pcs, set e box. Arrivi, usi, spostamenti, conteggi, produzioni e distinte di un articolo in quell'unità accettano solo numeri interi (`assertWhole` in `movements.service.ts`; 1,5 m di cavo resta possibile). La spunta non si accende finché qualcosa contato in quell'unità ha un pezzo a metà, nei movimenti o in una distinta.
+- **Le caselle numeriche non cambiano con la rotella o il trackpad** quando hanno il fuoco: una regola sola per tutto il sito, in `main.tsx`.
+
+## 24. Il Download per tipo (3 dicembre 2026)
+
+Nel pannello **Download** di INVENTORY, oltre alla tabella che si vede, ci sono:
+- un blocco **«By type: …»** per ogni tipo degli articoli che i filtri mostrano, e uno **«By type: No type»**: si spuntano quelli che servono, e in Excel ognuno è un foglio;
+- il formato **«Excel, every item by type»**, che **ignora i filtri**: un foglio per ogni tipo con articoli, con tutti gli articoli che ci sono.
+
+Ogni foglio ha nome, marca, modello, codice, area, **una colonna per ogni parametro del tipo** (quelli dei padri senza i nascosti, poi i suoi; i numeri come numeri, nell'unità scritta nell'intestazione; i link come indirizzi), giacenza, unità, prezzo (quello scelto nella pagina), valore e luoghi, con gli articoli in ordine di nome. Un articolo sta **solo nel foglio del suo tipo** (un op-amp è in «IC › Op-amp», non in «IC»); i tipi senza articoli non hanno un foglio. Il codice è `typeSheets.ts`, con la sua prova.

@@ -25,7 +25,7 @@ export const movementKindEnum = pgEnum("movement_kind", MOVEMENT_KINDS);
 export const itemOriginEnum = pgEnum("item_origin", ["bought", "made"]);
 
 /** What is written in a parameter of an item type: a number (with its unit), one of a list, a text, a yes or no. */
-export const PARAM_KINDS = ["number", "list", "text", "yesno"] as const;
+export const PARAM_KINDS = ["number", "list", "text", "yesno", "link"] as const;
 
 export const paramKindEnum = pgEnum("param_kind", PARAM_KINDS);
 
@@ -49,6 +49,8 @@ export const unit = pgTable(
   {
     id: id(),
     name: text().notNull(),
+    /** Counted in whole pieces: a quantity in it has no decimals (1,02 pcs is refused; 1,5 m of cable is fine). */
+    whole: boolean().notNull().default(false),
   },
   (t) => [uniqueIndex("unit_name_uq").on(sql`lower(${t.name})`)],
 );
@@ -153,6 +155,10 @@ export const itemType = pgTable(
      * have none until somebody chooses (their items keep the category they have).
      */
     categoryId: integer().references(() => category.id),
+    /** The parameters of its parents its items do not have (they are not asked for this type and the types under it). */
+    hiddenParams: integer().array().notNull().default(sql`'{}'::integer[]`),
+    /** Where its items go when they arrive, unless another place is chosen; null: the one of the nearest parent that has one. */
+    defaultLocation: text().references(() => location.code, { onDelete: "set null" }),
   },
   (t) => [
     uniqueIndex("item_type_name_uq").on(sql`coalesce(${t.parentId}, 0)`, sql`lower(${t.name})`),

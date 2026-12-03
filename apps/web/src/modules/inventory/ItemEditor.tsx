@@ -131,7 +131,8 @@ function ParamField({ param, id, value, error, onChange }: {
   const read = param.kind === "number" && text.trim() !== "" ? parseNumber(text, param) : null;
   return (
     <Field label={param.unit ? `${param.name} (${param.unit})` : param.name} htmlFor={id}>
-      <input id={id} className="input small" maxLength={param.kind === "number" ? 40 : 200} placeholder={param.kind === "number" && param.prefixes ? "4.7k, 100n…" : undefined}
+      <input id={id} className="input small" type={param.kind === "link" ? "url" : "text"} maxLength={param.kind === "number" ? 40 : 500}
+        placeholder={param.kind === "number" && param.prefixes ? "4.7k, 100n…" : param.kind === "link" ? "https://…" : undefined}
         value={text} onChange={(e) => onChange(e.target.value)} />
       {error ? <span className="hint error">{error}</span> : read !== null && <span className="hint">= {showNumber(read, param)}</span>}
     </Field>

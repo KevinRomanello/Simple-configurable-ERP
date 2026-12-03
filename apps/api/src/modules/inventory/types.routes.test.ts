@@ -115,6 +115,20 @@ describe("what is written about an item", () => {
   });
 });
 
+describe("a parameter that is a link", () => {
+  it("keeps a web address, refuses anything else, and filters by a piece of it", async () => {
+    const r = await resistor();
+    const sheet = (await api.post(`/api/inventory/types/${r.type.id}/params`, { name: "Datasheet", kind: "link" })).body.id;
+    const item = await makeItem({ name: "R 1k", typeId: r.type.id, params: [{ paramId: sheet, value: "https://example.test/r1k.pdf" }] });
+    expect((await api.get(`/api/inventory/items/${item.id}`)).body.values[sheet]).toBe("https://example.test/r1k.pdf");
+    for (const value of ["example.test/r.pdf", "javascript:alert(1)", "ftp://example.test/r.pdf"]) {
+      expect((await api.patch(`/api/inventory/items/${item.id}`, { params: [{ paramId: sheet, value }] })).status).toBe(400);
+    }
+    expect(await names(`p${sheet}=r1k`)).toEqual(["R 1k"]);
+    expect(await names(`p${sheet}=r2k`)).toEqual([]);
+  });
+});
+
 describe("filters of the list", () => {
   async function stock() {
     const r = await resistor();
@@ -284,7 +298,7 @@ describe("the category of a type", () => {
 });
 
 describe("types under types", () => {
-  type View = { id: number; name: string; depth: number; path: string; parentId: number | null; category: string | null; params: { id: number; name: string; inherited: boolean }[] };
+  type View = { id: number; name: string; depth: number; path: string; parentId: number | null; category: string | null; place: string | null; defaultLocation: string | null; params: { id: number; name: string; inherited: boolean }[] };
   const make = async (name: string, extra: object = {}) => {
     const reply = await api.post("/api/inventory/types", { name, categoryId: await categoryId(), ...extra });
     expect(reply.status, JSON.stringify(reply.body)).toBe(201);
@@ -399,6 +413,46 @@ describe("types under types", () => {
     const board = await make("Board");
     await addParam(board.id, { name: "Pins", kind: "text" });
     expect((await api.patch(`/api/inventory/types/${board.id}`, { parentId: ic.id })).status).toBe(409);
+  });
+
+  it("hides parameters of its parents: not asked, not listed, not filtered, kept out of sight until shown again", async () => {
+    const { ic, opamp, mcu, pkg, pins } = await ics();
+    const chip = await makeItem({ name: "LM358", typeId: opamp.id, params: [{ paramId: pins, value: "8" }, { paramId: pkg, value: "SOIC-8" }] });
+    expect((await api.patch(`/api/inventory/types/${opamp.id}`, { hiddenParams: [pins] })).status).toBe(200);
+    expect((await view("Op-amp")).params.map((p) => p.name)).toEqual(["Package", "Gain bandwidth"]);
+    expect((await view("Microcontroller")).params.map((p) => p.name)).toEqual(["Package", "Pins", "Flash"]);
+    expect((await api.get(`/api/inventory/items/${chip.id}`)).body.values).toEqual({ [pkg]: "SOIC-8" });
+    expect((await api.patch(`/api/inventory/items/${chip.id}`, { params: [{ paramId: pins, value: "14" }] })).status).toBe(400);
+    expect(await names(`p${pins}min=1`)).toEqual([]);
+    // shown again, what was written comes back
+    await api.patch(`/api/inventory/types/${opamp.id}`, { hiddenParams: [] });
+    expect((await api.get(`/api/inventory/items/${chip.id}`)).body.values).toEqual({ [pkg]: "SOIC-8", [pins]: "8" });
+    // only a parameter of a parent can be hidden
+    for (const hidden of [[pkg + 1000], [(await view("Op-amp")).params.find((p) => p.name === "Gain bandwidth")!.id]]) expect((await api.patch(`/api/inventory/types/${opamp.id}`, { hiddenParams: hidden })).status).toBe(400);
+    expect((await api.patch(`/api/inventory/types/${ic.id}`, { hiddenParams: [pins] })).status).toBe(400);
+    void mcu;
+  });
+
+  it("changes an inherited parameter by hiding it and having its own with the same name, of another kind", async () => {
+    const { opamp, mcu, pins } = await ics();
+    expect((await api.post(`/api/inventory/types/${opamp.id}/params`, { name: "Pins", kind: "text" })).status).toBe(409);
+    await api.patch(`/api/inventory/types/${opamp.id}`, { hiddenParams: [pins] });
+    const own = await addParam(opamp.id, { name: "Pins", kind: "text" });
+    expect((await view("Op-amp")).params.map((p) => [p.name, p.inherited])).toEqual([["Package", true], ["Gain bandwidth", false], ["Pins", false]]);
+    const chip = await makeItem({ name: "LM358", typeId: opamp.id, params: [{ paramId: own, value: "8 (DIP)" }] });
+    expect((await api.get(`/api/inventory/items/${chip.id}`)).body.values).toEqual({ [own]: "8 (DIP)" });
+    // the parent's comes back only if the name is free again
+    expect((await api.patch(`/api/inventory/types/${opamp.id}`, { hiddenParams: [] })).status).toBe(409);
+    expect((await view("Microcontroller")).params.map((p) => p.name)).toContain("Pins");
+    void mcu;
+  });
+
+  it("gives its items a place to arrive in: its own, or that of the nearest parent", async () => {
+    const { ic, opamp } = await ics();
+    const place = (await api.get("/api/inventory/locations")).body[0].code as string;
+    expect((await api.patch(`/api/inventory/types/${ic.id}`, { defaultLocation: place })).status).toBe(200);
+    expect([(await view("IC")).place, (await view("Op-amp")).place, (await view("Op-amp")).defaultLocation]).toEqual([place, place, null]);
+    expect((await api.patch(`/api/inventory/types/${opamp.id}`, { defaultLocation: "nowhere" })).status).toBe(400);
   });
 
   it("is deleted only when nothing is under it and no item is of it", async () => {

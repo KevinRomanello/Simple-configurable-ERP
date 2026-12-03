@@ -17,9 +17,15 @@ import { Card, Cards, DataTable, Field, MoneyCard, PageHeader, Panel, type Colum
 import { useMe } from "../../platform/auth";
 import { money, moneyE4, quantity } from "../../core/format";
 import { HAZARDS, useInventoryLookups } from "./inventory";
-import { parseNumber, showValue, sortValue } from "./params";
+import { parseNumber, sortValue } from "./params";
+import { ParamValue } from "./ParamValue";
 import { usePrice } from "./price";
 import { SCREEN, useMaxWidth } from "../../core/screen";
+import { useExportBlock, useProvideExportFormats } from "../../core/ExportBlocks";
+import { fileBase, saveFile } from "../../core/export/files";
+import { todayIso } from "../../core/today";
+import { typeSheets } from "./typeSheets";
+import type { Collected } from "../../core/export/types";
 
 const PICTURE: Column<ItemRow> = { key: "picture", header: "", mobile: "hidden", cell: (r) => <ItemThumb id={r.id} hasImage={r.hasImage} name={r.name} /> };
 // on a phone the picture is next to the name, at the top of the card
@@ -89,7 +95,7 @@ const paramColumn = (param: TypeParam): Column<ItemRow> => ({
   header: param.name.toUpperCase(),
   num: param.kind === "number",
   sort: (r) => sortValue(param, r.values),
-  cell: (r) => (r.values[param.id] === undefined ? none : showValue(param, r.values[param.id])),
+  cell: (r) => (r.values[param.id] === undefined ? none : <ParamValue param={param} value={r.values[param.id]} />),
 });
 
 /**
@@ -142,6 +148,18 @@ export function InventoryPage() {
 
   const rows = items.data ?? [];
   const value = rows.reduce((sum, r) => sum + (r.valueCents ?? 0), 0);
+  const sheets = typeSheets(rows, lookups?.types ?? [], areas);
+  // the Download offers every type of what the filters show, one sheet each, and every item there is, whatever the filters
+  useProvideExportFormats([
+    {
+      id: "xlsx-every-type",
+      label: "Excel, every item by type",
+      run: async () => {
+        const blob = await (await import("../../core/export/xlsx")).makeXlsx("INVENTORY", typeSheets(everything.data ?? [], lookups?.types ?? [], areas));
+        saveFile(blob, `${fileBase("INVENTORY by type", todayIso())}.xlsx`);
+      },
+    },
+  ]);
 
   return (
     <>
@@ -225,6 +243,7 @@ export function InventoryPage() {
           )}
         </div>
 
+        {sheets.map((sheet) => <TypeSheet key={sheet.title} title={sheet.title} sheet={sheet.collected} />)}
         <DataTable title="Inventory" columns={columnsFor(type, areas, lookups?.types ?? [])} rows={items.data} rowKey={(r) => r.id} empty="Nothing here yet" />
       </Panel>
     </>
@@ -286,4 +305,10 @@ function ParamFilter({ param, params, errors, onChange }: {
       )}
     </Field>
   );
+}
+
+/** A type of what the list shows, as a block of the Download: a sheet of its own in the Excel file. */
+function TypeSheet({ title, sheet }: { title: string; sheet: Collected }) {
+  useExportBlock({ title: `By type: ${title}`, kind: "table", element: () => null, collect: () => sheet });
+  return null;
 }

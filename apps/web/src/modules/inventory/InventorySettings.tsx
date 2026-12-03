@@ -80,12 +80,17 @@ function CategoriesWithFields({ categories, lists }: { categories: SettingsView[
 function UnitsPanel({ units }: { units: InventoryLists["units"] }) {
   const act = useAction();
   const columns: Column<InventoryLists["units"][number]>[] = [
-    { key: "name", header: "UNIT", sort: (u) => u.name, cell: (u) => <CommitInput value={u.name} label={`Name of ${u.name}`} onCommit={(name) => name !== "" && act(() => inventoryApi.renameUnit(u.id, name))} /> },
+    { key: "name", header: "UNIT", sort: (u) => u.name, cell: (u) => <CommitInput value={u.name} label={`Name of ${u.name}`} onCommit={(name) => name !== "" && act(() => inventoryApi.updateUnit(u.id, { name }))} /> },
+    {
+      key: "whole",
+      header: "WHOLE PIECES",
+      cell: (u) => <input type="checkbox" aria-label={`${u.name} is counted in whole pieces`} checked={u.whole} onChange={(e) => act(() => inventoryApi.updateUnit(u.id, { whole: e.target.checked }))} />,
+    },
     usedBy(),
     { key: "delete", header: "", num: true, cell: (u) => <DeleteButton label={u.name} usedBy={u.usedBy} onDelete={() => act(() => inventoryApi.deleteUnit(u.id))} /> },
   ];
   return (
-    <Panel title="Units" help={<>How an item is counted. Renaming a unit renames it on every item counted in it.</>}>
+    <Panel title="Units" help={<>How an item is counted. Renaming a unit renames it on every item counted in it. <strong>Whole pieces</strong>: what is counted in it is never a part of one (1,02 pcs is refused, 1,5 m of cable is fine); it cannot be ticked while something counted in it has a part of one.</>}>
       <DataTable title="Units" columns={columns} rows={units} rowKey={(u) => u.id} empty="No units" />
       <QuickAdd id="new-unit" noun="unit" label="Name" onAdd={(name) => act(() => inventoryApi.createUnit(name))} />
     </Panel>

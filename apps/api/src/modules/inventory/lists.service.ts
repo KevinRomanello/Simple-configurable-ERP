@@ -91,7 +91,7 @@ export async function readLists() {
     /** The fields of each category that has some, by category id; a category not there shows none. */
     categoryFields: Object.fromEntries(categoryIds.map((id) => [id, fieldsOf(id)])) as Record<number, ItemField[]>,
     uncategorizedFields: fieldsOf(null),
-    units: units.map((u) => ({ id: u.id, name: u.name, usedBy: unitsUsed.get(u.name) ?? 0 })),
+    units: units.map((u) => ({ id: u.id, name: u.name, whole: u.whole, usedBy: unitsUsed.get(u.name) ?? 0 })),
     locations: locations.map((l) => ({ id: l.id, code: l.code, room: l.room, shelf: l.shelf, level: l.level, label: placeLabel(l), usedBy: placesUsed.get(l.code) ?? 0 })),
   };
 }
@@ -139,16 +139,29 @@ export async function createUnit(name: string) {
   });
 }
 
-/** Renames a unit; the items counted in it follow. */
-export async function renameUnit(unitId: number, name: string) {
+/**
+ * Renames a unit (the items counted in it follow) or says whether it counts whole pieces. It cannot start to while something counted
+ * in it has a part of a piece on the shelf, in its movements or in a list of parts: that would be refused afterwards.
+ */
+export async function updateUnit(unitId: number, input: { name?: string; whole?: boolean }) {
   const actor = await assertCanManageInventory();
   await runWrite(actor, async (tx) => {
     const [target] = await tx.select().from(unit).where(eq(unit.id, unitId)).for("update");
     if (!target) throw notFound("Unit");
+    const name = input.name ?? target.name;
     const [twin] = await tx.select().from(unit).where(sameName(name));
     if (twin && twin.id !== unitId) throw conflict(`"${twin.name}" is already in the list`);
-    await tx.update(unit).set({ name }).where(eq(unit.id, unitId));
-    await tx.update(inventoryItem).set({ unit: name }).where(eq(inventoryItem.unit, target.name));
+    if (input.whole && !target.whole) {
+      const [split] = await tx.execute<{ name: string }>(sql`
+        select i.name from inventory_item i
+        where i.unit = ${target.name}
+          and (exists (select 1 from stock_movement m where m.item_id = i.id and m.quantity <> trunc(m.quantity))
+            or exists (select 1 from component_part p where p.part_id = i.id and p.quantity <> trunc(p.quantity)))
+        limit 1`).then((r) => r.rows);
+      if (split) throw conflict(`"${split.name}" has parts of a ${target.name}: it cannot count only whole ones`);
+    }
+    await tx.update(unit).set({ name, whole: input.whole ?? target.whole }).where(eq(unit.id, unitId));
+    if (name !== target.name) await tx.update(inventoryItem).set({ unit: name }).where(eq(inventoryItem.unit, target.name));
   });
 }
 

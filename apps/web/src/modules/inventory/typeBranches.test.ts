@@ -3,7 +3,7 @@ import type { ItemType } from "./types";
 import { buildTree, canMove, typeLevels, withDescendants } from "./typeBranches";
 
 const type = (id: number, name: string, parentId: number | null): ItemType => ({
-  id, name, parentId, depth: 0, path: name, areaId: null, hazards: true, categoryId: 1, category: "Components", items: 0, params: [],
+  id, name, parentId, depth: 0, path: name, areaId: null, hazards: true, categoryId: 1, category: "Components", items: 0, params: [], hiddenParams: [], defaultLocation: null, place: null,
 });
 
 // IC > Op-amp, Microcontroller > ARM; and Resistor on its own (the list is in the order of the tree)

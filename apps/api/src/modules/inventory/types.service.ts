@@ -2,7 +2,7 @@ import { and, asc, count, eq, inArray, max, sql } from "drizzle-orm";
 import { conflict, forbidden, invalid, notFound } from "../../core/errors";
 import { runWrite, type Tx } from "../../core/tx";
 import { db } from "../../db/client";
-import { inventoryItem, itemParamValue, itemType, itemTypeParam } from "../../db/schema/inventory";
+import { inventoryItem, itemParamValue, itemType, itemTypeParam, location } from "../../db/schema/inventory";
 import { area, category } from "../../db/schema/platform";
 import { canManageInventory, getCurrentUser } from "../../platform/auth/auth.service";
 import { paramNumber, type CreateParamInput, type ParamFilter, type UpdateParamInput } from "./inventory.schema";
@@ -39,6 +39,16 @@ function chainOf(types: Map<number, TypeRow>, typeId: number): TypeRow[] {
   return chain;
 }
 
+/** The parameters an item of a type has: those of the type and of its parents, but the ones a type of the line hides; in the order of the tree. */
+function paramsOfType(types: Map<number, TypeRow>, params: Param[], typeId: number): Param[] {
+  const chain = chainOf(types, typeId);
+  const hidden = new Set(chain.flatMap((t) => t.hiddenParams));
+  return chain.flatMap((t) => params.filter((p) => p.typeId === t.id && !hidden.has(p.id)));
+}
+
+/** Where the items of a type go when they arrive: its own place, or that of the nearest parent that has one. */
+const placeOfType = (types: Map<number, TypeRow>, typeId: number) => chainOf(types, typeId).reverse().find((t) => t.defaultLocation !== null)?.defaultLocation ?? null;
+
 /** The type and every type under it, at any depth. */
 export function subtreeOf(types: Map<number, Pick<TypeRow, "id" | "parentId">>, typeId: number): number[] {
   const found = [typeId];
@@ -70,10 +80,16 @@ export interface TypeView {
   /** How many items are of this type. */
   items: number;
   /**
-   * What is written about its items, in the order of the tree: the parameters of its parents first, then its own. Each says
-   * how many items have something written in it, and whether it comes from a parent (`inherited`; `typeId` is where it is).
+   * What is written about its items, in the order of the tree: the parameters of its parents first, then its own, without the ones
+   * hidden along the way. Each says how many items have something written in it, and whether it comes from a parent (`inherited`;
+   * `typeId` is where it is).
    */
   params: (Param & { filledIn: number; inherited: boolean })[];
+  /** The parameters of its parents this type hides (`hiddenParams`, its own choice; a parent may hide more). */
+  hiddenParams: number[];
+  /** Its own place for arriving items (`defaultLocation`), and the one that counts: its own or that of the nearest parent. */
+  defaultLocation: string | null;
+  place: string | null;
 }
 
 /** Every type with its parameters, in the order of the tree: a type, then the types under it (GET /api/inventory/types: everybody may read them). */
@@ -93,14 +109,13 @@ export async function listTypes(): Promise<TypeView[]> {
   const view = (t: TypeRow): TypeView => {
     const chain = chainOf(byId, t.id);
     return {
+      place: placeOfType(byId, t.id),
       ...t,
       depth: chain.length - 1,
       path: chain.map((c) => c.name).join(" › "),
       category: t.categoryId === null ? null : (categoryName.get(t.categoryId) ?? null),
       items: itemsOf.get(t.id) ?? 0,
-      params: chain.flatMap((c) =>
-        params.filter((p) => p.typeId === c.id).map((p) => ({ ...p, filledIn: filled.get(p.id) ?? 0, inherited: c.id !== t.id })),
-      ),
+      params: paramsOfType(byId, params, t.id).map((p) => ({ ...p, filledIn: filled.get(p.id) ?? 0, inherited: p.typeId !== t.id })),
     };
   };
   // a type, then the types under it, each level by name
@@ -150,24 +165,34 @@ async function refuseTwinType(tx: Tx, name: string, parentId: number | null, exc
 }
 
 /**
- * A type and its sub-types must not write the same parameter twice: along every line from a root down, the names are unique.
- * `parentOf` says where a type would be (when one is moved).
+ * The parameters an item has are named once: for the type `rootOfCheck` and every type under it, as they would be (`types`, `params`).
+ * A parameter hidden by a sub-type frees its name there: the sub-type can have its own, of another kind (a number above, a text here).
  */
-function refuseTwinParamsAlong(types: Map<number, TypeRow>, params: Param[], rootOfCheck: number, parentOf: (id: number) => number | null) {
+function refuseTwinParams(types: Map<number, TypeRow>, params: Param[], rootOfCheck: number) {
   for (const id of subtreeOf(types, rootOfCheck)) {
     const names = new Map<string, string>();
-    for (let t: number | null = id; t !== null; t = parentOf(t)) {
-      for (const p of params.filter((x) => x.typeId === t)) {
-        const key = p.name.toLowerCase();
-        if (names.has(key)) throw conflict(`"${names.get(key)}" would be written twice for "${types.get(id)!.name}"`);
-        names.set(key, p.name);
-      }
+    for (const p of paramsOfType(types, params, id)) {
+      const key = p.name.toLowerCase();
+      if (names.has(key)) throw conflict(`"${names.get(key)}" would be written twice for "${types.get(id)!.name}"`);
+      names.set(key, p.name);
     }
   }
 }
 
+/** The parameters a type may hide: those of its parents. */
+function checkHidden(types: Map<number, TypeRow>, params: Param[], typeId: number, hidden: number[]) {
+  const above = new Set(chainOf(types, typeId).slice(0, -1).map((t) => t.id));
+  const wrong = hidden.find((id) => !params.some((p) => p.id === id && above.has(p.typeId)));
+  if (wrong !== undefined) throw invalid(`Parameter ${wrong} is not one of a parent of this type: only those can be hidden`);
+}
+
+/** Refuses a place that does not exist. */
+async function checkPlace(reader: Reader, code: string | null | undefined) {
+  if (code != null && (await reader.select({ code: location.code }).from(location).where(eq(location.code, code))).length === 0) throw invalid(`Unknown place ${code}`);
+}
+
 /** A new type: a type of its own, or a kind of the `parentId` one, which gives it its category when none is given. */
-export async function createType(input: { name: string; areaId: number | null; hazards: boolean; categoryId?: number; parentId?: number | null }) {
+export async function createType(input: { name: string; areaId: number | null; hazards: boolean; categoryId?: number; parentId?: number | null; defaultLocation?: string | null }) {
   const actor = await asManager();
   return runWrite(actor, async (tx) => {
     const parent = input.parentId == null ? null : (await typeRows(tx)).get(input.parentId);
@@ -176,6 +201,7 @@ export async function createType(input: { name: string; areaId: number | null; h
     if (categoryId === undefined) throw invalid("A type needs a category of the budget");
     await checkAreaAndType(tx, input);
     await checkCategoryId(tx, categoryId);
+    await checkPlace(tx, input.defaultLocation);
     await refuseTwinType(tx, input.name, parent?.id ?? null);
     const { parentId: _ignored, ...columns } = input;
     const [created] = await tx.insert(itemType).values({ ...columns, categoryId, parentId: parent?.id ?? null }).returning();
@@ -183,22 +209,30 @@ export async function createType(input: { name: string; areaId: number | null; h
   });
 }
 
-export async function updateType(typeId: number, input: { name?: string; areaId?: number | null; hazards?: boolean; categoryId?: number; parentId?: number | null }) {
+export async function updateType(
+  typeId: number,
+  input: { name?: string; areaId?: number | null; hazards?: boolean; categoryId?: number; parentId?: number | null; hiddenParams?: number[]; defaultLocation?: string | null },
+) {
   const actor = await asManager();
   return runWrite(actor, async (tx) => {
     const [target] = await tx.select().from(itemType).where(eq(itemType.id, typeId)).for("update");
     if (!target) throw notFound("Type");
     await checkAreaAndType(tx, input);
     await checkCategoryId(tx, input.categoryId);
+    await checkPlace(tx, input.defaultLocation);
     const parentId = input.parentId === undefined ? target.parentId : input.parentId;
     if (input.name !== undefined || parentId !== target.parentId) await refuseTwinType(tx, input.name ?? target.name, parentId, typeId);
-    if (parentId !== target.parentId) {
+    if (parentId !== target.parentId || input.hiddenParams !== undefined) {
       // the tree is locked while a type is moved: two moves at once could make a loop
       const types = await typeRows(tx);
       if (parentId !== null && !types.has(parentId)) throw invalid(`Unknown type ${parentId}`);
       if (parentId !== null && subtreeOf(types, typeId).includes(parentId)) throw invalid("A type cannot go under itself or under one of its own sub-types");
+      // as the type would be: under its new parent, hiding what it is told (a moved type keeps only what its new parents have)
+      const hiddenParams = input.hiddenParams ?? target.hiddenParams;
+      types.set(typeId, { ...target, parentId, hiddenParams });
       const params = await tx.select().from(itemTypeParam);
-      refuseTwinParamsAlong(types, params, typeId, (id) => (id === typeId ? parentId : (types.get(id)?.parentId ?? null)));
+      if (input.hiddenParams !== undefined) checkHidden(types, params, typeId, input.hiddenParams);
+      refuseTwinParams(types, params, typeId);
     }
     if (Object.keys(input).length === 0) return target;
     const [updated] = await tx.update(itemType).set(input).where(eq(itemType.id, typeId)).returning();
@@ -234,13 +268,11 @@ function checkShape(kind: Kind, unit: string | null, prefixes: boolean, choices:
   if (new Set(choices.map((c) => c.toLowerCase())).size !== choices.length) throw invalid("The same choice is written twice");
 }
 
-/** The same name cannot be written twice along a line of the tree: not by the type, a parent or a sub-type of it. */
-async function refuseTwinParam(tx: Tx, typeId: number, name: string, exceptId?: number) {
+/** The names of what an item of each type has stay one each, with this parameter added or renamed. */
+async function refuseTwinParam(tx: Tx, typeId: number, param: Pick<Param, "id" | "name">) {
   const types = await typeRows(tx);
-  const near = new Set([...chainOf(types, typeId).map((t) => t.id), ...subtreeOf(types, typeId)]);
-  const twins = await tx.select().from(itemTypeParam).where(and(inArray(itemTypeParam.typeId, [...near]), sql`lower(${itemTypeParam.name}) = lower(${name})`));
-  const twin = twins.find((p) => p.id !== exceptId);
-  if (twin) throw conflict(twin.typeId === typeId ? `The type already has "${twin.name}"` : `"${twin.name}" is already written by "${types.get(twin.typeId)?.name}", above or under this type`);
+  const params = (await tx.select().from(itemTypeParam)).filter((p) => p.id !== param.id);
+  refuseTwinParams(types, [...params, { ...param, typeId } as Param], typeId);
 }
 
 const filledIn = async (tx: Tx, paramId: number, where = sql`true`) =>
@@ -254,7 +286,7 @@ export async function addParam(typeId: number, input: CreateParamInput) {
     const [type] = await tx.select().from(itemType).where(eq(itemType.id, typeId)).for("update");
     if (!type) throw notFound("Type");
     checkShape(input.kind, input.unit, input.prefixes, input.choices);
-    await refuseTwinParam(tx, typeId, input.name);
+    await refuseTwinParam(tx, typeId, { id: -1, name: input.name });
     const [last] = await tx.select({ position: max(itemTypeParam.position) }).from(itemTypeParam).where(eq(itemTypeParam.typeId, typeId));
     const [created] = await tx.insert(itemTypeParam).values({ ...input, typeId, position: (last?.position ?? 0) + 1 }).returning();
     return created!;
@@ -281,7 +313,7 @@ export async function updateParam(paramId: number, input: UpdateParamInput) {
     const prefixes = input.prefixes ?? (kindChanged ? false : target.prefixes);
     const choices = input.choices === undefined ? (kindChanged ? [] : target.choices) : input.choices.map((c) => c.name);
     checkShape(kind, unit, prefixes, choices);
-    if (input.name !== undefined) await refuseTwinParam(tx, target.typeId, input.name, paramId);
+    if (input.name !== undefined) await refuseTwinParam(tx, target.typeId, { id: paramId, name: input.name });
     if (input.choices !== undefined) await changeChoices(tx, target, input.choices);
     const [updated] = await tx
       .update(itemTypeParam)
@@ -364,6 +396,7 @@ function stored(param: Param, value: string | boolean): Stored {
     if (!paramNumber.safeParse(value).success) throw invalid(`${param.name}: "${value}" is not a number`);
     return { ...none, number: canonicalNumber(value) };
   }
+  if (param.kind === "link" && !/^https?:\/\/[^\s/]+\S*$/i.test(value)) throw invalid(`${param.name}: "${value}" is not a web address (http:// or https://)`);
   if (param.kind === "list" && !param.choices.includes(value)) {
     throw invalid(`${param.name}: "${value}" is not one of its choices (${param.choices.join(", ")})`);
   }
@@ -378,9 +411,10 @@ function stored(param: Param, value: string | boolean): Stored {
 export async function writeValues(tx: Tx, itemId: number, typeId: number | null, values: { paramId: number; value: string | boolean | null }[]) {
   if (values.length === 0) return;
   if (typeId === null) throw invalid("An item without a type has no parameters");
-  // the parameters of the type and of its parents; shared lock: a parameter cannot be deleted or changed while it is being written
-  const chain = chainOf(await typeRows(tx), typeId).map((t) => t.id);
-  const params = await tx.select().from(itemTypeParam).where(inArray(itemTypeParam.typeId, chain)).for("share");
+  // the parameters of the type and of its parents (not the hidden ones); shared lock: a parameter cannot be deleted or changed while it is being written
+  const types = await typeRows(tx);
+  const chain = chainOf(types, typeId).map((t) => t.id);
+  const params = paramsOfType(types, await tx.select().from(itemTypeParam).where(inArray(itemTypeParam.typeId, chain)).for("share"), typeId);
   const before = await tx.select().from(itemParamValue).where(eq(itemParamValue.itemId, itemId));
   for (const { paramId, value } of values) {
     const param = params.find((p) => p.id === paramId);
@@ -398,23 +432,22 @@ export async function writeValues(tx: Tx, itemId: number, typeId: number | null,
   }
 }
 
-/** What is written about each item for the parameters of its type and of its parents (the values kept from a type it had before are left out). */
+/** What is written about each item for the parameters of its type and of its parents (the values kept from a type it had before, or of a parameter it hides, are left out). */
 export async function valuesByItem(reader: Reader = db, itemId?: number): Promise<Map<number, ParamValues>> {
   const rows = await reader
     .select({
-      itemId: itemParamValue.itemId, paramId: itemParamValue.paramId, owner: itemTypeParam.typeId, itemType: inventoryItem.typeId,
+      itemId: itemParamValue.itemId, paramId: itemParamValue.paramId, itemType: inventoryItem.typeId,
       number: itemParamValue.number, text: itemParamValue.text, flag: itemParamValue.flag,
     })
     .from(itemParamValue)
-    .innerJoin(itemTypeParam, eq(itemTypeParam.id, itemParamValue.paramId))
     .innerJoin(inventoryItem, eq(inventoryItem.id, itemParamValue.itemId))
     .where(itemId === undefined ? undefined : eq(itemParamValue.itemId, itemId));
-  const types = await typeRows(reader);
-  const chains = new Map<number, Set<number>>();
-  const chainIds = (typeId: number) => chains.get(typeId) ?? chains.set(typeId, new Set(chainOf(types, typeId).map((t) => t.id))).get(typeId)!;
+  const [types, params] = await Promise.all([typeRows(reader), reader.select().from(itemTypeParam)]);
+  const ofType = new Map<number, Set<number>>();
+  const paramIds = (typeId: number) => ofType.get(typeId) ?? ofType.set(typeId, new Set(paramsOfType(types, params, typeId).map((p) => p.id))).get(typeId)!;
   const byItem = new Map<number, ParamValues>();
   for (const r of rows) {
-    if (r.itemType === null || !chainIds(r.itemType).has(r.owner)) continue;
+    if (r.itemType === null || !paramIds(r.itemType).has(r.paramId)) continue;
     const values = byItem.get(r.itemId) ?? {};
     values[r.paramId] = r.number ?? r.text ?? r.flag ?? false;
     byItem.set(r.itemId, values);
@@ -431,13 +464,14 @@ const likeText = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}
  */
 export async function itemsMatching(filters: ParamFilter[]): Promise<Set<number> | null> {
   if (filters.length === 0) return null;
-  const params = await db.select().from(itemTypeParam).where(inArray(itemTypeParam.id, filters.map((f) => f.paramId)));
-  const types = await typeRows(db);
+  const [params, types] = await Promise.all([db.select().from(itemTypeParam), typeRows(db)]);
   const found: Set<number>[] = [];
   for (const filter of filters) {
     const param = params.find((p) => p.id === filter.paramId);
     if (!param) throw invalid(`Unknown parameter ${filter.paramId}`);
-    found.push(new Set(await matchingOne(param, filter, subtreeOf(types, param.typeId))));
+    // the items of the types that have it: its type and the ones under it that do not hide it
+    const having = subtreeOf(types, param.typeId).filter((id) => paramsOfType(types, params, id).some((p) => p.id === param.id));
+    found.push(new Set(await matchingOne(param, filter, having)));
   }
   return found.reduce((all, one) => new Set([...all].filter((itemId) => one.has(itemId))));
 }

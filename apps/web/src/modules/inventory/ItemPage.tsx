@@ -22,7 +22,7 @@ import { useMe } from "../../platform/auth";
 import { date, money, moneyE4, quantity } from "../../core/format";
 import { prepareImage } from "../../core/image";
 import { draftBody, draftOf, FIELD_LABELS, makeDefaultsBody, makeDefaultsOf, paramErrors, useInventoryLookups, type InventoryLookups } from "./inventory";
-import { showValue } from "./params";
+import { ParamValue } from "./ParamValue";
 import { usePrice } from "./price";
 import { SCREEN, useMaxWidth } from "../../core/screen";
 import { useAction } from "../../core/useAction";
@@ -273,7 +273,7 @@ export function ItemPage() {
             {params.map((param) => (
               <div key={`p${param.id}`} className="fact">
                 <dt className="label-s">{param.name}</dt>
-                <dd>{showValue(param, values[param.id])}</dd>
+                <dd><ParamValue param={param} value={values[param.id]} /></dd>
               </div>
             ))}
             {written.map((field) => (

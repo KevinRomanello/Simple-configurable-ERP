@@ -358,6 +358,13 @@
       "when": 1796141029661,
       "tag": "0050_fixed_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796297324178,
+      "tag": "0051_inventory_types_more",
+      "breakpoints": true
     }
   ]
 }

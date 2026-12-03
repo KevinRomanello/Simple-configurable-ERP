@@ -111,7 +111,8 @@ describe("editing the bill of materials", () => {
   it("adds, changes and removes parts", async () => {
     const screw = await makeItem("Screw");
     const bracket = await makeItem("Bracket", "made");
-    expect((await addPart(bracket.id, screw.id, "6.5", "M3 x 10")).status).toBe(201);
+    expect((await addPart(bracket.id, screw.id, "6.5", "M3 x 10")).status).toBe(400); // half a screw: it is counted in pieces
+    expect((await addPart(bracket.id, screw.id, "6", "M3 x 10")).status).toBe(201);
     expect((await cost(bracket.id, "")).notes).toEqual({ [screw.id]: "M3 x 10" });
     expect((await api.patch(`/api/inventory/components/${bracket.id}/parts/${screw.id}`, { quantity: "8" })).body.quantity).toBe("8.000");
     expect((await api.patch(`/api/inventory/components/${bracket.id}/parts/${screw.id}`, { note: "" })).body.note).toBeNull();
