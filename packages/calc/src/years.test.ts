@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { figures, line, snapshot } from "./fixtures";
 import { computeLines } from "./lines";
-import { linesOfYear, undatedGross } from "./years";
+import { linesOfYear, undatedOutflow } from "./years";
 
 const bought = (date: string | null, euros = 100) => figures(1, euros, { purchaseDate: date, vatRate: 22, fundIds: [1] });
 const lines = computeLines(
@@ -31,8 +31,8 @@ describe("linesOfYear", () => {
   });
 });
 
-describe("undatedGross", () => {
+describe("undatedOutflow", () => {
   it("adds up the phases written in without a date: they are in no year", () => {
-    expect(undatedGross(lines)).toEqual({ estimate: 6_100, actual: 0 });
+    expect(undatedOutflow(lines)).toEqual({ estimate: 6_100, actual: 0 });
   });
 });

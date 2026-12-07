@@ -97,7 +97,7 @@ erDiagram
     numeric quantity
     numeric unit_net_cost "senza IVA; 0 se il prezzo è con IVA"
     numeric unit_gross_cost "con IVA; vuoto = il prezzo è senza IVA"
-    sponsor_type sponsor_type "none, partial, total"
+    sponsor_type sponsor_type "none, total"
     numeric vat_rate
     date purchase_date
     date arrival_date
@@ -645,7 +645,7 @@ I trigger `audit_row()` scrivono in `audit_log` ogni inserimento, modifica e can
 | Tipo | Valori |
 | --- | --- |
 | `phase` | `estimate`, `actual` |
-| `sponsor_type` | `none`, `partial`, `total` |
+| `sponsor_type` | `none`, `total` |
 | `fund_kind` | `team`, `external` |
 | `fund_type` | `fund`, `gift`, `gift_vat` |
 | `user_role` | `admin`, `pm` (nel sito «User»), `viewer` |

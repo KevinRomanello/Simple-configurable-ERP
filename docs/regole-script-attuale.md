@@ -62,7 +62,7 @@ Cose emerse dal file che lo script da solo non mostrava:
 | G/S totale netto, H/T IVA, L/X totale lordo, N/Z outflow | calcolati |
 | I/U CASH FROM, J/V BOUGHT FROM | `fund_id`, `supplier_id` |
 | K/W tipo sponsor + IVA | `sponsor_type`, `vat_rate` |
-| M/Y valore sponsor | `sponsor_value` (derivato se "totale") |
+| M/Y valore sponsor | non si salva: con "totale" è il netto, e lo sconto di "parziale" va nel prezzo (§16) |
 | O/AA data acquisto, P/AB data arrivo | `purchase_date`, `arrival_date` |
 | AE/AG IVA a carico del team, AF/AH relativa scadenza | calcolati (§4) |
 
@@ -215,9 +215,10 @@ L'app usa date vere (selettore di data, selettore di mese). Il parser flessibile
 | Eliminazione di fondi e fornitori in uso | bloccata |
 | La voce ha nome, categoria, priorità e nota | ha anche **marca e modello** (richiesta del 17/11/2026), testo libero e facoltativo: il foglio non li ha, e importando il foglio restano vuoti |
 | Tutti i fondi hanno un tetto (i soldi del contratto) | c'è anche un **fondo senza limite** (richiesta del 17/11/2026): niente soldi, copre l'IVA come un fondo, si usa in EXPECTED e in ACTUAL e CASH FROM dice quanto si spende (dal 21/11/2026 anche in EXPECTED; come la merce) ([sponsor-e-fondi.md](sponsor-e-fondi.md), §10). Il foglio non ce l'ha: la riconciliazione lo segnala come differenza |
-| La colonna GRAND TOTAL in ogni riga e nel totale dell'area | **non c'è nelle pagine del budget** (richiesta del 17/11/2026): c'è OUTFLOW (il lordo meno ciò che uno sponsor dà gratis), uguale al grand total salvo uno sponsor che regala. Il lordo si legge da NET COST + VAT; TOTAL e le analisi lo hanno ancora (U1 in [da-decidere.md](da-decidere.md)) |
+| La colonna GRAND TOTAL in ogni riga e nel totale dell'area | **non c'è nelle pagine del budget** (richiesta del 17/11/2026): c'è OUTFLOW (il lordo meno ciò che uno sponsor dà gratis), uguale al grand total salvo uno sponsor che regala. Il lordo si legge da NET COST + VAT. Dal 7/12/2026 **non c'è nemmeno in TOTAL e nelle analisi** |
 | La colonna VAT dei subtotali dei progetti e del totale dell'area è la somma dell'IVA di **tutte** le righe | **solo l'IVA a carico del team** (richiesta del 29/10/2026): quella delle righe pagate con il fondo del team e la controfattura della merce di uno sponsor; l'IVA che copre un fondo non si conta. Il totale di tutta l'IVA resta nei dati (`vatCents`; la riconciliazione col foglio lo confronta ancora), e la nuova somma è `teamVatCents`. GRAND TOTAL e OUTFLOW non cambiano |
 | Esecuzione lenta/timeout dei trigger | non esiste |
+| Tipo di sponsor **parziale** (§3: uno sconto con il suo valore) | **non c'è più** (richiesta del 7/12/2026): lo sconto si scrive nel prezzo, e l'import del foglio lo fa da sé. L'outflow è lo stesso; il netto, il lordo e la quota sponsor di quella riga sono più bassi dello sconto, e la riconciliazione lo segnala |
 
 ## 17. Casi di prova per i test
 

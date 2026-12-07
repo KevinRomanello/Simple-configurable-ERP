@@ -4,7 +4,7 @@ import type { MoneyIn, Phase, Totals } from "@erp/calc";
 /** GET /api/views/totals(/year, /car): TOTAL of a season, a calendar year or a car, and what came in (none for a car). */
 export type TotalsView = Totals & {
   moneyIn: MoneyIn | null;
-  /** A year only: the GRAND TOTAL of the phases without a purchase date, which are in no year. */
+  /** A year only: the outflow of the phases without a purchase date, which are in no year. */
   undated?: Record<Phase, number>;
 };
 export type FundType = "fund" | "gift" | "gift_vat";

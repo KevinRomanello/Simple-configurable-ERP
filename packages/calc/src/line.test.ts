@@ -24,19 +24,6 @@ describe("lineAmounts", () => {
     expect(a).toMatchObject({ vatCents: 0, grossCents: 100_000, outflowCents: 100_000 });
   });
 
-  it("partial sponsor: VAT only on what the sponsor does not cover", () => {
-    const a = lineAmounts(
-      net1000({ sponsorType: "partial", sponsorValueCents: 40_000, vatRate: 22 }),
-      settings,
-    );
-    expect(a).toMatchObject({
-      vatCents: 13_200,
-      grossCents: 113_200,
-      sponsorCents: 40_000,
-      outflowCents: 73_200,
-    });
-  });
-
   it("total sponsor: the sponsor covers the whole net, VAT stays (old script behaviour)", () => {
     const a = lineAmounts(net1000({ sponsorType: "total", vatRate: 22 }), settings);
     expect(a).toMatchObject({
@@ -45,11 +32,6 @@ describe("lineAmounts", () => {
       sponsorCents: 100_000,
       outflowCents: 22_000,
     });
-  });
-
-  it("total sponsor ignores any typed sponsor value", () => {
-    const a = lineAmounts(net1000({ sponsorType: "total", sponsorValueCents: 5, vatRate: 0 }), settings);
-    expect(a.sponsorCents).toBe(100_000);
   });
 
   it("open question Q1: VAT on net minus sponsor makes a fully sponsored line VAT free", () => {

@@ -50,21 +50,20 @@ describe("lineAmounts", () => {
       const quantityMilli = int(0, [1_000, 100_000, 10_000_000, 1_000_000_000][i % 4]!); // up to 1,000,000 units
       const unitCostE4 = int(0, [10_000, 1_000_000, 100_000_000, 100_000_000_000][(i >> 2) % 4]!); // up to 10,000,000 euros
       if (quantityMilli * unitCostE4 > 1e15) continue; // the API refuses lines above 100,000,000 euros of net cost
-      const sponsorType = [null, "none", "partial", "total"][int(0, 3)] as "none" | "partial" | "total" | null;
+      const sponsorType = [null, "none", "total"][int(0, 2)] as "none" | "total" | null;
       const rateHundredths = [null, 0, 1100, 2200, 450, int(0, 10_000)][int(0, 5)] ?? null;
       const mode = unit() < 0.5 ? "net" : "net-minus-sponsor";
 
       const net = exactRound(BigInt(quantityMilli) * BigInt(unitCostE4), 100_000n);
-      const sponsorValueCents = sponsorType === "partial" && net > 0n ? Number(BigInt(int(1, 1_000_000)) % net) + 1 : null;
-      const sponsor = sponsorType === "total" ? net : BigInt(sponsorValueCents ?? 0);
-      const base = sponsorType === "partial" || (sponsorType === "total" && mode === "net-minus-sponsor") ? net - sponsor : net;
+      const sponsor = sponsorType === "total" ? net : 0n;
+      const base = sponsorType === "total" && mode === "net-minus-sponsor" ? 0n : net;
       const vat = sponsorType !== null && rateHundredths !== null ? exactRound(base * BigInt(rateHundredths), 10_000n) : 0n;
 
       const got = lineAmounts(
-        { quantityMilli, unitCostE4, sponsorType, sponsorValueCents, vatRate: rateHundredths === null ? null : rateHundredths / 100 } as never,
+        { quantityMilli, unitCostE4, sponsorType, vatRate: rateHundredths === null ? null : rateHundredths / 100 } as never,
         settings(mode),
       );
-      const label = JSON.stringify({ quantityMilli, unitCostE4, sponsorType, sponsorValueCents, rateHundredths, mode });
+      const label = JSON.stringify({ quantityMilli, unitCostE4, sponsorType, rateHundredths, mode });
       expect([label, got.netCents]).toEqual([label, Number(net)]);
       expect([label, got.vatCents]).toEqual([label, Number(vat)]);
       expect([label, got.grossCents]).toEqual([label, Number(net + vat)]);

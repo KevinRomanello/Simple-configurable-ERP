@@ -1,4 +1,5 @@
-import { and, desc, eq, lt, ne, notLike } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, lt, ne, notLike, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { ALL_ACTIVE, contracts } from "../../core/contracts";
 import { forbidden } from "../../core/errors";
 import { db } from "../../db/client";
@@ -62,9 +63,36 @@ export interface HistoryQuery {
   table?: string;
   rowId?: number;
   actorId?: number;
+  /** Words of who made the change, or of a value of the row before or after it. */
+  search?: string;
   /** Return entries older than this id (to read the next page). */
   before?: number;
   limit: number;
+}
+
+/** The history table again, to look inside the other rows of a save. */
+const saved = alias(auditLog, "saved");
+type Log = typeof auditLog | typeof saved;
+
+// the registry has rules per field (docs/anagrafiche.md, §7): its raw history is for the admins; the others read the history of a record
+// from the registry, which shows only the fields they may see
+const readableBy = (role: string, log: Log) =>
+  role === "admin" ? undefined : and(notLike(log.tableName, "reg\\_%"), ne(log.tableName, "api_token"), ne(log.tableName, "role_sync"));
+
+/**
+ * The changes made by someone, or on a row with a value, that contain these words (not the names of the columns). A save is told whole
+ * when one of its rows has them: the price of a line is in a row that does not carry the line's name.
+ */
+// shortcut: reads the whole history at each search; a trigram index if it grows past a few hundred thousand rows
+function matching(search: string, role: string) {
+  const like = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+  const inValues = (log: Log) =>
+    or(
+      sql`exists (select 1 from jsonb_each_text(${log.before}) as field where field.value ilike ${like})`,
+      sql`exists (select 1 from jsonb_each_text(${log.after}) as field where field.value ilike ${like})`,
+    );
+  const saves = db.select({ id: saved.changeId }).from(saved).where(and(inValues(saved), readableBy(role, saved)));
+  return or(ilike(appUser.name, like), ilike(appUser.email, like), inValues(auditLog), inArray(auditLog.changeId, saves));
 }
 
 /** The most recent changes first (admins and project managers). */
@@ -77,9 +105,8 @@ export async function listHistory(query: HistoryQuery): Promise<{ entries: Histo
     query.rowId !== undefined ? eq(auditLog.rowId, query.rowId) : undefined,
     query.actorId !== undefined ? eq(auditLog.actorId, query.actorId) : undefined,
     query.before !== undefined ? lt(auditLog.id, query.before) : undefined,
-    // the registry has rules per field (docs/anagrafiche.md, §7): its raw history is for the admins; the others
-    // read the history of a record from the registry, which shows only the fields they may see
-    user.role === "admin" ? undefined : and(notLike(auditLog.tableName, "reg\\_%"), ne(auditLog.tableName, "api_token"), ne(auditLog.tableName, "role_sync")),
+    query.search ? matching(query.search, user.role) : undefined,
+    readableBy(user.role, auditLog),
   ].filter((c) => c !== undefined);
 
   const rows = await db

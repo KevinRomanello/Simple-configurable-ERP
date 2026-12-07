@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../../core/contracts";
 import { anyOf } from "../../core/sql";
 import { conflict, forbidden, invalid, notFound } from "../../core/errors";
-import { toCents, toScaled } from "../../core/money";
+import { toScaled } from "../../core/money";
 import { LIMITS } from "../../core/validation";
 import { runWrite, type Tx } from "../../core/tx";
 import { db } from "../../db/client";
@@ -221,7 +221,6 @@ async function saveFigures(tx: Tx, lineId: number, phase: Phase, change: Figures
     unitNetCost: unitGrossCost !== null ? "0" : (patch.unitNetCost ?? current?.unitNetCost ?? "0"),
     unitGrossCost,
     sponsorType: patch.sponsorType !== undefined ? patch.sponsorType : (current?.sponsorType ?? null),
-    sponsorValue: patch.sponsorValue !== undefined ? patch.sponsorValue : (current?.sponsorValue ?? null),
     vatRate:
       patch.vatRate !== undefined ? patch.vatRate : current?.vatRate == null ? null : Number(current.vatRate),
     supplierId: patch.supplierId !== undefined ? patch.supplierId : (current?.supplierId ?? null),
@@ -230,7 +229,6 @@ async function saveFigures(tx: Tx, lineId: number, phase: Phase, change: Figures
   };
 
   if (merged.unitGrossCost !== null) {
-    if (merged.sponsorType === "partial") throw invalid("A partial sponsor needs the price without VAT: type the net price");
     merged.sponsorType ??= "none";
     merged.vatRate ??= await getDefaultVatRate();
   }
@@ -248,15 +246,6 @@ async function saveFigures(tx: Tx, lineId: number, phase: Phase, change: Figures
   if (gross > LIMITS.netCost * 100) {
     throw invalid(`The cost of a line cannot be more than ${LIMITS.netCost.toLocaleString("en-US")} euros`);
   }
-  if (merged.sponsorType === "partial" && merged.sponsorValue !== null) {
-    const sponsor = toCents(merged.sponsorValue);
-    if (sponsor <= 0 || sponsor > net) {
-      throw invalid("A partial sponsor must be above zero and at most the net cost of the line");
-    }
-  }
-  // Only a partial sponsor has a typed value; the other types derive it.
-  if (merged.sponsorType !== "partial") merged.sponsorValue = null;
-
   const values = {
     ...merged,
     vatRate: merged.vatRate === null ? null : merged.vatRate.toFixed(2),
@@ -422,7 +411,6 @@ async function copyFigures(tx: Tx, expected: FiguresRow, actual: FiguresRow | un
     unitNetCost: expected.unitNetCost,
     unitGrossCost: expected.unitGrossCost,
     sponsorType: expected.sponsorType,
-    sponsorValue: expected.sponsorValue,
     vatRate: actual?.vatRate ?? expected.vatRate,
     supplierId: actual?.supplierId ?? expected.supplierId,
     purchaseDate: actual?.purchaseDate ?? expected.purchaseDate,

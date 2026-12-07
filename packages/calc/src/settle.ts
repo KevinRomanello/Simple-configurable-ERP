@@ -95,7 +95,7 @@ function settleTotal(
 ): Settlement {
   const team = fund.kind === "team";
   const rate = isGift(fund) ? giftRate(fund) : team ? figures.vatRate : fund.vatRate;
-  const { sponsor, vatBase } = sponsorSplit("total", null, net, settings);
+  const { sponsor, vatBase } = sponsorSplit("total", net, settings);
   const vat = rate === null ? 0 : percentOf(vatBase, rate);
 
   const teamPays = team || isGift(fund);
@@ -190,10 +190,7 @@ function settleShares(
   balances: FundBalances,
   settings: Settings,
 ): Settlement {
-  // Without a chosen sponsor type a line paid from a fund simply has no sponsor discount.
-  const { sponsor, vatBase } = sponsorSplit(figures.sponsorType ?? "none", figures.sponsorValueCents, net, settings);
-
-  let remaining = vatBase;
+  let remaining = net;
   let complete = true;
   const shares = funds.map((fund, index): FundShare => {
     const team = fund.kind === "team";
@@ -226,8 +223,8 @@ function settleShares(
       netCents: net,
       vatCents: vat,
       grossCents: net + vat,
-      sponsorCents: sponsor,
-      outflowCents: net + vat - sponsor,
+      sponsorCents: 0,
+      outflowCents: net + vat,
       complete,
     },
     shares,

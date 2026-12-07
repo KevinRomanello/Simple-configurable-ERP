@@ -139,7 +139,7 @@ Un `pm` senza aree assegnate non modifica nessuna area, ma può gestire i fornit
 - Tabella `app_user`: email (unica, senza distinzione di maiuscole), nome, ruolo, attivo, data di creazione. Le spunte sono righe di `user_flag` (utente, spunta; unica per coppia; con lo storico), dalla migrazione `0040`: prima erano due colonne di `app_user`, copiate e tolte dalla migrazione. **Non c'è "ultimo accesso"**: ogni scrittura è nello storico, e un campo che cambia a ogni login lo riempirebbe di rumore.
 - **Primo accesso = `viewer`**, creato in automatico. Un'email in `ADMIN_EMAILS` nasce `admin` (e se esiste già con un altro ruolo viene promossa al login).
 - Chi lascia il team si **disattiva** (non si cancella), per non rompere lo storico.
-- Pagina **Users** (solo admin): ruolo, aree (visibili per i `pm`) e casella "Active", con salvataggio immediato.
+- Pagina **Users** (solo admin): ruolo, aree (visibili per i `pm`) e casella "Active", con salvataggio immediato. La casella **Search** (7 dicembre 2026) filtra le persone per nome, email e ruolo (come si chiama nel sito: «user» per il `pm`).
 - **Almeno un admin attivo**: il server rifiuta (409) di retrocedere o disattivare l'ultimo.
 
 ## 8. Storico delle modifiche
@@ -174,8 +174,9 @@ Non sa *perché* è stato modificato, vede solo i valori. Per un bilancio basta.
 
 ### 8.3 Come si legge
 
-- `GET /api/audit?table=&rowId=&actorId=&before=&limit=` (admin e pm; ai pm senza le righe delle anagrafiche, dei token e di `role_sync`, che hanno permessi per campo: il pm legge lo storico di un record dal REGISTRY, con i soli campi che vede): le modifiche più recenti per prime; `limit` 1-500 (predefinito 100); `before` = id da cui continuare (la risposta dà `next`). Per ogni voce: istante, persona, tabella, riga, azione, un'etichetta leggibile (la voce, il progetto, il fondo…) e l'elenco dei **soli campi cambiati** (prima → dopo). Il campo `version` (il contatore del blocco ottimistico) si ignora quando è l'unica differenza.
-- Pagina **History**: tabella con filtro per tipo di dato e "Load older changes". Gli inserimenti e le cancellazioni mostrano i campi in un blocco apribile.
+- `GET /api/audit?table=&rowId=&actorId=&search=&before=&limit=` (admin e pm; ai pm senza le righe delle anagrafiche, dei token e di `role_sync`, che hanno permessi per campo: il pm legge lo storico di un record dal REGISTRY, con i soli campi che vede): le modifiche più recenti per prime; `limit` 1-500 (predefinito 100); `before` = id da cui continuare (la risposta dà `next`). Per ogni voce: istante, persona, tabella, riga, azione, un'etichetta leggibile (la voce, il progetto, il fondo…) e l'elenco dei **soli campi cambiati** (prima → dopo). Il campo `version` (il contatore del blocco ottimistico) si ignora quando è l'unica differenza.
+- Pagina **History**: tabella con la casella **Search**, il filtro per tipo di dato e "Load older changes". Gli inserimenti e le cancellazioni mostrano i campi in un blocco apribile.
+- **La ricerca** (7 dicembre 2026, parametro `search`) è del server e guarda **tutto lo storico**, non solo le righe caricate: chi ha fatto la modifica (nome o email) e i **valori** della riga, prima o dopo (non i nomi delle colonne; maiuscole non contano; `%` e `_` sono caratteri normali). Quando una riga di un salvataggio corrisponde si mostra **tutto il salvataggio**: il prezzo di una voce sta in una riga senza il nome della voce, e cercando il nome si trova lo stesso. Per un salvataggio di molte righe insieme (per esempio «Copy to ACTUAL» di un progetto) si vedono quindi anche le altre. Le righe che un `pm` non può leggere non contano nemmeno per la ricerca. Legge lo storico intero a ogni ricerca: va bene per migliaia di righe, non per centinaia di migliaia.
 - Limiti noti: i numeri passano da JSON, quindi sono numeri e non stringhe esatte (per leggere, non per calcolare); i campi di collegamento mostrano l'id (`fund_id: 3`) e non il nome; non c'è ancora il filtro per persona nella pagina (l'API lo ha: `actorId`).
 
 ### 8.4 Il numero del salvataggio (fase F, Ctrl+Z: tappa 1, 30 novembre 2026)

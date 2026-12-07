@@ -29,7 +29,6 @@ L'IVA di una riga dipende da chi la paga, come per il prezzo netto ([sponsor-e-f
 - **Più fondi con aliquote diverse** (per esempio due fondi dello stesso gruppo): il primo paga fino a esaurire il suo saldo (in lordo), il resto va al successivo con la sua aliquota. Esempio: riga da 1.000,00 € con IVA, primo fondo al 22% con 305,00 € nel saldo, secondo fondo al 10%: il primo paga 305,00 € (250,00 + 55,00), il secondo 695,00 € (631,82 + 63,18); in tutto 881,82 € di netto e 118,18 € di IVA, cioè 1.000,00 €.
 - **Sponsor totale / merce regalata**: come per il netto. Lo sponsor copre il netto (ricavato dal lordo) e resta l'IVA; con la scelta Q1 «IVA su ciò che lo sponsor non copre» non resta niente da tassare, e il netto è uguale al lordo.
 - **Senza aliquota o senza il tipo di sponsor** non c'è ancora IVA: il prezzo conta come netto e la riga è «incompleta», come per il prezzo netto. Dall'interfaccia non succede: scrivendo un prezzo con l'IVA il server mette 22% e «nessuno sponsor» se mancano.
-- **Lo sponsor parziale non è ammesso** con un prezzo con IVA (`400`, e la casella del lordo è spenta con un suggerimento): con uno sponsor parziale l'IVA si applica solo a ciò che lo sponsor non copre, quindi il lordo calcolato non sarebbe quello scritto. Si scrive il netto. Se servirà, si può sciogliere questo limite (il calcolo inverso c'è: netto = (lordo + aliquota × sponsor) / (1 + aliquota)).
 - Il **prezzo unitario dell'altro tipo** è ricavato dai totali della riga e approssimato a quattro decimali: il totale della riga non lo è. Sono i prezzi che l'inventario congela all'arrivo di una merce (`linePricesE4`).
 
 ## 4. I dati
@@ -53,21 +52,20 @@ L'IVA di una riga dipende da chi la paga, come per il prezzo netto ([sponsor-e-f
 
 ## 7. L'interfaccia
 
-- **Griglia**: dopo QTY ci sono **NET UNIT COST** e **GROSS UNIT COST**, tutte e due modificabili. Quella calcolata è in corsivo grigio con un suggerimento. Con uno sponsor parziale la casella del lordo non si apre.
+- **Griglia**: dopo QTY ci sono **NET UNIT COST** e **GROSS UNIT COST**, tutte e due modificabili. Quella calcolata è in corsivo grigio con un suggerimento.
 - **Moduli** (nuova riga, modifica dal telefono): accanto al prezzo c'è un selettore **«without VAT / with VAT»**. Cambiarlo traduce il numero scritto nell'altro modo (da 40,00 € netti a 48,80 € con IVA) e cambia l'etichetta; in una riga nuova, dove non c'è niente da tradurre, il numero resta.
 - **Scheda del telefono**: «2 × 61,00 € with VAT».
 - Non progettata su Figma: la griglia e i moduli del sito ([stile-interfaccia.md](stile-interfaccia.md)).
 
 ## 8. Cosa resta fuori
 
-- Lo sponsor parziale con il lordo (§3).
 - Il **collegamento delle uscite del registro alle righe** ([registro-di-cassa.md](registro-di-cassa.md), §5.3) copre ora **netto + IVA**: un prezzo scritto con l'IVA coincide con ciò che esce dalla banca, e la pagina TO PAY (§5.4) lo usa per pagare una riga con un solo bonifico.
 - L'aliquota di partenza (22%) non è ancora una scelta di Settings.
 
 ## 9. Prove
 
 - **Calcolo** (`grossPrice.test.ts`, 15): 122,00 al 22% è 100,00 + 22,00; i centesimi (10,01); la quantità (1000 pezzi); aliquota 0%; senza aliquota o senza tipo di sponsor; sponsor totale con le due letture di Q1; fondo del team; fondo di sponsor (paga il lordo, il saldo cala del lordo, finisce); due fondi con aliquote diverse (le quote sommano al lordo scritto); merce regalata (0% e 11%); i prezzi unitari nei due sensi.
-- **API** (`budget.routes.test.ts`, 5 nuovi): l'aliquota e lo sponsor di partenza, il lordo che resta fermo quando cambia l'aliquota, il passaggio avanti e indietro fra i due prezzi, l'aliquota del fondo, i rifiuti (due prezzi insieme, sponsor parziale nei due ordini, tetto, negativo, troppi decimali).
+- **API** (`budget.routes.test.ts`, 5 nuovi): l'aliquota e lo sponsor di partenza, il lordo che resta fermo quando cambia l'aliquota, il passaggio avanti e indietro fra i due prezzi, l'aliquota del fondo, i rifiuti (due prezzi insieme, tetto, negativo, troppi decimali).
 - **Sito** (`lineEdit.test.ts` e `newLine.test.ts`, 4 nuovi): la bozza di una riga con IVA, cosa si manda quando si scrive un prezzo con IVA o si torna al netto, il cambio di modo.
 - **Mutazione:** calcolando l'IVA dal netto arrotondato invece che per differenza, fallisce il test dei centesimi.
 - **Browser** (riga inventata, tolta per id con le sue righe di storico): 61,00 € con IVA su 2 pezzi → netto 100,00 €, IVA 22,00 €, netto unitario 50,00 € in corsivo; scrivendo 40,00 € netti il lordo calcolato è 48,80 €; il selettore del modulo del telefono converte 40 in 48,8.

@@ -13,7 +13,7 @@ const lookups = {
 const phase = (figures: Partial<NonNullable<PhaseCalc["figures"]>> | null, names: { fund?: string; supplier?: string } = {}): PhaseCalc =>
   ({
     figures: figures && {
-      quantityMilli: 0, unitCostE4: 0, sponsorType: null, sponsorValueCents: null, vatRate: null, fundIds: [], supplierId: null,
+      quantityMilli: 0, unitCostE4: 0, sponsorType: null, vatRate: null, fundIds: [], supplierId: null,
       purchaseDate: null, arrivalDate: null, ...figures,
     },
     // the other way of the price: with 22% VAT on a price typed without it, the net of a price typed with it

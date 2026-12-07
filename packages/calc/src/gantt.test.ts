@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { figures, line, settings, snapshot, sponsorFund, teamFund as team } from "./fixtures";
+import { fundSummary } from "./funds";
 import { gantt } from "./gantt";
 import type { Snapshot } from "./snapshot";
 
@@ -141,5 +142,45 @@ describe("gantt: tables by area and project", () => {
     const empty = gantt(snapshot({ projects: [], lines: [] }), "actual");
     expect(empty).toMatchObject({ months: [], blocks: [] });
     expect(empty.teamFund.rows).toEqual([]);
+  });
+});
+
+describe("gantt: the table of each sponsor", () => {
+  // contract 3 000.00 on 5 Oct and 500.00 with no date; a purchase of 1 000.00 + 20% in December, one of 100.00 + 20% not dated yet
+  const withSponsor = () =>
+    snapshot({
+      projects: [{ id: 1, areaId: 1, name: "P", ownerName: null, position: 1 }],
+      funds: [team, sponsorFund(2, { name: "Sponsor A", vatRate: 20 })],
+      contracts: [
+        { id: 1, fundId: 2, phase: "estimate", amountCents: 300_000, inflowDate: "2026-10-05" },
+        { id: 2, fundId: 2, phase: "estimate", amountCents: 50_000, inflowDate: null },
+      ],
+      lines: [
+        line(1, 1, figures(1, 1000, { fundIds: [2], purchaseDate: "2026-12-10" }), null, { category: "Asset" }),
+        line(2, 1, figures(1, 100, { fundIds: [2] })),
+        line(3, 1, figures(1, 999, { fundIds: [1], purchaseDate: "2026-11-01" })), // the team's: not this sponsor's business
+      ],
+    });
+
+  it("takes the contracts in by their day (one without, from the first month) and the lines out by purchase date, with their VAT", () => {
+    const [sponsor] = gantt(withSponsor(), "estimate").sponsors;
+    expect(sponsor).toMatchObject({ name: "Sponsor A", hasSum: true, undatedCents: 12_000 });
+    expect(sponsor!.rows.map((r) => [r.month, r.inflowCents, r.outflowAllCents, r.outflowVatCents, r.finalCents])).toEqual([
+      ["2026-10", 350_000, 0, 0, 350_000],
+      ["2026-11", 0, 0, 0, 350_000],
+      ["2026-12", 0, 120_000, 20_000, 230_000],
+    ]);
+    expect(sponsor!.rows[2]!.outflowByCategory.Asset).toBe(100_000);
+    // what is left at the end, less the lines in no month, is CASH FROM's «cash left»
+    expect(sponsor!.rows.at(-1)!.finalCents! - sponsor!.undatedCents).toBe(fundSummary(withSponsor(), "estimate")[0]!.leftCents);
+  });
+
+  it("has no money in and nothing left for a sponsor of goods: only what the goods are worth", () => {
+    const s = withSponsor();
+    s.funds = [team, sponsorFund(2, { name: "Goods", type: "gift", vatRate: null })];
+    s.contracts = [];
+    const [sponsor] = gantt(s, "estimate").sponsors;
+    expect(sponsor).toMatchObject({ hasSum: false, undatedCents: 10_000 });
+    expect(sponsor!.rows.map((r) => [r.month, r.inflowCents, r.outflowAllCents, r.finalCents])).toEqual([["2026-12", 0, 100_000, null]]);
   });
 });

@@ -7,7 +7,7 @@ export const PHASES = ["estimate", "actual"] as const;
 export type Phase = (typeof PHASES)[number];
 
 /** How much of a line's net cost a sponsor covers. */
-export const SPONSOR_TYPES = ["none", "partial", "total"] as const;
+export const SPONSOR_TYPES = ["none", "total"] as const;
 export type SponsorType = (typeof SPONSOR_TYPES)[number];
 
 /**

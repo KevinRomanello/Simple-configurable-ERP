@@ -23,9 +23,10 @@ export const platformApi = {
   /** `flags` is the whole list of boxes wanted for the person. */
   updateUser: (id: number, body: { role?: Role; flags?: string[]; active?: boolean; areaIds?: number[] }) =>
     patch<UserRow>(`/users/${id}`, body),
-  history: (query: { table?: string; before?: number }) => {
+  history: (query: { table?: string; search?: string; before?: number }) => {
     const params = new URLSearchParams({ limit: "50" });
     if (query.table) params.set("table", query.table);
+    if (query.search) params.set("search", query.search);
     if (query.before) params.set("before", String(query.before));
     return get<HistoryPage>(`/audit?${params}`);
   },

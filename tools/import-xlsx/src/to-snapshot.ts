@@ -12,21 +12,25 @@ export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, 
 const TEAM_FUND = "Team's fund";
 const lower = (s: string) => s.toLowerCase();
 
-/** "Partially sponsorized with VAT (22%)" -> partial, 22. */
+/** "Partially sponsorized with VAT (22%)" -> none, 22: the sheet's partial sponsor is a discount, taken off the price (`unitPriceE4`). */
 export function parseSponsorOption(option: string): { type: SponsorType; rate: number } | null {
   const type: SponsorType | null = option.startsWith("Total")
     ? "total"
-    : option.startsWith("Partially")
-      ? "partial"
-      : option.startsWith("No sponsorized")
-        ? "none"
-        : null;
+    : option.startsWith("Partially") || option.startsWith("No sponsorized")
+      ? "none"
+      : null;
   if (type === null) return null;
   const rate = /\((\d+)%\)/.exec(option);
   return { type, rate: rate ? Number(rate[1]) : 0 };
 }
 
 const cents = (euros: number) => Math.round(euros * 100);
+
+/** The price of one unit: the sheet's partial sponsor is a discount nobody pays, taken off it (docs/sponsor-e-fondi.md, §7). */
+export function unitPriceE4(option: string | null, unitCost: number | null, quantity: number | null, sponsorValue: number | null): number {
+  const discount = option?.startsWith("Partially") && quantity ? (sponsorValue ?? 0) / quantity : 0;
+  return Math.round(Math.max(0, (unitCost ?? 0) - discount) * 10_000);
+}
 
 /**
  * Turns what was read from the sheet into the calculation engine's Snapshot, in memory.
@@ -89,9 +93,8 @@ export function toSnapshot(raw: RawInputs, lookups: Lookups): Converted {
     }
     return {
       quantityMilli: Math.round((raw.quantity ?? 0) * 1000),
-      unitCostE4: Math.round((raw.unitCost ?? 0) * 10_000),
+      unitCostE4: unitPriceE4(raw.sponsorOption, raw.unitCost, raw.quantity, raw.sponsorValue),
       sponsorType: option?.type ?? null,
-      sponsorValueCents: raw.sponsorValue === null ? null : cents(raw.sponsorValue),
       vatRate: option?.rate ?? null,
       fundIds: fundIdOfLine === null ? [] : [fundIdOfLine],
       supplierId: raw.supplier === null ? null : supplierNamed(raw.supplier),

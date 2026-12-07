@@ -86,13 +86,6 @@ describe("a sponsor's fund", () => {
     expect(p!.shares[0]!.drawnCents).toBe(100_000);
   });
 
-  it("a partial sponsor discount typed in an imported sheet is kept", () => {
-    const fund = sponsorFund(2);
-    const f = figures(1, 1000, { fundIds: [2], sponsorType: "partial", sponsorValueCents: 40_000 });
-    const [p] = estimates(build([fund], [contract(1, 2, 5000)], [f]));
-    expect(p!.amounts).toMatchObject({ sponsorCents: 40_000, vatCents: 13_200, outflowCents: 73_200 });
-    expect(p!.shares[0]!.netCents).toBe(60_000);
-  });
 });
 
 describe("funds that pay together", () => {

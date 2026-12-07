@@ -235,27 +235,9 @@ describe("validation", () => {
     expect((await patch(line.id, { purchaseDate: "20/11/2026" })).status).toBe(400);
   });
 
-  it("keeps a partial sponsor above zero and within the net cost", async () => {
-    const line = await newLine(); // net 1000.00
-    expect((await patch(line.id, { sponsorType: "partial", sponsorValue: "1000.01" })).status).toBe(400);
-    expect((await patch(line.id, { sponsorType: "partial", sponsorValue: "0" })).status).toBe(400);
-    expect((await patch(line.id, { sponsorType: "partial", sponsorValue: "400" })).status).toBe(200);
-    const [fromSheet] = (await sheet()).projects[0].lines;
-    expect(fromSheet.estimate.amounts).toMatchObject({ sponsorCents: 40_000, vatCents: 13_200, outflowCents: 73_200 });
-  });
-
-  it("forgets the typed sponsor value when the type stops being partial", async () => {
+  it("has no partial sponsor: a discount nobody pays is written in the price", async () => {
     const line = await newLine();
-    await patch(line.id, { sponsorType: "partial", sponsorValue: "400" });
-    await api.patch(`/api/budget/lines/${line.id}`, { version: 2, figures: { estimate: { sponsorType: "total" } } });
-    const [fromSheet] = (await sheet()).projects[0].lines;
-    expect(fromSheet.estimate.amounts.sponsorCents).toBe(100_000); // the whole net, not 400
-  });
-
-  it("re-checks the sponsor when quantity or cost change", async () => {
-    const line = await newLine();
-    await patch(line.id, { sponsorType: "partial", sponsorValue: "900" });
-    expect((await api.patch(`/api/budget/lines/${line.id}`, { version: 2, figures: { estimate: { quantity: 1 } } })).status).toBe(400);
+    expect((await patch(line.id, { sponsorType: "partial" })).status).toBe(400);
   });
 
   it("refuses a fund or supplier that does not exist", async () => {
@@ -500,18 +482,10 @@ describe("a price typed with the VAT", () => {
     expect(actual.shares[0]).toMatchObject({ drawnCents: 11_100 });
   });
 
-  it("refuses both prices at once, and a partial sponsor with a price with VAT (in both orders)", async () => {
+  it("refuses both prices at once", async () => {
     const { id } = await project();
     const both = await api.post(`/api/budget/projects/${id}/lines`, { item: "X", figures: { actual: { unitNetCost: "1", unitGrossCost: "1" } } });
     expect(both.status).toBe(400);
-
-    const withVat = (await api.post(`/api/budget/projects/${id}/lines`, { item: "Y", figures: { actual: { quantity: 1, unitGrossCost: "100" } } })).body;
-    const partial = await api.patch(`/api/budget/lines/${withVat.id}`, { version: 1, figures: { actual: { sponsorType: "partial", sponsorValue: "10" } } });
-    expect(partial.status).toBe(400);
-    expect(partial.body.error).toMatch(/net price/);
-
-    const net = (await api.post(`/api/budget/projects/${id}/lines`, { item: "Z", figures: { actual: { quantity: 1, unitNetCost: "100", sponsorType: "partial", sponsorValue: "10", vatRate: 22 } } })).body;
-    expect((await api.patch(`/api/budget/lines/${net.id}`, { version: 1, figures: { actual: { unitGrossCost: "100" } } })).status).toBe(400);
   });
 
   it("limits the cost of a line with VAT like the net one, and refuses a negative or untidy price", async () => {

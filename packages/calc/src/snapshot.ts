@@ -13,12 +13,10 @@ export interface Figures {
    * The price of one unit typed WITH the VAT in it (an invoice total, a receipt), in ten-thousandths of a
    * euro. When it is there it is the number that never moves and the net is worked out from it (the VAT
    * rate of the line, or of the fund that pays); `unitCostE4` is then 0. Absent or null: the price was
-   * typed without VAT. A partial sponsor is not allowed with it (the server refuses that).
+   * typed without VAT.
    */
   unitGrossE4?: number | null;
   sponsorType: SponsorType | null;
-  /** Only meaningful for a partial sponsor; a total sponsor always covers the whole net. */
-  sponsorValueCents: number | null;
   /** Used when the line is paid by the team fund; a sponsor's fund brings its own rate. */
   vatRate: number | null;
   /** The funds that pay the line, in order: the next one pays what the previous cannot cover. */

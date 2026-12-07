@@ -1,5 +1,5 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { useDeferredValue, useState } from "react";
 import { platformApi } from "./api";
 import type { HistoryEntry } from "./types";
 import { Button } from "../core/Button";
@@ -92,9 +92,12 @@ const COLUMNS: Column<HistoryEntry>[] = [
 export function HistoryPage() {
   const allowed = useMe().permissions.canViewHistory;
   const [table, setTable] = useState("");
+  const [text, setText] = useState("");
+  const search = useDeferredValue(text.trim());
   const history = useInfiniteQuery({
-    queryKey: ["history", table],
-    queryFn: ({ pageParam }) => platformApi.history({ table: table || undefined, before: pageParam }),
+    queryKey: ["history", table, search],
+    queryFn: ({ pageParam }) => platformApi.history({ table: table || undefined, search: search || undefined, before: pageParam }),
+    placeholderData: keepPreviousData, // the rows stay while the next letters are being searched
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
     enabled: allowed,
@@ -110,7 +113,10 @@ export function HistoryPage() {
       />
       <Panel>
         <div className="toolbar">
-          <div className="inline-form">
+          <div className="inline-form" role="search">
+            <Field label="Search" htmlFor="history-search" className="grow">
+              <input id="history-search" className="input small" maxLength={100} placeholder="Person, item, description, amount" value={text} onChange={(e) => setText(e.target.value)} />
+            </Field>
             <Field label="Show" htmlFor="history-table">
               <select id="history-table" className="input small" value={table} onChange={(e) => setTable(e.target.value)}>
                 <option value="">everything</option>
@@ -125,7 +131,7 @@ export function HistoryPage() {
           columns={COLUMNS}
           rows={history.isSuccess ? history.data.pages.flatMap((page) => page.entries) : undefined}
           rowKey={(e) => e.id}
-          empty="No changes yet"
+          empty={search ? "No change matches" : "No changes yet"}
         />
         {history.hasNextPage && (
           <div>

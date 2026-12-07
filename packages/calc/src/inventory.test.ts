@@ -274,16 +274,13 @@ describe("arrival", () => {
     expect(computeLines(typed)[0]!.estimate.arrivalDate).toBe("2026-11-30");
   });
 
-  it("works out the price of one unit in the three ways", () => {
+  it("works out the price of one unit: net, with VAT, and what the team pays", () => {
     // 10 x 10 EUR net, 22% VAT, no sponsor: net 100, VAT 22
     const [l] = computeLines(base(figures(10, 10)));
     expect(linePricesE4(l!)).toEqual({ net: 100_000, gross: 122_000, team: 122_000 });
     // a total sponsor pays the net; like in the sheet (open question Q1) the VAT stays with the team
     const [sponsored] = computeLines(base(figures(10, 10, { sponsorType: "total" })));
     expect(linePricesE4(sponsored!)).toEqual({ net: 100_000, gross: 122_000, team: 22_000 });
-    // a partial sponsor of 40 EUR out of 100 net: VAT on 60 = 13.20, team pays 60 + 13.20
-    const [partial] = computeLines(base(figures(10, 10, { sponsorType: "partial", sponsorValueCents: 4_000 })));
-    expect(linePricesE4(partial!)).toEqual({ net: 100_000, gross: 113_200, team: 73_200 });
     expect(linePricesE4(computeLines(base(null))[0]!)).toBeNull();
   });
 

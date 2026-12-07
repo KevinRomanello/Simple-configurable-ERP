@@ -14,13 +14,8 @@ const s = snapshot({
     // area 1, no category: only the ALL block sees it
     line(2, 1, figures(1, 100, { vatRate: 0 }), null),
     // area 2, Asset: estimate 1000.00 with a 400.00 sponsor, actual 2000.00 (+233% on outflow)
-    line(
-      3,
-      2,
-      figures(10, 100, { sponsorType: "partial", sponsorValueCents: 40_000, vatRate: 0 }),
-      figures(20, 100, { sponsorType: "partial", sponsorValueCents: 40_000, vatRate: 0 }),
-      { category: "Asset" },
-    ),
+    line(3, 2, figures(4, 100, { sponsorType: "total", vatRate: 0 }), figures(4, 100, { sponsorType: "total", vatRate: 0 }), { category: "Asset" }),
+    line(4, 2, figures(6, 100, { vatRate: 0 }), figures(16, 100, { vatRate: 0 }), { category: "Asset" }),
   ],
 });
 

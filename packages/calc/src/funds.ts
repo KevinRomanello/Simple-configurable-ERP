@@ -1,6 +1,8 @@
 import { monthKey, monthRange, monthSpan } from "./dates";
-import { computeLines } from "./lines";
-import type { Snapshot } from "./snapshot";
+import type { Amounts } from "./line";
+import { computeLines, type CalcLine } from "./lines";
+import type { FundShare } from "./settle";
+import type { FundInput, Snapshot } from "./snapshot";
 import type { Phase } from "./types";
 
 export interface FundSummaryRow {
@@ -19,6 +21,14 @@ const byName = (a: { name: string }, b: { name: string }) =>
   a.name.toLowerCase().localeCompare(b.name.toLowerCase());
 
 /**
+ * What a line draws from a sponsor that pays part of it: the net of its share, and the VAT on it. Goods are worth the net of the line
+ * (the share of a gift carries only the VAT of the counter-invoice, which the team pays).
+ */
+export function drawnFrom(fund: FundInput, share: FundShare, amounts: Amounts): { netCents: number; vatCents: number } {
+  return { netCents: fund.type === "fund" ? share.netCents : amounts.netCents, vatCents: share.vatCents };
+}
+
+/**
  * The CASH FROM summary: one row per sponsor that has a contract in the phase, and in both phases one per sponsor that
  * has no sum of money (a fund with no ceiling, goods with or without VAT): the row says how much is spent (EXPECTED:
  * how much is expected to be spent) with them, and has no total and no residue. A line paid by several funds counts for
@@ -27,9 +37,7 @@ const byName = (a: { name: string }, b: { name: string }) =>
  * What goods are worth is the net of the lines they pay (plus the VAT of the counter-invoice, which the team pays): the
  * share of a gift carries only that VAT.
  */
-export function fundSummary(snapshot: Snapshot, phase: Phase): FundSummaryRow[] {
-  const lines = computeLines(snapshot);
-
+export function fundSummary(snapshot: Snapshot, phase: Phase, lines: CalcLine[] = computeLines(snapshot)): FundSummaryRow[] {
   return snapshot.funds
     .filter((fund) => fund.kind === "external")
     .map((fund) => {
@@ -39,7 +47,10 @@ export function fundSummary(snapshot: Snapshot, phase: Phase): FundSummaryRow[] 
 
       const totalContractCents = contracts.reduce((sum, c) => sum + c.amountCents, 0);
       const own = lines.flatMap((l) => l[phase].shares.filter((share) => share.fundId === fund.id).map((share) => ({ share, amounts: l[phase].amounts })));
-      const outflowCents = own.reduce((sum, { share, amounts }) => sum + (fund.type === "fund" ? share.netCents : amounts.netCents) + share.vatCents, 0);
+      const outflowCents = own.reduce((sum, { share, amounts }) => {
+        const { netCents, vatCents } = drawnFrom(fund, share, amounts);
+        return sum + netCents + vatCents;
+      }, 0);
       const vatCents = own.reduce((sum, { share }) => sum + share.vatCents, 0);
 
       return {

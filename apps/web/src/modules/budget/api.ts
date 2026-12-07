@@ -11,7 +11,6 @@ export interface FiguresPatch {
   /** The price typed with the VAT in it; send this or `unitNetCost`, not both. */
   unitGrossCost?: number | null;
   sponsorType?: string | null;
-  sponsorValue?: number | null;
   vatRate?: number | null;
   /** The funds that pay the line, in order; an empty list clears them. */
   fundIds?: number[];

@@ -133,7 +133,6 @@ function companionNames(lookups: GridLookups, phase: Phase, line: CalcLine): str
 /** Whether the price of this phase of a line was typed with the VAT in it. */
 const typedWithVat = (row: Row | undefined, phase: Phase) => isLine(row) && row[phase].figures?.unitGrossE4 != null;
 const PRICE_WITH_VAT_TIP = "Worked out from the price with VAT. Type a net price here to keep that one instead.";
-const PARTIAL_NEEDS_NET_TIP = "A partial sponsor takes the VAT only on what it does not cover: type the net price.";
 const blank = (value: unknown) => value === "" || value === null || value === undefined;
 
 /** A cell the person can change: calls `commit` instead of writing into the grid. */
@@ -241,13 +240,11 @@ function phaseColumns(phase: Phase, lookups: GridLookups, commit: Commit, moreFu
       headerName: "GROSS UNIT COST",
       width: 130,
       cellClass: (p) => (fig(p.data) && !typedWithVat(p.data, phase) ? ["num", "cell-derived"] : "num"),
-      tooltipValueGetter: (p) => (isLine(p.data) && p.data[phase].figures?.sponsorType === "partial" ? PARTIAL_NEEDS_NET_TIP : undefined),
       valueGetter: (p) => (isLine(p.data) && fig(p.data) ? p.data[phase].unitPriceE4.gross / 10_000 : null),
       valueFormatter: (p) => (p.value == null ? "" : money(Math.round(p.value * 100))),
       cellEditor: "agNumberCellEditor",
       cellEditorParams: { min: 0, precision: 4 },
-      // a partial sponsor takes the VAT only on what it does not cover: a price with VAT cannot be worked back
-      ...editableCell(commit, (v) => patchFigures({ unitGrossCost: asNumber(v) }), (line) => line[phase].figures?.sponsorType !== "partial"),
+      ...editableCell(commit, (v) => patchFigures({ unitGrossCost: asNumber(v) })),
     },
     amountColumn("net", "NET COST", (a) => a.netCents),
     amountColumn("vat", "VAT", (a) => a.vatCents, 100),
@@ -343,7 +340,7 @@ function phaseColumns(phase: Phase, lookups: GridLookups, commit: Commit, moreFu
       ...amountColumn("outflow", "OUTFLOW", (a) => a.outflowCents, 118, true),
       headerClass: "sum",
       cellClass: ["calc", "sum"],
-      // what the sponsor gives for free (a gift, or an old partial sponsor of the sheet) is not a column: it is explained here
+      // what a sponsor gives for free (a gift) is not a column: it is explained here
       tooltipValueGetter: (p) => {
         const a = amountsOf(p.data);
         return a && a.sponsorCents > 0 ? `${money(a.grossCents)} with VAT - ${money(a.sponsorCents)} given for free by the sponsor` : undefined;

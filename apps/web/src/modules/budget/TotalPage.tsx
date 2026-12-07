@@ -55,9 +55,7 @@ function labelColumns<T extends { areaName: string; project: string | null }>(by
 }
 
 const FIGURES: Column<TotalsRowView>[] = [
-  { key: "estGross", header: "ESTIMATED GRAND TOTAL COST", num: true, sort: (r) => r.figures.estimateGrossCents, cell: (r) => money(r.figures.estimateGrossCents) },
   { key: "estOutflow", header: "EXPECTED OUTFLOW", num: true, sort: (r) => r.figures.estimateOutflowCents, cell: (r) => money(r.figures.estimateOutflowCents) },
-  { key: "actGross", header: "ACTUAL GRAND TOTAL COST", num: true, sort: (r) => r.figures.actualGrossCents, cell: (r) => money(r.figures.actualGrossCents) },
   { key: "actOutflow", header: "ACTUAL OUTFLOW", num: true, sort: (r) => r.figures.actualOutflowCents, cell: (r) => money(r.figures.actualOutflowCents) },
   {
     key: "variance",
@@ -76,9 +74,7 @@ function TotalRow({ total, labels }: { total: TotalsBlock["total"]; labels: numb
   return (
     <tr className="total">
       <td className="bold" colSpan={labels}>TOTAL</td>
-      <td className="num">{money(total.estimateGrossCents)}</td>
       <td className={`num ${outflow}`}>{money(total.estimateOutflowCents)}</td>
-      <td className="num">{money(total.actualGrossCents)}</td>
       <td className={`num ${outflow}`}>{money(total.actualOutflowCents)}</td>
       <td className={`num sum${total.outflowOutOfRange ? " cell-negative" : ""}`}>{ratio(total.outflowVariance)}</td>
     </tr>
@@ -175,18 +171,14 @@ export function TotalPage({ kind }: { kind: TotalsKind }) {
               footer={<TotalRow total={block.total} labels={labels} />}
             />
             <BarsChart
-              title={`Cost & Outflow Comparison (${a}, ${blockTitle(block.block)})`}
+              title={`Outflow Comparison (${a}, ${blockTitle(block.block)})`}
               data={rows.map((r) => ({
                 label: r.project ? `${r.areaName} · ${r.project}` : r.areaName,
-                estGross: r.figures.estimateGrossCents,
-                actGross: r.figures.actualGrossCents,
                 estOutflow: r.figures.estimateOutflowCents,
                 actOutflow: r.figures.actualOutflowCents,
               }))}
               xKey="label"
               series={[
-                { key: "estGross", label: "Estimated grand total cost" },
-                { key: "actGross", label: "Actual grand total cost" },
                 { key: "estOutflow", label: "Expected outflow" },
                 { key: "actOutflow", label: "Actual outflow" },
               ]}

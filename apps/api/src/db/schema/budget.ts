@@ -98,7 +98,6 @@ export const lineFigures = pgTable(
     unitGrossCost: numeric({ precision: 14, scale: 4 }),
     // Null sponsor type or VAT rate = the line is incomplete (VAT is not computed yet).
     sponsorType: sponsorTypeEnum(),
-    sponsorValue: numeric({ precision: 14, scale: 2 }),
     vatRate: numeric({ precision: 5, scale: 2 }),
     supplierId: integer().references(() => supplier.id),
     purchaseDate: date(),

@@ -44,8 +44,8 @@ export function sumAmounts(list: Iterable<Amounts>): Amounts {
  * The money of one line in one phase (rules: docs/regole-script-attuale.md, section 3).
  *
  *   net     = quantity x unit cost
- *   sponsor = none: 0, partial: the typed value, total: the whole net
- *   vat     = rate applied to the net (or to net minus sponsor when the sponsor is partial)
+ *   sponsor = none: 0, total: the whole net
+ *   vat     = rate applied to the net (Q1: or to net minus sponsor)
  *   gross   = net + vat
  *   outflow = gross - sponsor
  *
@@ -59,7 +59,7 @@ export function lineAmounts(figures: Figures | null, settings: Settings): LineAm
 
   const net = netCents(figures.quantityMilli, figures.unitCostE4);
   const { sponsorType, vatRate } = figures;
-  const { sponsor, vatBase } = sponsorSplit(sponsorType, figures.sponsorValueCents, net, settings);
+  const { sponsor, vatBase } = sponsorSplit(sponsorType, net, settings);
 
   const vat = sponsorType !== null && vatRate !== null ? percentOf(vatBase, vatRate) : 0;
   const gross = net + vat;
@@ -86,7 +86,7 @@ function grossLineAmounts(figures: Figures, settings: Settings): LineAmounts {
     return { netCents: gross, vatCents: 0, grossCents: gross, sponsorCents: 0, outflowCents: gross, complete: false };
   }
   const { net, vat } = splitGross(gross, vatRate, sponsorType, settings);
-  const sponsor = sponsorType === "total" ? net : sponsorType === "partial" ? (figures.sponsorValueCents ?? 0) : 0;
+  const sponsor = sponsorType === "total" ? net : 0;
   return { netCents: net, vatCents: vat, grossCents: gross, sponsorCents: sponsor, outflowCents: gross - sponsor, complete: true };
 }
 
@@ -101,19 +101,10 @@ export function splitGross(gross: number, rate: number, sponsorType: SponsorType
 }
 
 /** What the sponsor covers of a net cost, and the amount the VAT rate is applied to. */
-export function sponsorSplit(
-  sponsorType: SponsorType | null,
-  sponsorValueCents: number | null,
-  net: number,
-  settings: Settings,
-): { sponsor: number; vatBase: number } {
-  let sponsor = 0;
-  if (sponsorType === "total") sponsor = net;
-  else if (sponsorType === "partial") sponsor = sponsorValueCents ?? 0;
-
-  if (sponsorType === "partial") return { sponsor, vatBase: net - sponsor };
+export function sponsorSplit(sponsorType: SponsorType | null, net: number, settings: Settings): { sponsor: number; vatBase: number } {
+  const sponsor = sponsorType === "total" ? net : 0;
   if (sponsorType === "total" && settings.vatBaseWhenTotalSponsor === "net-minus-sponsor") {
-    return { sponsor, vatBase: net - sponsor }; // open question Q1: VAT on what the sponsor does not cover (zero)
+    return { sponsor, vatBase: 0 }; // open question Q1: VAT on what the sponsor does not cover (nothing)
   }
   return { sponsor, vatBase: net }; // the old script: VAT on the whole net
 }

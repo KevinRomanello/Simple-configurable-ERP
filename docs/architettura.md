@@ -141,7 +141,7 @@ Quando la funzionalità si implementa davvero, cambia solo il corpo (`return db.
 
 Le domande Q1–Q7 sono impostazioni dentro `getSettings()` con il valore dello script (tabella in [regole-script-attuale.md](regole-script-attuale.md#15-domande-aperte--dove-sono-isolate)): la risposta del tesoriere diventa una riga da cambiare.
 
-Fisso per sempre (enum nel codice, non registrati come hardcode): fasi `estimate`/`actual`, tipi sponsor `none`/`partial`/`total`, priorità `High`/`Medium`/`Low`.
+Fisso per sempre (enum nel codice, non registrati come hardcode): fasi `estimate`/`actual`, tipi sponsor `none`/`total`, priorità `High`/`Medium`/`Low`.
 
 ## Modello dati (v0)
 
@@ -155,7 +155,7 @@ Soldi in `numeric` nel database e in interi nel codice: importi in centesimi, qu
 | `area`          | id, code, name, position, derived                                                                                                     | Seed: MT + DMT, SW, HW, CM, MGT, RT e ADMINISTRATION (`derived`: calcolata dal registro, [spese-fuori-budget.md](spese-fuori-budget.md)) |
 | `project`       | id, season_id, area_id, name, owner_name, position                                                                                    | `owner_name` = la persona nella riga gialla del foglio                                                                   |
 | `budget_line`   | id, project_id, position, item, category, priority, note, version, car_season_id                                                      | `category` e `priority` testo validato dal servizio (diventerà chiave esterna); `version` per il blocco ottimistico; `car_season_id` = comprata per la macchina di un'altra stagione (vuoto: quella della sua) |
-| `line_figures`  | id, line_id, phase, quantity, unit_net_cost, unit_gross_cost, sponsor_type, sponsor_value, vat_rate, supplier_id, purchase_date, arrival_date | Unico per (line_id, phase); fase mancante = tutto zero. `arrival_date` si scrive solo in EXPECTED: quella di ACTUAL è calcolata dagli arrivi ([inventario.md](inventario.md), §3) e l'API rifiuta di scriverla. Il prezzo di un'unità è **uno solo**: `unit_net_cost` (senza IVA) oppure `unit_gross_cost` (con IVA, e allora il netto salvato è 0; [prezzo-lordo.md](prezzo-lordo.md)). `vat_rate` conta per il fondo del team; con uno sponsor vale la sua aliquota. Senza fondo, tipo sponsor o aliquota nulli = riga incompleta |
+| `line_figures`  | id, line_id, phase, quantity, unit_net_cost, unit_gross_cost, sponsor_type, vat_rate, supplier_id, purchase_date, arrival_date | Unico per (line_id, phase); fase mancante = tutto zero. `arrival_date` si scrive solo in EXPECTED: quella di ACTUAL è calcolata dagli arrivi ([inventario.md](inventario.md), §3) e l'API rifiuta di scriverla. Il prezzo di un'unità è **uno solo**: `unit_net_cost` (senza IVA) oppure `unit_gross_cost` (con IVA, e allora il netto salvato è 0; [prezzo-lordo.md](prezzo-lordo.md)). `vat_rate` conta per il fondo del team; con uno sponsor vale la sua aliquota. Senza fondo, tipo sponsor o aliquota nulli = riga incompleta |
 | `line_fund`     | id, figures_id, position, fund_id                                                                                                    | I fondi che pagano una riga in una fase, in ordine (da 1 a 4). Vedi [sponsor-e-fondi.md](sponsor-e-fondi.md)                |
 | `fund`          | id, season_id, name, kind (`team`/`external`), type (`fund`/`gift`/`gift_vat`), vat_rate, group_name | "Team's fund" è un fondo `team`, seed, non eliminabile, senza parametri da sponsor. Uno sponsor è un fondo `external` con le sue regole (aliquota, gruppo, cosa dà, dove vanno i soldi, se copre l'IVA). Una sola casella `pays_vat` (Q5 chiusa) |
 | `fund_contract` | id, fund_id, phase, amount, inflow_date                                                                                               | I soldi di uno sponsor: **una riga per sponsor e fase** (unica). `inflow_date` può mancare                              |
@@ -183,7 +183,7 @@ Soldi in `numeric` nel database e in interi nel codice: importi in centesimi, qu
 | `api_token`     | id, name, token_hash (SHA-256, unico), user_id, created_by, created_at, revoked_at | le chiavi dei servizi; la chiave si vede una volta sola |
 | `app_secret`    | name, value | segreti che il server si fa da sé (la chiave dei link personali); non nello storico |
 
-Vincoli, applicati dal servizio con messaggi chiari: quantità e costi ≥ 0; aliquota tra `listVatRates()`; sponsor parziale con 0 < valore ≤ netto; sponsor totale ignora il valore inserito; fondo o fornitore in uso → eliminazione rifiutata (409); fondi di una riga combinabili solo secondo le regole di [sponsor-e-fondi.md](sponsor-e-fondi.md#4-più-fondi-sulla-stessa-riga); `PATCH` di una riga con `version` vecchia → 409.
+Vincoli, applicati dal servizio con messaggi chiari: quantità e costi ≥ 0; aliquota tra `listVatRates()`; fondo o fornitore in uso → eliminazione rifiutata (409); fondi di una riga combinabili solo secondo le regole di [sponsor-e-fondi.md](sponsor-e-fondi.md#4-più-fondi-sulla-stessa-riga); `PATCH` di una riga con `version` vecchia → 409.
 
 **Limiti dell'input** (un solo posto: `apps/api/src/core/validation.ts`; chi li supera riceve 400 con il campo e il motivo, mai un 500). Servono a tenere ogni importo — e ogni somma di importi — esatto: i conti sono in centesimi interi, che smettono di essere esatti sopra circa 9 × 10¹⁵.
 
@@ -191,7 +191,7 @@ Vincoli, applicati dal servizio con messaggi chiari: quantità e costi ≥ 0; al
 | --- | --- |
 | quantità di una voce | fino a 1.000.000 unità |
 | costo unitario netto | fino a 10.000.000 € |
-| costo netto di una voce (quantità × costo) e sponsor parziale | fino a 100.000.000 € |
+| costo netto di una voce (quantità × costo) | fino a 100.000.000 € |
 | contratto, ingresso, BANK | fino a 1.000.000.000 € |
 | date | giorni veri tra il 2000 e il 2100 (`YYYY-MM-DD`) |
 | id, versione | numeri interi in cifre, da 1 a 2.147.483.647 (il massimo di una colonna `integer`) |
@@ -227,7 +227,7 @@ Funzioni pure, input = `Snapshot` (JSON), output = JSON. Una per vista, più i m
 | `outside.ts`             | `outsideBudget`: le righe dell'area derivata dai movimenti fuori budget ([spese-fuori-budget.md](spese-fuori-budget.md)) |
 | `funds.ts`               | `fundSummary(snapshot, phase)`, `inflowsByMonth(rows)`                                                      |
 | `cashflow.ts`            | `cashFlowSummary(snapshot, phase)`                                                                            |
-| `gantt.ts`               | `gantt(snapshot, phase)` (tabelle per blocco + tabella "Team's fund")                                         |
+| `gantt.ts`               | `gantt(snapshot, phase)` (tabelle per blocco + tabella "Team's fund" e la stessa tabella per ogni sponsor, `sponsors`) |
 | `totals.ts`              | `totals(snapshot)`                                                                                            |
 | `analysis.ts`            | `analysisByFund`, `analysisBySupplier`                                                                      |
 | `items.ts`               | `itemsView(snapshot, filters)` (CATEGORY ANALYSES)                                                            |

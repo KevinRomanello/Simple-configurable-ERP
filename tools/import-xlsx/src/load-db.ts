@@ -117,7 +117,6 @@ await db.transaction(async (tx) => {
         quantity: fromScaled(f.quantityMilli, 3),
         unitNetCost: fromScaled(f.unitCostE4, 4),
         sponsorType: f.sponsorType,
-        sponsorValue: f.sponsorValueCents === null ? null : fromCents(f.sponsorValueCents),
         vatRate: f.vatRate === null ? null : f.vatRate.toFixed(2),
         supplierId: f.supplierId === null ? null : supplierIds.get(f.supplierId)!,
         purchaseDate: f.purchaseDate,

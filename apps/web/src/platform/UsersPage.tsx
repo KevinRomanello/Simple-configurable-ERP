@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { platformApi } from "./api";
 import type { Role, UserRow } from "./types";
-import { DataTable, Message, PageHeader, Panel, type Column } from "../core/ui";
+import { DataTable, Field, Message, PageHeader, Panel, type Column } from "../core/ui";
 import { useMe } from "./auth";
+import { ROLE_NAME } from "./permissions";
 import { useAction } from "../core/useAction";
 
 const ROLES: { value: Role; label: string }[] = [
@@ -24,6 +26,9 @@ export function UsersPage() {
   const areas = useQuery({ queryKey: ["areas"], queryFn: platformApi.areas });
   // the boxes the modules that are on offer: the page does not know which they are
   const boxes = useQuery({ queryKey: ["flags"], queryFn: platformApi.flags, enabled: allowed });
+  const [text, setText] = useState("");
+  const searched = text.trim().toLowerCase();
+  const shown = users.data?.filter((u) => `${u.name} ${u.email} ${ROLE_NAME[u.role]}`.toLowerCase().includes(searched));
 
   if (!allowed) return <Message>{me.readOnly ? "Editing is turned off on phones: use a computer to manage users." : "Only an admin can manage users."}</Message>;
 
@@ -99,13 +104,18 @@ export function UsersPage() {
         description="People appear here after their first sign-in, as viewers. A deactivated person cannot use the app from their next request on."
       />
       <Panel>
+        <div className="inline-form" role="search">
+          <Field label="Search" htmlFor="users-search" className="grow">
+            <input id="users-search" className="input small" placeholder="Name, email, role" value={text} onChange={(e) => setText(e.target.value)} />
+          </Field>
+        </div>
         <DataTable
           title="Users"
           columns={columns}
-          rows={users.data}
+          rows={shown}
           rowKey={(u) => u.id}
           rowClass={(u) => (u.active ? undefined : "inactive")}
-          empty="Nobody yet"
+          empty={searched ? "Nobody matches" : "Nobody yet"}
         />
       </Panel>
     </>

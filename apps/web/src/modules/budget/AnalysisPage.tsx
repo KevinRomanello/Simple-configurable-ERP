@@ -34,17 +34,10 @@ type Figures = NonNullable<Line["row"]["estimate"]>;
 // Spending is shown red as soon as it exists, like the old sheet did.
 const red = (figures: Figures | null) => (figures && figures.outflowCents > 0 ? "cell-negative" : undefined);
 
-/** The three columns of one phase: the name, its grand total cost and its outflow. */
+/** The two columns of one phase: the name and its outflow. */
 function phaseColumns(phase: "estimate" | "actual", title: string): Column<Line>[] {
   return [
     { key: `${phase}Name`, header: title, sort: (l) => l.names[phase], cellClass: () => "bold", cell: (l) => l.names[phase] ?? "" },
-    {
-      key: `${phase}Gross`,
-      header: "GRAND TOTAL COST",
-      num: true,
-      sort: (l) => l.row[phase]?.grossCents ?? null,
-      cell: (l) => (l.row[phase] ? money(l.row[phase]!.grossCents) : ""),
-    },
     {
       key: `${phase}Outflow`,
       header: "OUTFLOW",
@@ -72,7 +65,6 @@ export function AnalysisPage({ kind }: { kind: Kind }) {
   const chartRows = data.names.map((names, i) => ({
     name: names.estimate ?? names.actual ?? "",
     estOutflow: block.rows[i]?.estimate?.outflowCents ?? 0,
-    actGross: block.rows[i]?.actual?.grossCents ?? 0,
     actOutflow: block.rows[i]?.actual?.outflowCents ?? 0,
   }));
   const columns = [
@@ -98,34 +90,21 @@ export function AnalysisPage({ kind }: { kind: Kind }) {
           footer={
             <tr className="total">
               <td>TOTAL</td>
-              <td className="num">{money(block.total.estimate.grossCents)}</td>
               <td className="num">{money(block.total.estimate.outflowCents)}</td>
               <td>TOTAL</td>
-              <td className="num">{money(block.total.actual.grossCents)}</td>
               <td className="num">{money(block.total.actual.outflowCents)}</td>
             </tr>
           }
         />
-        <div className="charts">
-          <BarsChart
-            title={`Actual Cost & Outflow Breakdown (${block.block === "ALL" ? "All Items" : block.block})`}
-            data={chartRows}
-            xKey="name"
-            series={[
-              { key: "actGross", label: "Actual Grand Total Cost" },
-              { key: "actOutflow", label: "Actual Outflow" },
-            ]}
-          />
-          <BarsChart
-            title={`Outflow Comparison: Expected vs Actual (${block.block === "ALL" ? "All Items" : block.block})`}
-            data={chartRows}
-            xKey="name"
-            series={[
-              { key: "estOutflow", label: "Expected Outflow" },
-              { key: "actOutflow", label: "Actual Outflow" },
-            ]}
-          />
-        </div>
+        <BarsChart
+          title={`Outflow Comparison: Expected vs Actual (${block.block === "ALL" ? "All Items" : block.block})`}
+          data={chartRows}
+          xKey="name"
+          series={[
+            { key: "estOutflow", label: "Expected Outflow" },
+            { key: "actOutflow", label: "Actual Outflow" },
+          ]}
+        />
       </Panel>
     </>
   );

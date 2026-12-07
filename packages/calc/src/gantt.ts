@@ -2,6 +2,7 @@ import { isAfterBank } from "./bank";
 import { ALL_BLOCK, blocksOf } from "./blocks";
 import { bankInflows, inflowVat } from "./cash";
 import { monthKey, monthRange, monthSpan } from "./dates";
+import { drawnFrom, fundSummary } from "./funds";
 import { computeLines, type CalcLine } from "./lines";
 import type { Snapshot } from "./snapshot";
 import type { Phase } from "./types";
@@ -32,15 +33,27 @@ export interface GanttBlock {
   total: { byMonth: ByMonth; sumCents: number };
 }
 
-export interface TeamFundRow {
+/** A month of the table of a fund: the team's, or a sponsor's. */
+export interface FundRow {
   month: string;
   inflowCents: number;
   /** Purchases paid from the team fund (VAT excluded) plus the VAT the team pays (also on cash sponsors' money). */
   outflowAllCents: number;
   outflowByCategory: Record<string, number>;
   outflowVatCents: number;
-  /** Running balance; null before the month of the BANK balance. */
+  /** Running balance; null before the month of the BANK balance, and always for a sponsor with no sum of money. */
   finalCents: number | null;
+}
+
+/** The table of a sponsor, like the Team's fund: its money coming in, the lines it pays going out, what is left. */
+export interface SponsorFund {
+  fundId: number;
+  name: string;
+  /** False for goods and for a fund with no ceiling: no money comes in and nothing is left. */
+  hasSum: boolean;
+  rows: FundRow[];
+  /** Drawn by lines with no purchase date yet, which are in no month. */
+  undatedCents: number;
 }
 
 export interface Gantt {
@@ -48,7 +61,9 @@ export interface Gantt {
   months: string[];
   /** Blocks without any movement are left out. */
   blocks: GanttBlock[];
-  teamFund: { categories: string[]; rows: TeamFundRow[] };
+  teamFund: { categories: string[]; rows: FundRow[] };
+  /** The sponsors of CASH FROM's summary of the phase, by name. */
+  sponsors: SponsorFund[];
 }
 
 /** A cash movement of one line: the purchase on its date, or the VAT on its deadline. */
@@ -161,9 +176,42 @@ function buildBlock(snapshot: Snapshot, block: string, movements: Movement[]): G
   return { block, areas, total: { byMonth: totalByMonth, sumCents: sum(totalByMonth) } };
 }
 
+const total = <T>(list: T[], cents: (item: T) => number) => list.reduce((sum, item) => sum + cents(item), 0);
+
+function sponsorFunds(snapshot: Snapshot, lines: CalcLine[], phase: Phase): SponsorFund[] {
+  return fundSummary(snapshot, phase, lines).map(({ fundId, name, totalContractCents }) => {
+    const fund = snapshot.funds.find((f) => f.id === fundId)!;
+    const hasSum = totalContractCents !== null;
+    const contracts = hasSum ? snapshot.contracts.filter((c) => c.fundId === fundId && c.phase === phase) : [];
+    const drawn = lines.flatMap((line) =>
+      line[phase].shares
+        .filter((share) => share.fundId === fundId)
+        .map((share) => ({ ...drawnFrom(fund, share, line[phase].amounts), category: line.category, date: line[phase].purchaseDate })),
+    );
+    const dates = [...contracts.map((c) => c.inflowDate), ...drawn.map((d) => d.date)];
+    const span = monthSpan(dates.flatMap((date) => (date ? [monthKey(date)] : [])));
+
+    let left = 0;
+    const rows = (span ? monthRange(span[0], span[1]) : []).map((month, index): FundRow => {
+      // a contract without a date is money the sponsor has promised already: it counts from the first month
+      const inflowCents = total(contracts.filter((c) => (c.inflowDate ? monthKey(c.inflowDate) === month : index === 0)), (c) => c.amountCents);
+      const inMonth = drawn.filter((d) => d.date && monthKey(d.date) === month);
+      const outflowVatCents = total(inMonth, (d) => d.vatCents);
+      const outflowAllCents = total(inMonth, (d) => d.netCents) + outflowVatCents;
+      const outflowByCategory = Object.fromEntries(
+        snapshot.lookups.categories.map((category) => [category, total(inMonth.filter((d) => d.category === category), (d) => d.netCents)]),
+      );
+      left += inflowCents - outflowAllCents;
+      return { month, inflowCents, outflowAllCents, outflowByCategory, outflowVatCents, finalCents: hasSum ? left : null };
+    });
+
+    return { fundId, name, hasSum, rows, undatedCents: total(drawn.filter((d) => !d.date), (d) => d.netCents + d.vatCents) };
+  });
+}
+
 /**
  * EXPECTED/ACTUAL GANTT of one phase (rules: docs/regole-script-attuale.md, section 10):
- * outflows per area, project and month, plus the "Team's fund" balance table.
+ * outflows per area, project and month, plus the "Team's fund" balance table and the same table for each sponsor.
  */
 export function gantt(snapshot: Snapshot, phase: Phase): Gantt {
   const lines = computeLines(snapshot);
@@ -198,7 +246,7 @@ export function gantt(snapshot: Snapshot, phase: Phase): Gantt {
   const bankMonth = bankDate === null ? null : monthKey(bankDate);
 
   let running = bank !== null && bankDate === null ? bank.amountCents : 0;
-  const rows = months.map((month): TeamFundRow => {
+  const rows = months.map((month): FundRow => {
     let inflowCents = inflows
       .filter((i) => monthKey(i.inflowDate!) === month && afterBank(i.inflowDate))
       .reduce((total, i) => total + i.amountCents, 0);
@@ -228,5 +276,5 @@ export function gantt(snapshot: Snapshot, phase: Phase): Gantt {
     return { month, inflowCents, outflowAllCents, outflowByCategory, outflowVatCents, finalCents };
   });
 
-  return { phase, months, blocks, teamFund: { categories, rows } };
+  return { phase, months, blocks, teamFund: { categories, rows }, sponsors: sponsorFunds(snapshot, lines, phase) };
 }

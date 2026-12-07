@@ -188,3 +188,32 @@ describe("reading the history", () => {
     expect((await history("?table=project")).entries[0].actor.email).toBe("pm@team.test");
   });
 });
+
+describe("searching the history", () => {
+  it("finds a change by a value of the row, before or after, or by who made it, never by the name of a column", async () => {
+    const project = (await api.post("/api/budget/projects", { areaCode: "sw", name: "Steering 100%" })).body;
+    await api.patch(`/api/budget/projects/${project.id}`, { name: "Brakes" });
+    const found = async (search: string) => (await history(`?search=${encodeURIComponent(search)}`)).entries.map((e) => `${e.table} ${e.action}`);
+    expect(await found("steering")).toEqual(["project update", "project insert"]); // the value before counts, capitals do not
+    expect(await found("brak")).toEqual(["project update"]);
+    expect(await found("100%")).toEqual(["project update", "project insert"]);
+    expect(await found("0%0")).toEqual([]); // % is a character, not a wildcard
+    expect(await found("owner_name")).toEqual([]);
+    expect((await found("admin@team")).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("never reaches what the person cannot read: the registry stays with the admins", async () => {
+    expect((await api.post("/api/registry/tables", { name: "Secretive" })).status).toBe(201);
+    expect((await history("?search=Secretive")).entries.length).toBeGreaterThan(0);
+    const pm = api.as({ email: "pm@team.test", role: "pm" });
+    expect((await pm.get("/api/audit?search=Secretive")).body.entries).toEqual([]);
+  });
+
+  it("tells the whole save: the price of a line is found by the line's name", async () => {
+    const project = (await api.post("/api/budget/projects", { areaCode: "sw", name: "P" })).body;
+    const line = (await api.post(`/api/budget/projects/${project.id}/lines`, { item: "Gyroscope", figures: { estimate: { quantity: 1, unitNetCost: "10" } } })).body;
+    await api.patch(`/api/budget/lines/${line.id}`, { version: 1, figures: { estimate: { unitNetCost: "600" } } });
+    const tables = (await history("?search=gyro")).entries.filter((e) => e.action === "update").map((e) => e.table);
+    expect(tables.sort()).toEqual(["budget_line", "line_figures"]);
+  });
+});

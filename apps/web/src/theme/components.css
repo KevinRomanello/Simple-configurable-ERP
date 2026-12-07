@@ -1958,15 +1958,6 @@ a.chip {
   margin-bottom: var(--space-s);
   font-weight: 700;
 }
-.charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
-  gap: var(--space-m);
-}
-.charts > * {
-  min-width: 0;
-}
-
 /* --- sign-in, user menu, users and history (not designed in Figma yet) -------------------------- */
 .btn {
   text-decoration: none;

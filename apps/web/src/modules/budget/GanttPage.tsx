@@ -9,12 +9,13 @@ import { blockTitle } from "./blocks";
 import { money, month } from "../../core/format";
 import { TableBox } from "../../core/ExportBlocks";
 import { SortTh } from "../../core/SortTh";
-import { Loading, Message, PageHeader, Panel, Table } from "../../core/ui";
+import { Loading, Message, PageHeader, Panel, Table, Tabs } from "../../core/ui";
+import { useBrowserChoice } from "../../core/useBrowserChoice";
 import { GanttTabs } from "./viewTabs";
 import { useSort } from "../../core/sort";
 
 type ProjectRow = Gantt["blocks"][number]["areas"][number]["rows"][number];
-type TeamFundRow = Gantt["teamFund"]["rows"][number];
+type FundRow = Gantt["teamFund"]["rows"][number];
 
 /** EXPECTED GANTT / ACTUAL GANTT: outflows per area, project and month, and the team fund balance. */
 export function GanttPage() {
@@ -31,7 +32,7 @@ export function GanttPage() {
     <>
       <PageHeader
         title="GANTT"
-        description="Outflow per month, EXPECTED or ACTUAL. When the team pays the VAT, only the net leaves on the purchase date and the VAT leaves on its deadline."
+        description="Outflow per month, EXPECTED or ACTUAL. When the team pays the VAT, only the net leaves on the purchase date and the VAT leaves on its deadline. Below, month by month, the team's own cash or the money of a sponsor: what comes in, what goes out, what is left."
         tabs={<GanttTabs />}
       />
 
@@ -52,7 +53,7 @@ export function GanttPage() {
         />
       )}
 
-      <TeamFundTable gantt={data} />
+      <Funds gantt={data} />
     </>
   );
 }
@@ -123,57 +124,78 @@ function BlockTable({ gantt, blockName, chips }: { gantt: Gantt; blockName: stri
   );
 }
 
-/** What the team's own cash does month by month, starting from the BANK balance. */
-function TeamFundTable({ gantt }: { gantt: Gantt }) {
-  const { rows, categories } = gantt.teamFund;
-  const sort = useSort<TeamFundRow>({
+/** The money of a fund month by month: the team's own cash (starting from the BANK balance), or a sponsor's, chosen with the tabs. */
+function Funds({ gantt }: { gantt: Gantt }) {
+  const [chosen, choose] = useBrowserChoice<string>("erp.gantt-fund", ["team", ...gantt.sponsors.map((s) => String(s.fundId))]);
+  const sponsor = gantt.sponsors.find((s) => String(s.fundId) === chosen);
+  const name = sponsor?.name ?? "Team's fund";
+  const rows = sponsor?.rows ?? gantt.teamFund.rows;
+  if (gantt.sponsors.length === 0 && rows.length === 0) return null;
+
+  return (
+    <Panel title={gantt.sponsors.length === 0 ? name : undefined}>
+      {gantt.sponsors.length > 0 && (
+        <Tabs label="Fund" value={sponsor ? chosen : "team"} onChange={choose} tabs={[{ key: "team", label: "Team's fund" }, ...gantt.sponsors.map((s) => ({ key: String(s.fundId), label: s.name }))]} />
+      )}
+      {rows.length === 0 ? (
+        <Message>Nothing with a date yet.</Message>
+      ) : (
+        <FundTable key={name} name={name} rows={rows} categories={gantt.teamFund.categories} withSum={sponsor?.hasSum ?? true} />
+      )}
+      {sponsor && sponsor.undatedCents > 0 && <p className="hint">Without a purchase date, in no month: {money(sponsor.undatedCents)}.</p>}
+    </Panel>
+  );
+}
+
+/** `withSum` false for a sponsor of goods or with no ceiling: no money comes in and nothing is left. */
+function FundTable({ name, rows, categories, withSum }: { name: string; rows: FundRow[]; categories: string[]; withSum: boolean }) {
+  const sort = useSort<FundRow>({
     month: (r) => r.month,
     inflow: (r) => r.inflowCents,
     all: (r) => r.outflowAllCents,
-    ...Object.fromEntries(categories.map((c) => [`category:${c}`, (r: TeamFundRow) => r.outflowByCategory[c] ?? 0])),
+    ...Object.fromEntries(categories.map((c) => [`category:${c}`, (r: FundRow) => r.outflowByCategory[c] ?? 0])),
     vat: (r) => r.outflowVatCents,
     final: (r) => r.finalCents,
   });
-  if (rows.length === 0) return null;
 
   return (
-    <Panel title="Team's fund">
-      <TableBox title="Team's fund monthly outflow">
+    <>
+      <TableBox title={`${name} monthly outflow`}>
         <Table className="frozen">
           <thead>
             <tr>
               <SortTh sort={sort} by="month">MONTH</SortTh>
-              <SortTh sort={sort} by="inflow" className="num">INFLOW</SortTh>
+              {withSum && <SortTh sort={sort} by="inflow" className="num">INFLOW</SortTh>}
               <SortTh sort={sort} by="all" className="num">OUTFLOW ALL</SortTh>
               {categories.map((c) => <SortTh key={c} sort={sort} by={`category:${c}`} className="num">{`OUTFLOW ${c.toUpperCase()}`}</SortTh>)}
               <SortTh sort={sort} by="vat" className="num">OUTFLOW VAT</SortTh>
-              <SortTh sort={sort} by="final" className="num sum sum-last">FINAL ALL</SortTh>
+              {withSum && <SortTh sort={sort} by="final" className="num sum sum-last">FINAL ALL</SortTh>}
             </tr>
           </thead>
           <tbody>
             {sort.sorted(rows).map((row) => (
               <tr key={row.month}>
                 <td className="bold">{month(row.month)}</td>
-                <td className="num">{money(row.inflowCents, true)}</td>
+                {withSum && <td className="num">{money(row.inflowCents, true)}</td>}
                 <td className="num">{money(row.outflowAllCents, true)}</td>
                 {categories.map((c) => <td key={c} className="num">{money(row.outflowByCategory[c] ?? 0, true)}</td>)}
                 <td className="num">{money(row.outflowVatCents, true)}</td>
-                <td
-                  className={`num sum sum-last bold ${row.finalCents === null ? "" : row.finalCents < 0 ? "cell-negative" : "cell-positive"}`}
-                >
-                  {row.finalCents === null ? "" : money(row.finalCents)}
-                </td>
+                {withSum && (
+                  <td className={`num sum sum-last bold ${row.finalCents === null ? "" : row.finalCents < 0 ? "cell-negative" : "cell-positive"}`}>
+                    {row.finalCents === null ? "" : money(row.finalCents)}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </Table>
       </TableBox>
       <BarsChart
-        title="Monthly Outflow (All)"
+        title={`Monthly Outflow (${name})`}
         data={rows.map((r) => ({ month: month(r.month), outflow: r.outflowAllCents }))}
         xKey="month"
         series={[{ key: "outflow", label: "OUTFLOW ALL" }]}
       />
-    </Panel>
+    </>
   );
 }

@@ -45,7 +45,7 @@ Nel menù sono **una voce, TOTAL**, nel gruppo Views, e le tre pagine sono le su
 
 - in alto la **scelta**: la stagione, l'anno solare o la macchina (di base quella di oggi: la stagione in corso, l'anno in corso, la macchina della stagione in corso), e **Compare with**;
 - **Rows**: *Areas* (le righe del vecchio TOTAL) o *Projects* (ogni progetto con la sua area); **Block**: ALL o una categoria, come prima;
-- la tabella di TOTAL (grand total e outflow, EXPECTED e ACTUAL, scostamento) e il grafico;
+- la tabella di TOTAL (outflow EXPECTED e ACTUAL, scostamento; fino al 7 dicembre 2026 anche il grand total) e il grafico;
 - **Money in** (non per la macchina): una tabella con entrate, outflow (blocco ALL) e la loro differenza, per EXPECTED e ACTUAL, e le entrate una per una (BANK con la sua data, ogni sponsor, ogni inflow). L'IVA dell'11% sugli inflow non c'è: sta in CASH FLOW;
 - con **Compare with**: si sceglie la fase (EXPECTED o ACTUAL) e la tabella diventa outflow di A, di B, differenza e % per area o progetto, con il grafico delle due; le entrate diventano A, B, differenza e % per fonte.
 

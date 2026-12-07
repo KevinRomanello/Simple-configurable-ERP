@@ -80,7 +80,6 @@ export function outsideBudget(entries: OutsideEntry[], sections: Map<string, str
       unitCostE4: m.netCents * 100,
       unitGrossE4: null,
       sponsorType: "none" as const,
-      sponsorValueCents: null,
       vatRate: 0,
       fundIds: [],
       supplierId: null,

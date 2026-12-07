@@ -186,9 +186,9 @@ lineAmounts(figures, "abc");               // errore PRIMA di eseguire: "abc" no
 
 ```ts
 describe("lineAmounts", () => {
-  it("partial sponsor: VAT only on what the sponsor does not cover", () => {
-    const a = lineAmounts(net1000({ sponsorType: "partial", sponsorValueCents: 40_000, vatRate: 22 }), settings);
-    expect(a).toMatchObject({ vatCents: 13_200, outflowCents: 73_200 });
+  it("total sponsor: the sponsor covers the whole net, VAT stays (old script behaviour)", () => {
+    const a = lineAmounts(net1000({ sponsorType: "total", vatRate: 22 }), settings);
+    expect(a).toMatchObject({ vatCents: 22_000, outflowCents: 22_000 });
   });
 });
 ```

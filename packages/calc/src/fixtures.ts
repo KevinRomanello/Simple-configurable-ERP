@@ -60,7 +60,6 @@ export function figures(qty: number, unitEuros: number, overrides: Partial<Figur
     quantityMilli: Math.round(qty * 1000),
     unitCostE4: Math.round(unitEuros * 10_000),
     sponsorType: "none",
-    sponsorValueCents: null,
     vatRate: 22,
     fundIds: [],
     supplierId: null,

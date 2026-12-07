@@ -43,9 +43,9 @@ export function linesOfYear(lines: CalcLine[], year: string): CalcLine[] {
     }));
 }
 
-/** The GRAND TOTAL of the phases written in but without a purchase date yet: they are in no year. */
-export function undatedGross(lines: CalcLine[]): Record<Phase, number> {
+/** The outflow of the phases written in but without a purchase date yet: they are in no year. */
+export function undatedOutflow(lines: CalcLine[]): Record<Phase, number> {
   const sum = (phase: Phase) =>
-    lines.filter((l) => l[phase].figures !== null && l[phase].purchaseDate === null).reduce((cents, l) => cents + l[phase].amounts.grossCents, 0);
+    lines.filter((l) => l[phase].figures !== null && l[phase].purchaseDate === null).reduce((cents, l) => cents + l[phase].amounts.outflowCents, 0);
   return { estimate: sum("estimate"), actual: sum("actual") };
 }

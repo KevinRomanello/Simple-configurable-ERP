@@ -129,7 +129,7 @@ La migrazione `0009_one_kind_of_sponsor.sql` ha trasformato gli sponsor in cassa
 ## 7. Cosa è rimasto di prima
 
 - **Righe senza fondo**: il motore usa la formula di prima con tipo di sponsor e aliquota digitati. Le colonne SPONSOR e SPONSOR VALUE sono state tolte dalla griglia: una riga nuova resta *incompleta* (icona gialla) finché non scegli CASH FROM.
-- **Sponsor «parziale» importato dal foglio** (una voce nel foglio reale): il valore digitato resta e vale, perché toglierlo cambierebbe il costo della riga. Non si può creare una nuova voce così.
+- **Lo sponsor «parziale» non c'è più** (7 dicembre 2026, «era proprio sbagliato»): era lo sconto del foglio vecchio (uno sponsor abbuona una parte del prezzo, che nessuno paga). Uno sconto **si scrive nel prezzo**. Non va confuso con una riga pagata da **più fondi** (§4), dove tutto il prezzo è pagato. La migrazione `0052_no_partial_sponsor.sql` mette nel prezzo lo sconto di ogni riga che ne avesse uno (l'outflow non cambia), toglie la colonna `sponsor_value` e il valore `partial`; l'import del foglio fa la stessa cosa (`unitPriceE4`). L'unica riga così nei dati (una del foglio reale, HW) è stata scritta a 600 € prima della migrazione. La riconciliazione col foglio ora **segnala 31 differenze, tutte di quella riga**: netto, lordo e quota sponsor 400 € più bassi; ogni outflow, saldo, CASH FLOW e Gantt coincide ancora.
 - **La casella «paga IVA» non c'è più** (tolta il 26/10/2026): un fondo copre sempre l'IVA, e per non farla pagare si mette 0%. Prima era una sola per sponsor (migrazione `0007`); nei dati del foglio tutti gli sponsor la avevano, quindi i numeri non sono cambiati.
 - Le aliquote delle righe già assegnate a uno sponsor si ignorano: vale quella dello sponsor. La migrazione ha dato a ogni sponsor l'aliquota più usata dalle sue righe (22% per tutti, nei dati attuali).
 
@@ -186,9 +186,19 @@ Un fondo che **non ha un tetto**: chi lo dà dice di comprare con lui e basta, q
 
 **Differenze di cui tenere conto**: non esiste nel foglio né nello script (la riconciliazione col foglio non lo conosce: su un database che ne ha uno segnala «the engine has it with no limit»). La migrazione `0031_unlimited_fund.sql` aggiunge la colonna `fund.unlimited` (falso di base: nessun dato cambia) e un vincolo (`fund_unlimited_is_a_sponsor_fund`: solo uno sponsor di tipo «fund»). Una **nuova stagione** copia i suoi fondi, anche senza limite.
 
+## 11. Il Gantt di ogni sponsor (7 dicembre 2026)
+
+Sotto le tabelle per area, il GANTT ha le **schede dei fondi**: **Team's fund** e uno per sponsor (quelli del riepilogo di CASH FROM della fase scelta: chi ha soldi nella fase, e chi non ha una somma, merce o fondo senza limite). La scheda scelta si ricorda in quel browser (`erp.gantt-fund`), anche passando fra EXPECTED e ACTUAL.
+
+- La tabella è quella del Team's fund: per mese **INFLOW** (i contratti, alla loro data; un contratto senza data conta dal primo mese), **OUTFLOW ALL**, l'outflow per categoria senza IVA, **OUTFLOW VAT** e **FINAL ALL** (quanto resta allo sponsor), con il grafico dell'outflow. I mesi sono quelli di quel fondo.
+- Ciò che una riga prende da un fondo è la stessa regola di CASH FROM (`drawnFrom` in `funds.ts`): netto e IVA della sua quota; per la merce il valore netto della riga, più l'IVA della controfattura (che paga il team).
+- Per la merce e il fondo senza limite non ci sono soldi: niente INFLOW né FINAL, solo l'outflow.
+- Le righe **senza data d'acquisto** non sono in nessun mese: sotto la tabella si dice quanto valgono. FINAL dell'ultimo mese meno quella cifra è il «cash left» di CASH FROM.
+- Codice: `sponsorFunds` in `packages/calc/src/gantt.ts`, `Funds` e `FundTable` in `modules/budget/GanttPage.tsx`.
+
 ## 9. Prove
 
-- `packages/calc/src/settle.test.ts` (17): regali B e C, aliquota dello sponsor, il fondo che copre l'IVA (anche a 0%), sponsor parziale importato, più fondi (resto, ordine del foglio, ultimo fondo in negativo, netto che ci sta con l'IVA, fino a sei fondi uno dopo l'altro), righe senza fondo. I numeri dei casi con più fondi sono calcolati a mano prima di lanciare il test.
+- `packages/calc/src/settle.test.ts` (16): regali B e C, aliquota dello sponsor, il fondo che copre l'IVA (anche a 0%), più fondi (resto, ordine del foglio, ultimo fondo in negativo, netto che ci sta con l'IVA, fino a sei fondi uno dopo l'altro), righe senza fondo. I numeri dei casi con più fondi sono calcolati a mano prima di lanciare il test.
 - `packages/calc/src/cash.test.ts` (8) e `vat.test.ts`: l'11% sugli inflow e il giorno in cui si paga (ultimo giorno del trimestre, primo giorno, anno bisestile; `firstDayOfNextQuarter` confrontato con un calcolo indipendente su ogni giorno dal 2000 al 2100), CASH FLOW, Gantt, saldi.
 - `apps/api/src/modules/budget/funds.routes.test.ts` e `budget.routes.test.ts`: definizione dello sponsor e sue regole, nomi unici (anche in parallelo), i soldi dello sponsor (messi, sostituiti, tolti, anche insieme), combinazioni rifiutate con il motivo, un cambiamento rifiutato non tocca la riga.
 - Riconciliazione col foglio (`pnpm reconcile`, anche `-- --db` dopo `load --replace`): **1.995 controlli uguali**, con le aliquote ora prese dallo sponsor e anche dopo il 26/10/2026 (il foglio non ha inflow e tutti i suoi sponsor coprono l'IVA).

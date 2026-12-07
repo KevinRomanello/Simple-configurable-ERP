@@ -26,7 +26,7 @@ const HELP: Record<string, Help> = {
   unitNetCost:
     "The price of one piece, VAT excluded. If you only know the total, enter quantity 1 and the total cost, and write the detail in NOTE (for example that the item is measured in kg). The price is typed here or in GROSS UNIT COST: the other one is worked out from it.",
   unitGrossCost:
-    "The price of one piece, VAT included. The price is typed here or in NET UNIT COST: the other one is worked out from it. With a partial sponsor type the net price.",
+    "The price of one piece, VAT included. The price is typed here or in NET UNIT COST: the other one is worked out from it.",
   net: "Quantity × net unit cost: the cost without VAT. Calculated.",
   vat: "The VAT on the net cost, from the VAT % of the line or the rate of the fund. In the subtotal and total rows it is only the VAT the team pays out of its own money. Calculated.",
   fund: "The fund the money is taken from: the team's own money, or the virtual wallet of a sponsor. Rest on a cell to see what each fund pays.",

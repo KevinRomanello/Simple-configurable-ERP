@@ -1,6 +1,6 @@
 import {
   analysisByFund, analysisBySupplier, blocksOf, cashFlowByMonth, cashFlowSummary, computeLines, fundContractsByMonth,
-  fundSummary, gantt, itemsView, linesOfYear, moneyIn, totals, totalsOfLines, undatedGross, vatReport, type CalcLine,
+  fundSummary, gantt, itemsView, linesOfYear, moneyIn, totals, totalsOfLines, undatedOutflow, vatReport, type CalcLine,
   type ItemsFilters, type Phase, type Snapshot,
 } from "@erp/calc";
 import { notFound } from "../../core/errors";
@@ -56,7 +56,7 @@ export async function getYearTotals(year: number) {
   return {
     ...totalsOfSeasons(linesOfYear(lines, y), seasons[0]!.snapshot),
     moneyIn: moneyIn(seasons.map((s) => s.snapshot), y),
-    undated: undatedGross(lines),
+    undated: undatedOutflow(lines),
   };
 }
 

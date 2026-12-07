@@ -79,14 +79,14 @@ export async function buildSeason(size: Size) {
     // the figures of each line in the two phases, and who pays them
     const figures: (typeof lineFigures.$inferInsert)[] = [];
     for (const line of lines) {
-      const type = pick(["none", "none", "none", "partial", "total"] as const);
+      const type = pick(["none", "none", "none", "none", "total"] as const);
       const unit = between(100, 50_000);
       for (const phase of ["estimate", "actual"] as const) {
         if (phase === "actual" && rand() < 0.3) continue;
         const day = between(0, 330);
         figures.push({
           lineId: line.id, phase, quantity: String(between(1, 40)), unitNetCost: money(unit), sponsorType: type,
-          sponsorValue: type === "partial" ? money(between(100, 2000)) : null, vatRate: pick(["0", "10", "22"]),
+          vatRate: pick(["0", "10", "22"]),
           supplierId: pick(suppliers).id, purchaseDate: seasonDay(day), arrivalDate: phase === "actual" && rand() < 0.5 ? seasonDay(day + between(3, 30)) : null,
         });
       }
