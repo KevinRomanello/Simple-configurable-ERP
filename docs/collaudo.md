@@ -840,3 +840,12 @@ Il registro dimostrativo, l'account e il token di prova sono stati tolti dopo la
 - **Visto provando e corretto:** cercando il nome di un articolo uscivano le righe della voce («version 2 → 3») ma non il prezzo cambiato, che è in una riga senza il nome. Ora una corrispondenza mostra tutto il salvataggio.
 - **Prove** (sul Mac, Docker ancora bloccato): API, cartella dello storico e architettura 30 (3 nuove: per valore prima e dopo, per persona, non per nome di colonna, `%` letterale; il prezzo trovato dal nome della voce; un `pm` non trova ciò che è delle anagrafiche); sito 334 senza il file delle anagrafiche; typecheck pulito.
 - **Nel browser** (admin): in History «IMU SBG» mostra i due salvataggi del 7 dicembre con il prezzo «1000 → 600» e lo sponsor «partial → none»; una parola che non c'è dice «No change matches». In Users la ricerca trova per email e per ruolo, e «Nobody matches» quando non c'è.
+
+**7 dicembre 2026, sera: tutto rilanciato in Docker e baseline nuova.** Docker si era bloccato (comandi appesi, orologio della macchina virtuale indietro di due giorni: da lì le 11 prove di Ctrl+Z cadute): chiusi a forza i suoi processi e riaperto, dati di sviluppo intatti, orologio a posto.
+- **Prove nei contenitori:** motore 288, anagrafiche 67, API 705 (3 saltati), sito 345 (1 saltato); typecheck pulito. Ctrl+Z di nuovo verde.
+- **Benchmark:** baseline rinnovata tutta, con una corsa di conferma tutta «same answer» ([prestazioni.md](prestazioni.md), §3).
+
+**7 dicembre 2026: il logo E-Agle nel sito** ([stile-interfaccia.md](stile-interfaccia.md), riga «Il logo E-Agle»). Chiesto dall'utente, con i disegni presi da Figma.
+- **Visto provando e corretto:** avevo preso la versione bianca del logo e usata anche nera: su Figma chiaro e scuro sono due disegni diversi, e la nera veniva un negativo. Ora ci sono i due file e li sceglie il tema.
+- **Nel browser:** menù (chiaro, scuro, telefono), accesso (chiaro, scuro, telefono, senza scorrimento di lato), icona della scheda, sagoma di caricamento (con le letture rallentate di proposito, chiaro e scuro); HOME senza niente da fare, schermata d'avvio e testa del modulo pubblico viste mettendo il loro disegno nella pagina, non dallo stato vero.
+- **Prove:** sito 345 (1 saltato), typecheck pulito, build di produzione con i cinque file SVG. **Non provato:** un modulo pubblico vero, il tema «alto contrasto» di Windows, Safari su iPhone.

@@ -9,6 +9,7 @@ import { forgetUndo } from "../core/undo";
 import { SessionProvider } from "../core/session";
 import { isReadOnlyHere, lockEditing } from "./permissions";
 import { SCREEN, useMaxWidth } from "../core/screen";
+import { Boot } from "../core/ui";
 
 const MeContext = createContext<Me | null>(null);
 
@@ -36,7 +37,7 @@ export const forgetUser = (queryClient: QueryClient) => {
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useQuery({ queryKey: ["me"], queryFn: platformApi.me });
-  if (me.isPending) return <p className="empty">Loading…</p>;
+  if (me.isPending) return <Boot />;
   // an answer of the server (a deactivated account) is worded by the server; no answer is "cannot be reached"
   if (me.error instanceof ApiError) return <p className="empty">{me.error.message}. Ask an admin if this is a mistake.</p>;
   if (me.isError) return <p className="empty">The server cannot be reached. Try again in a moment.</p>;

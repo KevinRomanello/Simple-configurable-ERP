@@ -15,6 +15,10 @@
 :root {
   color-scheme: light;
 
+  /* The logo: Figma draws one for light grounds and another for dark ones (theme/brand) */
+  --eagle-mask: url("./brand/eagle-on-light.svg");
+  --lockup-mask: url("./brand/lockup-on-light.svg");
+
   /* Brand */
   --primary-strong: #c1cc00;
   --primary-default: #f3ff17;
@@ -166,6 +170,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
+    --eagle-mask: url("./brand/eagle-on-dark.svg");
+    --lockup-mask: url("./brand/lockup-on-dark.svg");
     --primary-strong: #fbffb2;
     --primary-soft: #919900;
     --secondary-strong: #99b2ff;
@@ -263,6 +269,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --eagle-mask: url("./brand/eagle-on-dark.svg");
+  --lockup-mask: url("./brand/lockup-on-dark.svg");
   --primary-strong: #fbffb2;
   --primary-soft: #919900;
   --secondary-strong: #99b2ff;

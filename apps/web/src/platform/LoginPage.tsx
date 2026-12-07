@@ -1,6 +1,7 @@
 import { faRightToBracket, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
+import { Eagle, Lockup } from "../core/ui";
 import { platformApi } from "./api";
 import { loginProblem } from "./loginProblem";
 
@@ -19,9 +20,10 @@ export function LoginPage() {
 
   return (
     <main className="login">
+      <Eagle className="watermark" />
       <section className="login-card">
-        <div className="brand">
-          <strong>E-Agle TRT</strong>
+        <div className="login-brand">
+          <Lockup />
           <span className="label-s muted">Budget and inventory</span>
         </div>
         <h1>Sign in</h1>

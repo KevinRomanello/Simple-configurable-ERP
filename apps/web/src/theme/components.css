@@ -22,15 +22,41 @@
 }
 .brand {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-xs);
   padding: 0 var(--space-xs);
 }
 .brand-text {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
+  align-items: center;
+  gap: var(--space-xs);
+}
+/* The team's logo (core/ui/Eagle.tsx): a mask over the colour of the text; the drawing itself follows the theme (tokens.css). */
+.eagle,
+.lockup {
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+}
+.eagle {
+  width: 28px;
+  aspect-ratio: 277 / 258;
+  -webkit-mask: var(--eagle-mask) center / contain no-repeat;
+  mask: var(--eagle-mask) center / contain no-repeat;
+}
+.lockup {
+  width: min(260px, 100%);
+  aspect-ratio: 522 / 101;
+  -webkit-mask: var(--lockup-mask) center / contain no-repeat;
+  mask: var(--lockup-mask) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .eagle,
+  .lockup {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 /* The menu can be hidden: the page then takes the whole width and a button at its corner brings the menu back. */
 .shell.collapsed {
@@ -847,6 +873,27 @@ textarea.input {
   width: 100%;
   height: 180px;
 }
+/* the eagle as a watermark inside the box that waits */
+.skeleton > .skeleton-box {
+  display: grid;
+  place-items: center;
+}
+.skeleton-box > .eagle {
+  width: 132px;
+  color: var(--text-strong);
+  opacity: 0.14;
+}
+/* The first screen of the site, while the server says who is in (platform/auth.tsx): the eagle, appearing and moving like the skeleton */
+.boot {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+}
+.boot > .eagle {
+  width: 112px;
+  color: var(--text-strong);
+  animation: skeleton-in 0.2s 0.15s both, skeleton-beat 1.6s 0.35s ease-in-out infinite;
+}
 .skeleton-line {
   width: 100%;
   height: 14px;
@@ -868,7 +915,8 @@ textarea.input {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton,
+  .boot > .eagle {
     animation: none;
   }
 }
@@ -927,6 +975,14 @@ textarea.input {
 }
 .todo:empty {
   display: none;
+}
+.todo-none {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.todo-none > .eagle {
+  width: 36px;
 }
 .todo:not(:empty) + .todo-none {
   display: none;
@@ -1963,13 +2019,32 @@ a.chip {
   text-decoration: none;
 }
 .login {
+  position: relative;
+  overflow: hidden;
   min-height: 100%;
   display: grid;
   place-items: center;
   padding: var(--space-l);
   background: var(--bg-weak);
 }
+/* the big faint eagle behind the card, cut by the corner of the screen */
+.login > .watermark {
+  position: absolute;
+  right: -14vmin;
+  bottom: -14vmin;
+  width: 90vmin;
+  color: var(--text-strong);
+  opacity: 0.05;
+}
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+}
 .login-card {
+  position: relative;
+  text-align: center;
   width: min(380px, 100%);
   display: flex;
   flex-direction: column;
@@ -1979,9 +2054,6 @@ a.chip {
   border-radius: var(--radius-m);
   background: var(--bg-null);
   box-shadow: var(--shadow-float);
-}
-.login-card .brand {
-  padding: 0;
 }
 .sidebar-footer {
   position: sticky;
@@ -3374,6 +3446,10 @@ div.ra-under .ra-under-box {
 }
 .public-form-card {
   width: min(640px, 100%);
+}
+.public-form-card header .lockup {
+  width: min(220px, 100%);
+  margin-bottom: var(--space-m);
 }
 .public-form-card header h1 {
   margin: 0 0 var(--space-xs);

@@ -27,51 +27,56 @@ docker compose exec api sh -c "cd /app/apps/api && BENCH=1 npx vitest run test/p
 | le pagine | 31 pagine (21 del budget, del registro e dell'inventario, 10 del nucleo: stagioni, Settings, utenti, storico, aree, liste) e la lettura dello snapshot (`calculation: snapshot of the season`), con nomi che restano uguali quando gli indirizzi cambiano (G4–G6): nella prova si aggiorna solo l'indirizzo |
 | i contratti | quanto costa una chiamata al meccanismo di `core/contracts.ts` (§4) |
 
-| i salvataggi | dal 30 novembre 2026, dopo le pagine (cambiano i dati): una casella del registro, un movimento nuovo, una casella del budget. Si misura la risposta al salvataggio; le pagine che poi si rileggono sono già misurate sopra. La risposta non si confronta (porta id e versioni nuove) e non è nella baseline |
+| i salvataggi | dal 30 novembre 2026, dopo le pagine (cambiano i dati): una casella del registro, un movimento nuovo, una casella del budget. Si misura la risposta al salvataggio; le pagine che poi si rileggono sono già misurate sopra. La risposta non si confronta (porta id e versioni nuove): nella baseline contano solo i tempi |
 
 **Cosa non misura:** più richieste insieme, la rete e il browser (la tabella e i grafici del sito: §7).
 
-## 3. I numeri di riferimento (baseline di fine G5, 27 novembre 2026; rinnovate solo le righe la cui risposta è cambiata apposta: `core: settings` in G6, `me` in G8, `me`, TO PAY e le righe da pagare nella fase D, `treasury: register` e `treasury: financial statement` con gli anni e i periodi del registro, di nuovo `treasury: register` con i conti come lista)
+## 3. I numeri di riferimento (baseline rinnovata tutta il 7 dicembre 2026)
 
-Rispetto alla baseline di fine G4: **tutte le risposte identiche** tranne `core: settings`, che dalla tappa 2 di G5 non ha più unità, posti e campi (stanno nella pagina nuova `inventory: lists of Settings`); le pagine dentro il ±10% (la corsa salvata: lo snapshot +1% e -1%, PENDING -4% e +1%, l'elenco degli articoli +4% e +4%). Le pagine `core: units` e `core: places` si chiamano ora `inventory: units` e `inventory: places` (sono dell'inventario, a `/api/inventory/units` e `/locations`), e PENDING si misura a `/api/inventory-budget/pending`. Prima di G1 le pagine del budget, del registro e dell'inventario erano queste stesse, dentro il rumore.
+Rinnovata **tutta** perché è cambiata la stagione inventata: senza lo sponsor parziale i numeri a caso di `dataset.ts` cadono diversamente, quindi quasi tutte le risposte sono diverse dalla baseline di prima, e i tempi di prima e di dopo non si confrontano riga per riga. Entrano nella baseline anche le due pagine di REGISTRY e i tre salvataggi. La corsa di conferma: 70 confronti «same answer», nessun «DIFFERENT ANSWER», e nessuna pagina più lenta del 10% **e** di 1 ms (sopra il 10% solo indirizzi da meno di 2 ms). Misura dei contratti a 110 ns: computer quasi libero. Due righe da stress sono salvate un po' alte (il foglio di un'area 130 ms e `budget: funds summary` 135; nella conferma 116 e 111).
 
 Millisecondi, mediana di 15 richieste, su questo computer (Docker su Mac). **I numeri si confrontano solo sullo stesso computer.**
 
 | Pagina | real: mediana | real: p95 | real: KB | stress: mediana | stress: p95 | stress: KB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| calculation: snapshot of the season | 25.67 | 40.28 | 819 | 96.08 | 107.1 | 3492 |
-| me (every page starts here) | 0.83 | 1.03 | 0 | 0.63 | 0.66 | 0 |
-| core: seasons | 0.86 | 0.93 | 0 | 1.08 | 1.11 | 0 |
-| core: settings | 1.31 | 1.88 | 0 | 2.05 | 2.1 | 0 |
-| core: users | 0.79 | 0.98 | 0 | 0.81 | 0.9 | 0 |
-| core: history | 1.17 | 3.77 | 20 | 1.33 | 5.84 | 20 |
-| core: history of a table | 1.28 | 1.37 | 20 | 1.27 | 1.49 | 20 |
-| core: areas | 0.54 | 0.57 | 0 | 0.49 | 0.53 | 0 |
-| core: categories | 0.45 | 0.57 | 0 | 0.48 | 2.14 | 0 |
-| inventory: units | 0.45 | 0.57 | 0 | 0.5 | 0.57 | 0 |
-| inventory: places | 0.5 | 0.66 | 1 | 0.5 | 0.52 | 1 |
-| core: settings of the calculation | 0.64 | 0.74 | 0 | 0.63 | 0.74 | 0 |
-| budget: area sheet | 29.4 | 41.86 | 326 | 113.26 | 127.54 | 1670 |
-| budget: funds | 1.14 | 1.25 | 6 | 1.12 | 1.3 | 6 |
-| budget: CASH FLOW | 33.89 | 36.14 | 2 | 154.38 | 188.76 | 2 |
-| budget: gantt expected | 30.05 | 38.54 | 47 | 119.82 | 137.78 | 184 |
-| budget: gantt actual | 28.23 | 31.57 | 50 | 115.77 | 133.78 | 168 |
-| budget: TOTAL | 27.73 | 28.74 | 115 | 116.33 | 134.74 | 414 |
-| budget: funds summary | 26.68 | 30.03 | 4 | 112.06 | 133.04 | 4 |
-| budget: analysis of the funds | 32.85 | 34.26 | 30 | 141.76 | 171.08 | 30 |
-| budget: analysis of the suppliers | 35.42 | 48.63 | 68 | 152.91 | 183.65 | 69 |
-| budget: items view | 28.29 | 29.5 | 265 | 119.15 | 140.88 | 999 |
-| budget: inflows | 6.07 | 6.69 | 8 | 25.38 | 26.11 | 8 |
-| treasury: register | 8.04 | 8.9 | 352 | 37.09 | 49.18 | 1784 |
-| treasury: financial statement | 5.07 | 5.53 | 9 | 26.25 | 28.11 | 9 |
-| treasury×budget: TO PAY | 27.97 | 39.59 | 223 | 118.69 | 141.69 | 1257 |
-| treasury×budget: payments to tie | 1.21 | 1.33 | 4 | 2.37 | 2.6 | 20 |
-| treasury×budget: lines to pay | 25.64 | 26.66 | 65 | 113.41 | 152.18 | 369 |
-| inventory: items | 7.9 | 9.16 | 173 | 34.69 | 41.42 | 872 |
-| inventory×budget: PENDING | 33.38 | 47.38 | 231 | 240.12 | 258.3 | 1193 |
-| inventory: components | 14.08 | 14.98 | 4 | 237.09 | 256.72 | 21 |
-| inventory: statistics | 31.46 | 34.26 | 11 | 138.6 | 158.1 | 53 |
-| inventory: lists of Settings | 1.19 | 1.26 | 2 | 2.47 | 2.58 | 2 |
+| calculation: snapshot of the season | 24.11 | 27.7 | 774 | 95.79 | 110.55 | 3254 |
+| me (every page starts here) | 0.78 | 1.1 | 0 | 0.63 | 0.76 | 0 |
+| core: seasons | 1.03 | 1.18 | 0 | 1.2 | 1.31 | 0 |
+| core: settings | 1.44 | 1.86 | 0 | 2.12 | 2.3 | 0 |
+| core: users | 1 | 1.08 | 0 | 0.95 | 2.52 | 0 |
+| core: history | 1.44 | 1.59 | 20 | 1.21 | 1.33 | 20 |
+| core: history of a table | 1.42 | 3.45 | 20 | 1.3 | 1.36 | 20 |
+| core: areas | 0.64 | 0.68 | 0 | 0.47 | 0.57 | 0 |
+| core: categories | 0.61 | 0.64 | 0 | 0.44 | 0.55 | 0 |
+| inventory: units | 0.63 | 0.67 | 0 | 0.42 | 0.59 | 0 |
+| inventory: places | 0.65 | 0.76 | 1 | 0.62 | 0.67 | 1 |
+| core: settings of the calculation | 0.8 | 0.91 | 0 | 0.83 | 0.94 | 0 |
+| budget: area sheet | 28.98 | 31.66 | 315 | 129.57 | 341.59 | 1590 |
+| budget: funds | 1.25 | 1.6 | 6 | 1.29 | 1.48 | 6 |
+| budget: CASH FLOW | 34.48 | 48.07 | 2 | 151.22 | 216.59 | 2 |
+| budget: gantt expected | 30 | 30.99 | 102 | 130.57 | 170.11 | 246 |
+| budget: gantt actual | 30.83 | 32.11 | 96 | 123.51 | 153 | 229 |
+| budget: TOTAL | 31.39 | 64.08 | 113 | 117.83 | 223.19 | 408 |
+| budget: funds summary | 27.96 | 29.95 | 4 | 135.4 | 158.83 | 4 |
+| budget: analysis of the funds | 34.21 | 81.84 | 30 | 152.94 | 248.54 | 30 |
+| budget: analysis of the suppliers | 35.82 | 66.14 | 68 | 154.82 | 195.75 | 69 |
+| budget: items view | 28.23 | 29.13 | 271 | 119.02 | 138.19 | 995 |
+| budget: inflows | 6.54 | 11.8 | 8 | 27.81 | 41.49 | 8 |
+| treasury: register | 7.78 | 8.86 | 353 | 37.68 | 52.05 | 1723 |
+| treasury: financial statement | 5.32 | 6.09 | 9 | 26.85 | 27.61 | 9 |
+| treasury×budget: TO PAY | 31.03 | 49.01 | 263 | 114.63 | 186.03 | 1378 |
+| treasury×budget: payments to tie | 1.41 | 1.61 | 4 | 2.58 | 2.74 | 22 |
+| treasury×budget: lines to pay | 28.04 | 39.54 | 86 | 106.8 | 121.6 | 453 |
+| inventory: items | 8.76 | 9.97 | 173 | 34.74 | 35.28 | 872 |
+| inventory×budget: PENDING | 34.5 | 43.49 | 222 | 231.04 | 248.91 | 1171 |
+| inventory: components | 16.06 | 18.41 | 4 | 230.51 | 251.31 | 21 |
+| inventory: statistics | 31.61 | 58.99 | 11 | 131.97 | 152 | 53 |
+| inventory: lists of Settings | 1.35 | 1.66 | 2 | 2.66 | 3.07 | 2 |
+| registry: movements | 23.43 | 50.7 | 400 | 54.74 | 57.83 | 401 |
+| registry: budget lines | 46.56 | 191.31 | 771 | 136.79 | 160.53 | 782 |
+| save: a cell of the register | 1.27 | 2.8 | 0 | 3.6 | 35.35 | 0 |
+| save: a new movement | 1.03 | 1.25 | 0 | 2.31 | 5.88 | 0 |
+| save: a cell of the budget | 1.05 | 1.18 | 0 | 1.17 | 1.71 | 0 |
 
 **Come si rinnova:** con `BENCH_SAVE=1`, solo quando il computer è libero (niente browser o build che girano: alla chiusura di G4 una corsa salvata con il pannello del browser aperto aveva pagine al +10–15%, ed è stata rifatta), poi una seconda corsa di conferma senza salvare.
 
@@ -81,7 +86,7 @@ Millisecondi, mediana di 15 richieste, su questo computer (Docker su Mac). **I n
 
 ## 4. Cosa se ne ricava
 
-- **Alla taglia reale ogni pagina risponde in meno di 40 ms**; alla taglia cinque volte più grande in 100–250 ms. Non c'è niente da correggere oggi.
+- **Alla taglia reale ogni pagina risponde in meno di 50 ms**; alla taglia cinque volte più grande in 100–250 ms. Non c'è niente da correggere oggi.
 - **Quasi tutto il tempo delle pagine del budget è la lettura dello snapshot**: 24 ms su 29 alla taglia reale (96 su 113 allo stress). Ogni pagina rilegge e ricalcola tutta la stagione. Cresce in modo lineare con le righe, ed è il punto a cui guardare se un giorno servisse andare più veloci. Non lo tocca la fase G, e le porte di G6 fanno le **stesse query**, solo divise per proprietario.
 - **Due pagine escono dalla riga allo stress:** PENDING (240 ms) e l'elenco dei componenti (238 ms, e non passa dallo snapshot: calcola i costi di tutti i pezzi che si fanno). Alla taglia reale sono 35 e 14 ms. Da tenere d'occhio, fuori dalla fase G.
 - **I contratti costano poco:** una domanda a una porta (`contracts.ask`) è circa 100 ns, contro i 6 ns di una chiamata normale; una query al database costa almeno 100.000 ns. La differenza è un millesimo di una query. Il meccanismo non tiene elenchi fatti a ogni chiamata: cerca in una mappa e scorre pochi elementi.
@@ -126,7 +131,7 @@ Dopo G4–G6 si aggiornano gli indirizzi nell'elenco delle pagine di `perf.test.
 | `apps/api/test/perf/dataset.ts` | la stagione inventata |
 | `apps/api/test/perf/baseline.json` | i numeri e le impronte di riferimento (`real` e `stress`) |
 
-**REGISTRY con le tabelle del sito** (1 dicembre 2026): il benchmark misura anche `registry: movements` e `registry: budget lines` (non sono ancora nella baseline: si aggiungono alla prossima corsa a computer libero). Alla taglia reale 25–46 ms e 47–85 ms in tre corse, sotto la soglia di 150 ms; da stress 107 e 245 ms. Budget lines calcola **ogni** stagione: quando saranno molte, la mossa è caricare le stagioni chiuse solo se servono.
+**REGISTRY con le tabelle del sito** (1 dicembre 2026): il benchmark misura anche `registry: movements` e `registry: budget lines` (nella baseline dal 7 dicembre 2026). Alla taglia reale 25–46 ms e 47–85 ms in tre corse, sotto la soglia di 150 ms; da stress 107 e 245 ms. Budget lines calcola **ogni** stagione: quando saranno molte, la mossa è caricare le stagioni chiuse solo se servono.
 
 ## 7. Il sito nel browser (30 novembre 2026)
 

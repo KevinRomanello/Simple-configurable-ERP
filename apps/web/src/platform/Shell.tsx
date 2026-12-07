@@ -13,7 +13,7 @@ import { LabelsProvider } from "./labels";
 import { useChosenSeasonId } from "./season";
 import { SCREEN, useMaxWidth } from "../core/screen";
 import { IconButton } from "../core/Button";
-import { PageScope, Skeleton } from "../core/ui";
+import { Eagle, PageScope, Skeleton } from "../core/ui";
 import { loadAllPages } from "../core/lazyPage";
 import { QuickFind } from "./SearchDialog";
 import { ExportProvider } from "../core/ExportBlocks";
@@ -168,6 +168,7 @@ export function Shell() {
   };
   const brand = (
     <div className="brand-text">
+      <Eagle />
       <strong>E-Agle TRT</strong>
     </div>
   );

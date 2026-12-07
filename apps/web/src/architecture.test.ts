@@ -62,9 +62,7 @@ describe("the site and the engine of the registry", () => {
   });
 
   it("says when a read fails: data are waited with Loading (or a DataTable), never with a hand-written «Loading…»", () => {
-    // the two that are outside the signed-in site and say their own failures: the sign-in and the public form
-    const allowed = ["./platform/auth.tsx", "./modules/registry/FormPage.tsx"];
-    const own = Object.entries(files).filter(([path, text]) => !allowed.includes(path) && />Loading…</.test(text)).map(([path]) => path);
+    const own = Object.entries(files).filter(([, text]) => />Loading…</.test(text)).map(([path]) => path);
     expect(own).toEqual([]);
     // the code of a page is waited with its shape alone (lazyPage says when it cannot be loaded)
     const wrong = Object.entries(files).filter(([, text]) => /fallback=\{<Loading\b/.test(text)).map(([path]) => path);

@@ -53,7 +53,7 @@ Il motore è **generico e configurabile**: regole, liste, ruoli, moduli e anagra
 
 - Il nome della squadra, **E-Agle TRT**, in cima al menù.
 - L'identità visiva viene dai file Figma della squadra (regola 6 di `CLAUDE.md`; i dettagli e le fonti in [docs/stile-interfaccia.md](docs/stile-interfaccia.md)). Il restyling del 28 novembre 2026 l'ha mantenuta: l'utente chiede di migliorare l'interfaccia **senza perdere l'identità**.
-- Il logo E-Agle è su Figma ma non è ancora usato nell'app.
+- Il logo E-Agle (dai file Figma) sta dove si entra e dove si aspetta, mai dietro tabelle o numeri ([docs/stile-interfaccia.md](docs/stile-interfaccia.md)).
 
 ## Evidence on Hand
 

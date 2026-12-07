@@ -2,7 +2,7 @@ import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Fragment, type ReactNode } from "react";
 import { Link, Navigate } from "react-router";
-import { PageHeader, Panel } from "../core/ui";
+import { Eagle, PageHeader, Panel } from "../core/ui";
 import { useMe } from "./auth";
 import { byOrder, useManifests, type HomePart, type Manifest } from "./manifest";
 import type { Me } from "./types";
@@ -31,7 +31,7 @@ export function HomePage() {
         {todo.length > 0 && (
           <Panel title="To do">
             <ul className="todo">{draw(todo)}</ul>
-            <p className="muted todo-none">Nothing is waiting for you.</p>
+            <p className="muted todo-none"><Eagle /> Nothing is waiting for you.</p>
           </Panel>
         )}
         {sections.length > 0 && <div className="stack">{draw(sections)}</div>}

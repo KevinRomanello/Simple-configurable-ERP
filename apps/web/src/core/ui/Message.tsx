@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "../api";
 import { Button } from "../Button";
 import { useFailedRead } from "../failedRead";
+import { Eagle } from "./Eagle";
 
 /** A line in place of the content: loading, not found, nothing there yet. */
 export function Message({ children }: { children: ReactNode }) {
@@ -12,7 +13,7 @@ export function Message({ children }: { children: ReactNode }) {
 export const Skeleton = () => (
   <div className="skeleton" role="status" aria-label="Loading">
     <span className="skeleton-title" />
-    <span className="skeleton-box" />
+    <span className="skeleton-box"><Eagle /></span>
   </div>
 );
 

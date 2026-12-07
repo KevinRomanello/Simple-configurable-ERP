@@ -8,7 +8,7 @@ import { registry, type FormQuestion, type LinkedRef, type PublicForm } from "./
 import { Button } from "../../core/Button";
 import { ValueInput } from "./Values";
 import { SearchSelect } from "../../core/SearchSelect";
-import { Field } from "../../core/ui";
+import { Boot, Field, Lockup } from "../../core/ui";
 import { readAsBase64 } from "./registry";
 
 /**
@@ -28,7 +28,7 @@ export function FormPage() {
           {form.error instanceof ApiError && form.error.status === 401 ? <>This form is for the members: <a href="/">sign in to the site</a>, then open this link again.</> : form.error.message}
         </p>
       )}
-      {!form.data && !form.error && <p className="empty">Loading…</p>}
+      {!form.data && !form.error && <Boot />}
       {form.data && <FormBody key={form.data.form.slug} form={form.data.form} signedIn={form.data.signedIn} slug={slug} token={token} prefill={params} />}
     </main>
   );
@@ -261,7 +261,7 @@ function FormShell({ form, children }: { form: PublicForm; children: ReactNode }
   return (
     <article className="panel public-form-card">
       <header>
-        <p className="label-s muted">E-Agle TRT</p>
+        <Lockup />
         <h1>{form.title}</h1>
         {form.person && <p className="muted">Signed in as {form.person}</p>}
         {form.description && <p className="pre-wrap">{form.description}</p>}
