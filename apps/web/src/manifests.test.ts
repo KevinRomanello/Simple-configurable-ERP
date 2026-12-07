@@ -104,24 +104,30 @@ describe("the code of the pages", () => {
 });
 
 describe("HOME, from the manifests", () => {
-  const keys = (me: Me, place: "todo" | "section") => homeParts(on(me), me, place).map((part) => part.key);
+  const keys = (me: Me, place: "todo" | "section", phone = false) => homeParts(on(me), me, place, phone).map((part) => part.key);
 
   it("shows everything to an admin: what is waiting first, then the figures and the tools", () => {
     expect(keys(person("admin", ALL), "todo")).toEqual(["to-pay", "to-tie", "late-inflows", "to-receive"]);
-    expect(keys(person("admin", ALL), "section")).toEqual(["areas", "balances", "inventory", "forms"]);
+    expect(keys(person("admin", ALL), "section")).toEqual(["areas", "upcoming", "movements", "shelf", "forms"]);
   });
 
   it("shows each person their own work: a user pays and ties nothing, a viewer only looks", () => {
     expect(keys(person("pm", { canSeeToPay: true, canManageInventory: true }), "todo")).toEqual(["to-pay", "to-receive"]);
     expect(keys(person("pm", { canManageCash: true, canChangeInflows: true, canSeeToPay: true }), "todo")).toEqual(["to-pay", "to-tie", "late-inflows", "to-receive"]);
-    expect(keys(person("viewer", {}), "todo")).toEqual(["to-receive"]);
-    expect(keys(person("viewer", {}), "section")).toEqual(["areas", "inventory", "forms"]);
+    // a viewer cannot take goods in: nothing is waiting for them
+    expect(keys(person("viewer", {}), "todo")).toEqual([]);
+    expect(keys(person("viewer", {}), "section")).toEqual(["areas", "upcoming", "movements", "shelf", "forms"]);
+  });
+
+  it("puts the shelf before the budget on a phone, for who is in the workshop", () => {
+    expect(keys(person("admin", ALL), "section", true)).toEqual(["shelf", "movements", "areas", "upcoming", "forms"]);
   });
 
   it("loses the parts of a module that is off, and of the bridges with it", () => {
     expect(keys(person("admin", ALL, { treasury: false }), "todo")).toEqual(["late-inflows", "to-receive"]);
     expect(keys(person("admin", ALL, { budget: false }), "todo")).toEqual([]);
-    expect(keys(person("admin", ALL, { budget: false }), "section")).toEqual(["balances", "inventory", "forms"]);
+    expect(keys(person("admin", ALL, { budget: false }), "section")).toEqual(["movements", "shelf", "forms"]);
+    expect(keys(person("admin", ALL, { inventory: false }), "section")).toEqual(["areas", "upcoming", "forms"]);
     expect(keys(person("admin", ALL, { budget: false, inventory: false, treasury: false, registry: false }), "section")).toEqual([]);
   });
 });

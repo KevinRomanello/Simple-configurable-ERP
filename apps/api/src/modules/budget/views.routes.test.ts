@@ -37,6 +37,23 @@ describe("views over data written through the API", () => {
     expect(body.estimate.monthly).toHaveLength(2);
   });
 
+  it("what is coming from today on: the VAT to pay only for who sees TO PAY", async () => {
+    const team = (await api.get("/api/budget/funds")).body[0];
+    const project = (await api.post("/api/budget/projects", { areaCode: "sw", name: "P" })).body;
+    const figures = { quantity: 1, unitNetCost: "100", sponsorType: "none", vatRate: 22, fundIds: [team.id], purchaseDate: "2099-01-10" };
+    await api.post(`/api/budget/projects/${project.id}/lines`, { item: "Bought", category: "Asset", figures: { actual: figures } });
+    await api.post(`/api/budget/projects/${project.id}/lines`, { item: "Long ago", figures: { estimate: { ...figures, purchaseDate: "2000-01-10" } } });
+    await api.post("/api/budget/inflows", { phase: "estimate", sourceName: "Y", amount: "1000", inflowDate: "2099-02-01" });
+    const { body } = await api.get("/api/budget/views/upcoming");
+    expect(body.map((u: { kind: string; label: string; cents: number }) => [u.kind, u.label, u.cents])).toEqual([
+      ["purchase", "Bought", -10_000],
+      ["inflow", "Y", 100_000],
+      ["vat", "", -2_200],
+    ]);
+    const viewer = await api.as({ email: "viewer@team.test", role: "viewer" }).get("/api/budget/views/upcoming");
+    expect(viewer.body.map((u: { kind: string }) => u.kind)).toEqual(["purchase", "inflow"]);
+  });
+
   it("gantt shows the running balance of the team fund", async () => {
     await buildScenario();
     const { body } = await api.get("/api/budget/views/gantt?phase=estimate");

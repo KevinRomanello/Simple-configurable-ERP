@@ -101,6 +101,8 @@ p {
 .bold { font-weight: 700; }
 .muted { color: var(--text-soft); }
 .sub { color: var(--text-sub); }
+/* said to whoever hears the page, not shown */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 button,
 input,

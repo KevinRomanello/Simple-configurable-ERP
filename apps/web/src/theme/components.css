@@ -937,49 +937,91 @@ textarea.input {
   opacity: 0.5;
   transition: opacity 0.2s 0.15s;
 }
-/* HOME (platform/home.tsx): what is waiting at the left, the figures and the tools of one's work beside it; one under the other when
-   there is no room */
+/* HOME (platform/home.tsx): a grid of tiles, as the Dashboard of the telemetry app on Figma (node 855:26245): a lighter ground with no
+   edge, large figures, lists parted by fine lines. Two columns: a wide tile and, beside it, a narrow one; on a phone, one column. */
+/* shortcut: a wide and its narrow tile come from the same module, so both are there or neither; a lone one would leave a column empty */
 .home {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
-  gap: var(--space-2xl);
-  align-items: start;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-m);
 }
-.home > * {
+.home > section,
+.home-tile {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
   min-width: 0;
 }
-/* the titles of the two columns on the same line, with or without a link beside them */
+.home-tile.wide {
+  grid-column: 1;
+}
+.home-tile.narrow {
+  grid-column: 2;
+}
+@media (max-width: 767px) {
+  .home-tile.wide,
+  .home-tile.narrow {
+    grid-column: 1 / -1;
+  }
+}
+.home-tile:empty {
+  display: none;
+}
+.home-tile > .panel,
+.todo-tile,
+.todo-none {
+  border-radius: var(--radius-m);
+  background: var(--bg-soft);
+}
+.home-tile > .panel {
+  flex: 1;
+  padding: var(--space-m) var(--space-l) var(--space-l);
+}
+/* the titles of a row on the same line, with or without a link beside them */
 .home .panel-title,
 .home .panel-head {
   min-height: var(--control-h-small);
 }
-/* narrower than a page: the figures share the width instead of wrapping one by one */
-.home .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-}
-.home .card,
-.home .card + .card {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
 .todo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-m);
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--stroke-sub);
-  border-radius: var(--radius-m);
-  background: var(--bg-null);
-  overflow: hidden;
 }
 .todo:empty {
   display: none;
+}
+.todo-tile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-m) var(--space-l);
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+.todo-tile:hover {
+  border-color: var(--stroke-strong);
+}
+.todo-tile .muted {
+  font-size: 12px;
+}
+.todo-count {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.todo-tile.warn > .todo-count {
+  color: var(--warning-text);
 }
 .todo-none {
   display: flex;
   align-items: center;
   gap: var(--space-s);
+  margin: 0;
+  padding: var(--space-m) var(--space-l);
 }
 .todo-none > .eagle {
   width: 36px;
@@ -987,38 +1029,134 @@ textarea.input {
 .todo:not(:empty) + .todo-none {
   display: none;
 }
-.todo > li + li {
-  border-top: 1px solid var(--stroke-sub);
+/* the areas: the name, two bars (what is expected, under it what is spent), the two figures */
+.area-bars,
+.home-rows,
+.home-forms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.todo-row {
+.area-bars li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--control-h-small);
+}
+.area-bars .bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+.bars i,
+.bars-legend i {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-3xs);
+}
+.bars i.expected,
+.bars-legend i.expected {
+  background: var(--stroke-strong);
+}
+.bars i.spent,
+.bars-legend i.spent {
+  background: var(--button-bg);
+}
+.bars-legend {
   display: flex;
   align-items: center;
-  gap: var(--space-m);
-  min-height: 56px;
-  padding: var(--space-xs) var(--space-m);
+  gap: var(--space-2xs);
+  margin: 0;
+  font-size: 12px;
+}
+.bars-legend i {
+  width: var(--space-xs);
+  height: var(--space-xs);
+}
+.bars-legend i.expected {
+  margin-left: var(--space-s);
+}
+.area-bars .figures {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.area-bars .over {
+  color: var(--warning-text);
+}
+/* a list of a tile: what and, under it, when; the figure at the right */
+.home-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-s);
+  padding: var(--space-xs) 0;
+  border-top: 1px solid var(--stroke-sub);
+}
+.home-rows a {
+  overflow-wrap: anywhere;
+}
+.home-rows .meta {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 12px;
+}
+.home-rows .value {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.home-rows .coming-in {
+  color: var(--success-text);
+}
+.home-big {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.home-big strong {
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.home-pairs {
+  margin: 0;
+}
+.home-pairs div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-s);
+  padding: var(--space-xs) 0;
+  border-top: 1px solid var(--stroke-sub);
+}
+.home-pairs dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.home-forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.home-forms .btn {
   text-decoration: none;
 }
-.todo-row:hover {
-  background: var(--bg-soft);
-}
-.todo-row > svg {
-  color: var(--text-soft);
-  font-size: 11px;
-}
-.todo-count {
-  min-width: 40px;
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.todo-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.todo-text .muted {
-  font-size: 12px;
+@media (max-width: 599px) {
+  /* the name and the figures on a line, the bars under them: a line parts an area from the next */
+  .area-bars li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-2xs);
+    min-height: 0;
+    padding: var(--space-xs) 0;
+    border-top: 1px solid var(--stroke-sub);
+  }
+  .area-bars .bars {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 .search-line {
   display: flex;
@@ -1026,11 +1164,6 @@ textarea.input {
 }
 .search-line .input {
   flex: 1;
-}
-@media (max-width: 1099px) {
-  .home {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 /* A bar over a list: the choices of what is shown at the left, the commands on the list at the right (the budget: the phases, then
    Close all / Open all). */

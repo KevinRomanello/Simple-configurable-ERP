@@ -1,7 +1,7 @@
 // The calls of inventory to the API (split from api/client.ts in G7: docs/moduli-architettura.md, §7.1).
 import { ApiError, del, errorMessage, get, patch, post, put } from "../../core/api";
 import type { PriceBasis } from "../../core/calcTypes";
-import type { CategoryFields, ComponentDetail, ComponentRow, InventoryItem, InventoryLists, ItemDetail, ItemField, ItemRow, ItemType, Location, ParamKind, PlanView, PriceChoice, StatsResult, TypeParam } from "./types";
+import type { CategoryFields, ComponentDetail, ComponentRow, InventoryItem, InventoryLists, ItemDetail, ItemField, ItemRow, ItemType, LatestMovement, Location, ParamKind, PlanView, PriceChoice, StatsResult, TypeParam } from "./types";
 
 /** The price selector as the query string the inventory endpoints take. */
 export function priceQuery(price: PriceChoice, extra: Record<string, string | undefined> = {}): string {
@@ -138,6 +138,7 @@ export const inventoryApi = {
   /** Goods that arrive: for a purchase of the budget through the bridge to the budget (its line prices them), else priced by hand. */
   /** Goods from outside the budget (those of a purchase of the budget arrive through the bridge: `send` of `ReceiveForm`). */
   receive: (body: ReceiveBody) => post<{ item: InventoryItem }>("/inventory/receive", body),
+  latestMovements: () => get<LatestMovement[]>("/inventory/movements/latest"),
   addMovement: (body: MovementBody) => post("/inventory/movements", body),
   build: (body: BuildBody) => post("/inventory/builds", body),
   undoMovement: (id: number) => del(`/inventory/movements/${id}`),

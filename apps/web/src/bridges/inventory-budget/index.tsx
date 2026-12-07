@@ -20,5 +20,6 @@ export const inventoryBudgetManifest: Manifest = {
   routes: [{ path: "inventory/pending", season: "chosen", element: <PendingPage /> }],
   menu: [{ group: "inventory", order: 20, element: <MenuLink to="/inventory/pending" icon={faHourglassHalf}>PENDING</MenuLink> }],
   fills: [fill(purposeProjects, inventoryBudgetApi.inventoryProjects), fill(arrivals, true)],
-  home: [{ key: "to-receive", place: "todo", order: 40, element: <PurchasesToReceive /> }],
+  // a viewer cannot take goods in: nothing is waiting for them there
+  home: [{ key: "to-receive", place: "todo", order: 40, shown: (me) => me.role !== "viewer", element: <PurchasesToReceive /> }],
 };

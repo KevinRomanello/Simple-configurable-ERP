@@ -161,6 +161,12 @@ export interface MovementRow {
   builtBy: number | null;
   note: string | null;
 }
+/** One of the last movements of the whole inventory, for HOME. */
+export interface LatestMovement extends Pick<MovementRow, "id" | "kind" | "on" | "quantity" | "toLocation" | "toSpot"> {
+  itemId: number;
+  item: string;
+  unit: string;
+}
 /** A data sheet as the page lists it: the file itself is fetched only when somebody opens it. */
 export interface DatasheetRow {
   id: number;

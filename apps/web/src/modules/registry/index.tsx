@@ -48,5 +48,5 @@ export const registryManifest: Manifest = {
   menu: [{ group: "registry", order: 10, element: <RegistryLinks /> }],
   // the people of the registry, the roles of the ERP taken from it and the keys of the services: admins
   settings: [{ key: "registry", label: "Registry", order: 40, allowed: (me) => me.permissions.canManageSettings, Content: RegistrySettings }],
-  home: [{ key: "forms", place: "section", order: 40, element: <HomeForms /> }],
+  home: [{ key: "forms", place: "section", order: 50, element: <HomeForms /> }],
 };

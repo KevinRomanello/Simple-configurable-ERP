@@ -5,7 +5,7 @@ import { platformApi } from "../../platform/api";
 import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import { findLines } from "./findLines";
-import { HomeAreas, LateInflows } from "./HomeParts";
+import { HomeAreas, HomeUpcoming, LateInflows } from "./HomeParts";
 
 const AnalysisPage = lazyPage(() => import("./AnalysisPage"), "AnalysisPage");
 const AreaPage = lazyPage(() => import("./AreaPage"), "AreaPage");
@@ -69,7 +69,8 @@ export const budgetManifest: Manifest = {
   settings: [{ key: "budget", label: "Budget", order: 10, allowed: (me) => me.permissions.canManageSettings, Content: BudgetSettings, shows: ["seasons", "vatRates"] }],
   finders: [{ key: "lines", title: "Budget lines", order: 10, find: findLines }],
   home: [
-    { key: "areas", place: "section", order: 10, element: <HomeAreas /> },
+    { key: "areas", place: "section", order: 10, size: "wide", element: <HomeAreas /> },
+    { key: "upcoming", place: "section", order: 20, size: "narrow", element: <HomeUpcoming /> },
     { key: "late-inflows", place: "todo", order: 30, shown: (me) => me.permissions.canChangeInflows, element: <LateInflows /> },
   ],
 };

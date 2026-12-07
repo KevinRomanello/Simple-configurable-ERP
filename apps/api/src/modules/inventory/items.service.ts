@@ -2,7 +2,7 @@ import {
   bom, byItem, costContext, onHandMilli, priceHistory, receivedMilli, shelfPrice, stockRows,
   type Bom, type PricePoint, type StockRow,
 } from "@erp/calc";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { contracts, type Db } from "../../core/contracts";
 import { conflict, invalid, notFound } from "../../core/errors";
 import { runWrite, type Tx } from "../../core/tx";
@@ -345,6 +345,29 @@ export async function getItem(itemId: number, query: PriceQuery): Promise<ItemDe
       .filter((p) => p.partId === itemId)
       .map((p) => ({ id: p.componentId, name: itemsById.get(p.componentId)?.name ?? `#${p.componentId}` })),
   };
+}
+
+/** The latest movements of the whole inventory, for HOME. The parts a build took are left to the build. */
+export async function listLatestMovements() {
+  const rows = await db
+    .select({ movement: stockMovement, name: inventoryItem.name, brand: inventoryItem.brand, model: inventoryItem.model, unit: inventoryItem.unit })
+    .from(stockMovement)
+    .innerJoin(inventoryItem, eq(inventoryItem.id, stockMovement.itemId))
+    .where(isNull(stockMovement.builtBy))
+    .orderBy(desc(stockMovement.occurredOn), desc(stockMovement.id))
+    .limit(5);
+  const labels = new Map((await listLocations()).map((l) => [l.code, l.label]));
+  return rows.map(({ movement: m, unit, ...item }) => ({
+    id: m.id,
+    itemId: m.itemId,
+    item: itemLabel(item),
+    unit,
+    kind: m.kind,
+    on: m.occurredOn,
+    quantity: m.quantity,
+    toLocation: m.toLocation === null ? null : (labels.get(m.toLocation) ?? m.toLocation),
+    toSpot: m.toSpot,
+  }));
 }
 
 // --- pictures -------------------------------------------------------------------------------------

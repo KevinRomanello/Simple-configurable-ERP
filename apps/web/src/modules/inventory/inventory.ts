@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { inventoryApi, type ItemBody } from "./api";
 import { platformApi } from "../../platform/api";
-import type { CategoryFields, InventoryItem, ItemDraft, ItemField, ItemType, ParamValues } from "./types";
+import type { CategoryFields, InventoryItem, ItemDraft, ItemField, ItemType, MovementRow, ParamValues } from "./types";
 import { quantity } from "../../core/format";
 import { editNumber, parseNumber } from "./params";
 
@@ -171,3 +171,15 @@ export function useInventoryLookups() {
 }
 
 export type InventoryLookups = NonNullable<ReturnType<typeof useInventoryLookups>>;
+
+export const MOVEMENT_KINDS: Record<MovementRow["kind"], string> = { receipt: "Arrived", use: "Used", transfer: "Moved", adjustment: "Counted", disposal: "Disposed", build: "Made" };
+
+/** The quantity of a movement as it reads on the shelf: arrivals add, uses and disposals take away. With `unit` it follows the number. */
+export function movementQuantity(m: Pick<MovementRow, "kind" | "quantity" | "toLocation" | "toSpot">, unit?: string): string {
+  const milli = Math.round(Number(m.quantity) * 1000);
+  const amount = unit ? `${quantity(milli)}\u00a0${unit}` : quantity(milli);
+  if (m.kind === "use" || m.kind === "disposal") return `−${amount}`;
+  if (m.kind === "receipt" || m.kind === "build") return `+${amount}`;
+  if (m.kind === "transfer") return `${amount} → ${m.toLocation}${m.toSpot ? ` (${m.toSpot})` : ""}`;
+  return milli > 0 ? `+${amount}` : amount; // a count is the difference found
+}

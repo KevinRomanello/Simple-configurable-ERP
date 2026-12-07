@@ -21,7 +21,7 @@ import { ReceiveForm } from "./ReceiveForm";
 import { useMe } from "../../platform/auth";
 import { date, money, moneyE4, quantity } from "../../core/format";
 import { prepareImage } from "../../core/image";
-import { draftBody, draftOf, FIELD_LABELS, makeDefaultsBody, makeDefaultsOf, paramErrors, useInventoryLookups, type InventoryLookups } from "./inventory";
+import { draftBody, draftOf, FIELD_LABELS, makeDefaultsBody, makeDefaultsOf, MOVEMENT_KINDS, movementQuantity, paramErrors, useInventoryLookups, type InventoryLookups } from "./inventory";
 import { ParamValue } from "./ParamValue";
 import { usePrice } from "./price";
 import { SCREEN, useMaxWidth } from "../../core/screen";
@@ -46,17 +46,7 @@ const PLACES_SORT: SortAccessors<StockPlace> = {
   exactly: (p) => p.spot || null,
   quantity: (p) => p.quantityMilli,
 };
-const KIND: Record<MovementRow["kind"], string> = { receipt: "Arrived", use: "Used", transfer: "Moved", adjustment: "Counted", disposal: "Disposed", build: "Made" };
 const FIELD_ORDER: ItemField[] = ["purpose", "safetyCodes", "disposal", "storageNotes", "maintenanceNotes"];
-
-/** The quantity of a movement as it reads on the shelf: arrivals add, uses and disposals take away. */
-function movementQuantity(m: MovementRow): string {
-  const milli = Math.round(Number(m.quantity) * 1000);
-  if (m.kind === "use" || m.kind === "disposal") return `−${quantity(milli)}`;
-  if (m.kind === "receipt" || m.kind === "build") return `+${quantity(milli)}`;
-  if (m.kind === "transfer") return `${quantity(milli)} → ${m.toLocation}${m.toSpot ? ` (${m.toSpot})` : ""}`;
-  return milli > 0 ? `+${quantity(milli)}` : quantity(milli); // a count is the difference found
-}
 
 /** The parts taken for a build have no button of their own: they go back with the build. */
 const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Column<MovementRow>[] => [
@@ -65,7 +55,7 @@ const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Colu
     key: "kind",
     header: "WHAT",
     sort: (m) => m.kind,
-    cell: (m) => <>{KIND[m.kind]}{m.budgetLineId !== null && <span className="muted"> · from the budget</span>}</>,
+    cell: (m) => <>{MOVEMENT_KINDS[m.kind]}{m.budgetLineId !== null && <span className="muted"> · from the budget</span>}</>,
   },
   { key: "quantity", header: "QUANTITY", num: true, sort: (m) => Number(m.quantity), cell: movementQuantity },
   { key: "place", header: "PLACE", sort: (m) => `${m.location} ${m.spot}`, cell: (m) => <><Label kind="location" value={m.location} name={m.location} />{m.spot ? ` (${m.spot})` : ""}</> },
@@ -82,7 +72,7 @@ const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Colu
     key: "undo",
     header: "",
     num: true,
-    cell: (m) => canEdit && m.builtBy === null && <IconButton icon={faRotateLeft} label={`Undo (${KIND[m.kind]}, ${date(m.on)})`} onClick={() => undo(m)} />,
+    cell: (m) => canEdit && m.builtBy === null && <IconButton icon={faRotateLeft} label={`Undo (${MOVEMENT_KINDS[m.kind]}, ${date(m.on)})`} onClick={() => undo(m)} />,
   },
 ];
 
@@ -153,7 +143,7 @@ export function ItemPage() {
   };
 
   const undo = (m: MovementRow) => {
-    const what = m.kind === "build" ? "this build? The pieces leave the shelf and the parts go back to it" : `this ${KIND[m.kind].toLowerCase()}? The shelf goes back as it was before`;
+    const what = m.kind === "build" ? "this build? The pieces leave the shelf and the parts go back to it" : `this ${MOVEMENT_KINDS[m.kind].toLowerCase()}? The shelf goes back as it was before`;
     if (window.confirm(`Undo ${what}. The history keeps both the entry and its undoing.`)) void act(() => inventoryApi.undoMovement(m.id));
   };
 

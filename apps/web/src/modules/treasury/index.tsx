@@ -1,7 +1,6 @@
 import { faBookOpen, faFileInvoiceDollar, faTableList } from "@fortawesome/free-solid-svg-icons";
 import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
-import { HomeBalances } from "./HomeBalances";
 
 const CashLedgerPage = lazyPage(() => import("./CashLedgerPage"), "CashLedgerPage");
 const CashListsPanel = lazyPage(() => import("./CashListsPanel"), "CashListsPanel");
@@ -28,5 +27,4 @@ export const treasuryManifest: Manifest = {
   settings: [
     { key: "register", label: "Register", order: 30, allowed: (me) => me.permissions.canManageSettings || me.permissions.canManageCash, Content: CashListsPanel },
   ],
-  home: [{ key: "balances", place: "section", order: 20, shown: (me) => me.permissions.canManageCash, element: <HomeBalances /> }],
 };

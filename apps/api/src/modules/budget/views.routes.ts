@@ -4,7 +4,7 @@ import { z } from "zod";
 import { id, lookupCode, shortText } from "../../core/validation";
 import {
   getCarTotals, getCashFlowView, getFundAnalysis, getFundsSummary, getGantt, getItemsView, getSupplierAnalysis,
-  getTotals, getVatReport, getYearTotals,
+  getTotals, getUpcoming, getVatReport, getYearTotals,
 } from "./views.service";
 
 const phaseQuery = z.object({ phase: z.enum(PHASES) });
@@ -20,6 +20,7 @@ const itemsQuery = z.object({
 export async function viewsRoutes(app: FastifyInstance) {
   app.get("/views/funds-summary", (request) => getFundsSummary(phaseQuery.parse(request.query).phase));
   app.get("/views/cashflow", () => getCashFlowView());
+  app.get("/views/upcoming", () => getUpcoming());
   app.get("/views/gantt", (request) => getGantt(phaseQuery.parse(request.query).phase));
   // the three TOTAL pages choose their season, year or car on their own, whatever the menu says
   app.get("/views/totals", (request) => getTotals(z.object({ season: id.optional() }).parse(request.query).season));

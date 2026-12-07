@@ -1,7 +1,7 @@
 // The calls of budget to the API (split from api/client.ts in G7: docs/moduli-architettura.md, §7.1).
 import { del, get, patch, post, put } from "../../core/api";
 import type { Bank, Calculation, Fund, FundType, Inflow, NewContract, PriorityRow, SponsorBody, Supplier, TotalsView } from "./types";
-import type { Analysis, AreaSheet, CashFlowSummary, FundSummaryRow, Gantt, ItemsView, MonthlyInflow, Phase, VatReport } from "../../core/calcTypes";
+import type { Analysis, AreaSheet, CashFlowSummary, FundSummaryRow, Gantt, ItemsView, MonthlyInflow, Phase, VatReport, Upcoming } from "../../core/calcTypes";
 import type { NewLineBody } from "./lineDraft";
 
 /** What the budget grid sends when a cell changes (see docs/architettura.md, API). */
@@ -85,6 +85,7 @@ export const budgetApi = {
       actual: { summary: CashFlowSummary; monthly: MonthlyInflow[] };
     }>("/budget/views/cashflow"),
   gantt: (phase: Phase) => get<Gantt>(`/budget/views/gantt?phase=${phase}`),
+  upcoming: () => get<Upcoming[]>("/budget/views/upcoming"),
   // the three TOTAL pages choose their season, year or car on their own, whatever the menu says
   totals: (season: number) => get<TotalsView>(`/budget/views/totals?season=${season}`),
   yearTotals: (year: number) => get<TotalsView>(`/budget/views/totals/year?year=${year}`),

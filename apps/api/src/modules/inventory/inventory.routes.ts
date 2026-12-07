@@ -8,7 +8,7 @@ import {
   buildInput, componentsQuery, createItemInput, createParamInput, createTypeInput, DATASHEET_LIMITS, datasheetQuery, imageInput, itemsQuery, movementInput,
   orderInput, paramFilters, partInput, planQuery, priceQuery, receiveInput, statsQuery, updateItemInput, updateParamInput, updatePartInput, updateTypeInput,
 } from "./inventory.schema";
-import { createItem, deleteItem, getImage, getItem, listItems, removeImage, setImage, updateItem } from "./items.service";
+import { createItem, deleteItem, getImage, getItem, listItems, listLatestMovements, removeImage, setImage, updateItem } from "./items.service";
 import {
   createLocation, createUnit, deleteLocation, deleteUnit, getCategoryFields, listLocations, listUnits, orderLocations, readLists, updateUnit,
   setCategoryFields, setUncategorizedFields, updateLocation,
@@ -89,6 +89,7 @@ export async function inventoryRoutes(app: FastifyInstance) {
   app.post("/receive", async (request, reply) => reply.code(201).send(await receive(receiveInput.parse(request.body))));
   app.post("/movements", async (request, reply) => reply.code(201).send(await addMovement(movementInput.parse(request.body))));
 
+  app.get("/movements/latest", () => listLatestMovements());
   app.delete("/movements/:id", async (request, reply) => {
     await undoMovement(itemParam.parse(request.params).id);
     return reply.code(204).send();

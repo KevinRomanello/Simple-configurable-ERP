@@ -201,6 +201,23 @@ describe("what happens on the shelf", () => {
     expect(await stockOf(item.id)).toEqual([["s1-r1", "", 12]]);
   });
 
+  it("lists the latest movements of the whole inventory, newest first and at most five", async () => {
+    const screw = await itemWithStock("Screw", "10"); // arrives on 2026-10-01
+    const glue = await itemWithStock("Glue", "2");
+    for (const quantity of ["1", "2", "3"]) await move({ itemId: screw.id, kind: "use", quantity });
+    await move({ itemId: glue.id, kind: "transfer", quantity: "1", toLocation: "s2-r1", occurredOn: "2026-10-12" });
+    const latest = (await api.get("/api/inventory/movements/latest")).body;
+    expect(latest.map((m: { item: string; kind: string; quantity: string }) => [m.item, m.kind, m.quantity])).toEqual([
+      ["Glue", "transfer", "1.000"],
+      ["Screw", "use", "3.000"],
+      ["Screw", "use", "2.000"],
+      ["Screw", "use", "1.000"],
+      ["Glue", "receipt", "2.000"],
+    ]);
+    expect(latest[0]).toMatchObject({ itemId: glue.id, unit: "pcs", on: "2026-10-12", toSpot: "" });
+    expect(latest[0].toLocation).not.toBe("s2-r1"); // the name of the place, not its code
+  });
+
   it("disposes of goods", async () => {
     const item = await itemWithStock("Solvent", "5");
     expect((await move({ itemId: item.id, kind: "disposal", quantity: "5", note: "expired" })).status).toBe(201);

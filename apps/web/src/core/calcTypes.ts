@@ -1,4 +1,4 @@
 // The shapes the engine computes, for the site: types only, no engine code is shipped to the browser.
 export type {
-  Analysis, Arrival, ArrivalStatus, AreaSheet, Bom, BomLine, CalcLine, CashFlowSummary, CostPoint, FundSummaryRow, Gantt, ItemOrigin, ItemsView, MoneyIn, MonthlyInflow, PendingLine, Phase, PhaseCalc, PriceBasis, PriceMethod, PricePoint, CashScope, SponsorType, StatementRow, StatsRow, ToPayLine, ToPayStatus, Totals, TotalsBlock, TotalsFigures, VatReport,
+  Analysis, Arrival, ArrivalStatus, AreaSheet, Bom, BomLine, CalcLine, CashFlowSummary, CostPoint, FundSummaryRow, Gantt, ItemOrigin, ItemsView, MoneyIn, MonthlyInflow, PendingLine, Phase, PhaseCalc, PriceBasis, PriceMethod, PricePoint, CashScope, SponsorType, StatementRow, StatsRow, ToPayLine, ToPayStatus, Totals, TotalsBlock, TotalsFigures, Upcoming, VatReport,
 } from "@erp/calc";

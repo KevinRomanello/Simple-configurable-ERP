@@ -1,9 +1,14 @@
 import {
   analysisByFund, analysisBySupplier, blocksOf, cashFlowByMonth, cashFlowSummary, computeLines, fundContractsByMonth,
-  fundSummary, gantt, itemsView, linesOfYear, moneyIn, totals, totalsOfLines, undatedOutflow, vatReport, type CalcLine,
+  fundSummary, gantt, inflowVat, itemsView, linesOfYear, moneyIn, totals, totalsOfLines, undatedOutflow, upcoming, vatReport, type CalcLine,
   type ItemsFilters, type Phase, type Snapshot,
 } from "@erp/calc";
 import { notFound } from "../../core/errors";
+import { today } from "../../core/today";
+import { db } from "../../db/client";
+import { getCurrentUser } from "../../platform/auth/auth.service";
+import { can } from "../../platform/platform.public";
+import { bankOf, loadInflows } from "./cashflow.service";
 import { loadSnapshot } from "./snapshot";
 import { allSeasons, getCurrentSeason, getSeasonById } from "../../platform/seasons/seasons.service";
 
@@ -21,6 +26,21 @@ export async function getCashFlowView() {
   const snapshot = await loadSnapshot();
   const phase = (p: Phase) => ({ summary: cashFlowSummary(snapshot, p), monthly: cashFlowByMonth(snapshot, p) });
   return { bank: snapshot.bank, estimate: phase("estimate"), actual: phase("actual") };
+}
+
+/**
+ * What is coming from today on, for HOME. Purchases and expected inflows are for everyone, as in the budget and in CASH FLOW; the
+ * VAT to pay only for who sees TO PAY.
+ */
+export async function getUpcoming() {
+  const actor = await getCurrentUser();
+  const season = await getCurrentSeason();
+  const snapshot = await loadSnapshot(season);
+  const expected = (await loadInflows(db, season, await bankOf(db, season)))
+    .filter((i) => i.phase === "estimate" && i.cashEntryId === null)
+    .map((i) => ({ name: i.sourceName, cents: i.amountCents, date: i.inflowDate }));
+  const list = upcoming(computeLines(snapshot), expected, inflowVat(snapshot, "actual"), today());
+  return can(actor, "canSeeToPay") ? list : list.filter((u) => u.kind !== "vat");
 }
 
 /** EXPECTED GANTT / ACTUAL GANTT. */

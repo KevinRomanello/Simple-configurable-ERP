@@ -64,7 +64,8 @@ export interface SettingsSection {
 }
 
 /**
- * A part of HOME, the first page of the site: a row of «To do» (a `HomeTodo`, nothing when there is nothing to do) or a section beside it.
+ * A part of HOME, the first page of the site: a tile of «To do» (a `HomeTodo`, nothing when there is nothing to do) or a section under
+ * them (a `Panel`, drawn as a tile too).
  * Each module and bridge brings its own, and says who sees it: whoever opens the site finds their own work.
  */
 export interface HomePart {
@@ -72,6 +73,10 @@ export interface HomePart {
   place: "todo" | "section";
   /** Its place among the parts of the same kind. */
   order: number;
+  /** Its place on a phone, where the sections are one under the other and the workshop comes first. Without it, `order`. */
+  phoneOrder?: number;
+  /** How much of the row a section takes: a wide and a narrow one share it (and either takes it all when alone). Default: all. */
+  size?: "wide" | "narrow";
   /** Who sees it. Without it, everyone. */
   shown?: (me: Me) => boolean;
   element: ReactNode;

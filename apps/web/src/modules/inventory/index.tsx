@@ -2,7 +2,7 @@ import { faBoxesStacked, faChartPie, faPuzzlePiece } from "@fortawesome/free-sol
 import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import { findItems } from "./findItems";
-import { HomeInventory } from "./HomeInventory";
+import { HomeMovements, HomeShelf } from "./HomeInventory";
 
 const ComponentPage = lazyPage(() => import("./ComponentPage"), "ComponentPage");
 const ComponentsPage = lazyPage(() => import("./ComponentsPage"), "ComponentsPage");
@@ -32,5 +32,9 @@ export const inventoryManifest: Manifest = {
     { key: "inventory", label: "Inventory", order: 20, allowed: (me) => me.permissions.canManageSettings || me.permissions.canManageInventory, Content: InventorySettings, shows: ["categories"] },
   ],
   finders: [{ key: "items", title: "Inventory", order: 20, find: findItems }],
-  home: [{ key: "inventory", place: "section", order: 30, element: <HomeInventory /> }],
+  // on a phone the shelf and its search come first: that is who is in the workshop
+  home: [
+    { key: "movements", place: "section", order: 30, phoneOrder: 2, size: "wide", element: <HomeMovements /> },
+    { key: "shelf", place: "section", order: 40, phoneOrder: 1, size: "narrow", element: <HomeShelf /> },
+  ],
 };

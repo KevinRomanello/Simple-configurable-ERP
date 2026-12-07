@@ -24,6 +24,7 @@ export * from "./snapshot";
 export * from "./statement";
 export * from "./totals";
 export * from "./types";
+export * from "./upcoming";
 export * from "./vat";
 export * from "./vatReport";
 export * from "./years";

@@ -128,6 +128,8 @@ Il ruolo è in `app_user.role`. Il `pm` è legato alle **aree** che può modific
 | Impostazioni (pagina Settings, [impostazioni.md](impostazioni.md)) | sì, tutta | categorie, unità, posti e Item types (non il calcolo, le aliquote IVA e le stagioni) | come il pm, più le liste del registro | come il pm | no |
 | Storico delle modifiche | sì | **sì** (tutto) | **sì** | **sì** | no |
 
+**HOME** mostra a ognuno solo ciò che può usare (7 dicembre 2026): le cose da fare di chi le può fare (un viewer non ne ha); a un `pm` con delle aree, il budget e gli acquisti in arrivo di quelle (gli altri vedono tutte le aree); le scadenze dell'IVA solo a chi vede TO PAY (le toglie il server).
+
 `canWrite(utente, area)` (in `auth.service.ts`): `admin` → sì; `pm` → sì solo se l'area è tra le sue; `viewer` → no. Gli sponsor e i loro contratti (CASH FROM) usano `canManageFunds`: `admin`, e il `pm` con la spunta `sponsors` (una riga di `user_flag`; su un altro ruolo non conta). I soldi del team (registro, inflow, BANK) usano `canManageCash`: `admin`, e il `pm` con la spunta `treasury` (una riga di `user_flag`; su un altro ruolo non conta). I fornitori usano `canManageSuppliers` (chiunque non sia `viewer`, dichiarato dal budget) e lo storico `canViewHistory` (idem); l'inventario e le sue liste `canManageInventory` (idem, dichiarato dall'inventario), le categorie `canKeepCategories` (idem); il resto della pagina Settings `canManageSettings` (solo `admin`).
 
 In una stagione **in sola lettura** nessuno, admin compreso, cambia il budget (voci, progetti, fondi, contratti, ingressi, BANK): il server risponde `409` e il sito nasconde i comandi. L'admin la riapre da Settings ([stagioni-anni-fiscali-e-macchine.md](stagioni-anni-fiscali-e-macchine.md)).

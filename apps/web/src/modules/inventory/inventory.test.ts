@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryFields, InventoryItem, ItemType } from "./types";
-import { categoryOf, draftBody, draftOf, emptyDraft, emptyMakeDefaults, itemLabel, makeDefaultsBody, makeDefaultsOf, missingText, paramErrors, takesText, visibleFields } from "./inventory";
+import { categoryOf, draftBody, draftOf, emptyDraft, emptyMakeDefaults, itemLabel, makeDefaultsBody, makeDefaultsOf, missingText, movementQuantity, paramErrors, takesText, visibleFields } from "./inventory";
 
 const fields: CategoryFields = {
   fallback: ["purpose", "storageNotes"],
@@ -160,5 +160,16 @@ describe("itemLabel", () => {
     expect(itemLabel({ name: "Bearing", brand: "SKF", model: "6204" })).toBe("Bearing · SKF · 6204");
     expect(itemLabel({ name: "Bearing", brand: null, model: "6204" })).toBe("Bearing · 6204");
     expect(itemLabel({ name: "Bearing", brand: null, model: null })).toBe("Bearing");
+  });
+});
+
+describe("movementQuantity", () => {
+  const move = { kind: "transfer", quantity: "3.000", toLocation: "Room 2", toSpot: "Cupboard" } as const;
+
+  it("says what a movement did to the shelf, with the unit beside the number when asked", () => {
+    expect(movementQuantity(move)).toBe("3 → Room 2 (Cupboard)");
+    expect(movementQuantity(move, "pcs")).toBe("3\u00a0pcs → Room 2 (Cupboard)");
+    expect(movementQuantity({ ...move, kind: "use" }, "l")).toBe("−3\u00a0l");
+    expect(movementQuantity({ ...move, kind: "adjustment", quantity: "-3.000" })).toBe("-3");
   });
 });

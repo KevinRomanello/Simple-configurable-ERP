@@ -53,6 +53,9 @@ describe("making a made item", () => {
     expect(await stockOf(pedal.id)).toEqual([["s2-r1", "Box 1", 3]]);
     const uses = (await detail(plate.id)).movements.filter((m: { kind: string }) => m.kind === "use");
     expect(uses[0]).toMatchObject({ quantity: "6.000", note: "Used to build 3 × Pedal" });
+    // HOME shows the build once, not the parts it took
+    const latest = (await api.get("/api/inventory/movements/latest")).body;
+    expect(latest.filter((m: { kind: string }) => m.kind !== "receipt").map((m: { kind: string }) => m.kind)).toEqual(["build"]);
   });
 
   it("keeps the cost of the pieces already made when a part gets dearer, and the next ones use the new price", async () => {

@@ -146,7 +146,16 @@ Dopo la ristrutturazione l'utente l'ha trovata ancora prudente. Approvati con il
 
 **Gli ordini di TO PAY** si leggono come cartelle: partono **aperti**, l'ordine ha il fondo `--bg-soft` e le sue righe sono un passo a destra, spunta compresa, appese all'ordine da un ramo (`tr.order-line`, `last` per l'ultima). Lo stesso in «Link to budget lines». TO PAY ha le celle più strette (`.dense`) perché la riga con i suoi pulsanti resti tutta in vista a 1440 px.
 
-**HOME** (`platform/home.tsx`) è la pagina iniziale e la prima voce del menù: a sinistra **To do** (quante cose aspettano, con il dettaglio e il link: acquisti da pagare, pagamenti da collegare, inflow in ritardo, acquisti da ricevere; una riga con zero non c'è), a destra le sezioni (le aree con EXPECTED e ACTUAL, le proprie per uno User; i soldi del team per la tesoreria; la ricerca nell'inventario; i moduli da compilare). Ogni parte la porta il manifesto di un modulo o di un ponte, con chi la vede. Niente API nuove.
+**HOME** (`platform/home.tsx`) è la pagina iniziale e la prima voce del menù. Rifatta il 7 dicembre 2026 («fai una home fatta bene»), con lo schizzo approvato: una **griglia di riquadri**, come la Dashboard dell'app di telemetria su Figma (file `cyhJAmbnzUe3Nq87ZLL4SQ`, pagina `855:25240`, frame `855:26245` «Overview/Dashboard»): fondo `--bg-soft` senza bordo, una cifra grande, liste con righe sottili.
+
+- In alto **To do**, un riquadro per cosa (quante, il dettaglio, il link): acquisti da pagare, pagamenti da collegare, inflow in ritardo (arancione), acquisti da ricevere. Uno con zero non c'è; se non aspetta niente, una riga con l'aquila.
+- Poi due colonne: **Budget by area** (barre: speso sopra previsto, arancione se ha sforato; il nome apre l'area) con **Coming up** (le prossime 6 uscite ed entrate: acquisti previsti, inflow attesi, IVA da pagare, quest'ultima sommata per giorno), e **Latest movements** dell'inventario con **On the shelf** (valore a scaffale, comprato e usato nella stagione, la ricerca).
+- In fondo **Forms to fill in**, a pulsanti.
+- Sul telefono una colonna sola, con l'inventario subito dopo le cose da fare (`phoneOrder` nel manifesto): è chi sta in officina.
+- **Ognuno vede solo il suo ruolo:** uno User con delle aree vede «Your areas» e gli acquisti delle sue; l'IVA in Coming up solo chi vede TO PAY (la toglie il server); un viewer non ha cose da fare. Un modulo spento toglie i suoi riquadri.
+- **I soldi del team non sono più qui:** stanno in CASH REGISTER.
+
+Ogni parte la porta il manifesto di un modulo o di un ponte, con chi la vede; `size: "wide" | "narrow"` dice la colonna (i due di una riga vengono dallo stesso modulo). L'unica lettura nuova per il budget è `GET /budget/views/upcoming`.
 
 **La ricerca** (`platform/SearchDialog.tsx`): il pulsante in cima al menù e **Ctrl+K** (⌘K sul Mac) aprono un riquadro che trova le pagine del menù, le righe del budget della stagione (si aprono già aperte al centro dello schermo, `?line=`) e gli articoli dell'inventario; frecce, Invio, Esc. È un `<dialog>` del browser, fuori dal menù perché funzioni anche a menù nascosto.
 

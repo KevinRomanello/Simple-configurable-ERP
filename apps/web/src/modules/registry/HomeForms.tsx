@@ -8,9 +8,9 @@ export function HomeForms() {
   if (!forms.data?.length) return null;
   return (
     <Panel title="Forms to fill in">
-      <ul className="link-list">
+      <ul className="home-forms">
         {forms.data.map((f) => (
-          <li key={f.id}><a href={`/forms/${f.slug}`}>{f.name}</a></li>
+          <li key={f.id}><a className="btn ghost small" href={`/forms/${f.slug}`}>{f.name}</a></li>
         ))}
       </ul>
     </Panel>
