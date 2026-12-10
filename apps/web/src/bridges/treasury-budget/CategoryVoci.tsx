@@ -4,6 +4,7 @@ import type { CategoryDefault } from "./types";
 import { registerLists } from "../../modules/treasury/public";
 import { DataTable, Panel, type Column } from "../../core/ui";
 import { useAction } from "../../core/useAction";
+import { SearchSelect } from "../../core/SearchSelect";
 
 // In Settings › Register (the slot `treasury.settings.panels`): it needs the categories of the budget and the Voci of the register.
 
@@ -18,10 +19,7 @@ export function CategoryVoci() {
       key: "voce",
       header: "VOCE OF THE PAYMENT",
       cell: (c) => (
-        <select className="input small" aria-label={`Voce for ${c.name}`} value={c.voceId ?? ""} onChange={(e) => act(() => treasuryBudgetApi.setCategoryDefault(c.categoryId, e.target.value === "" ? null : Number(e.target.value)))}>
-          <option value="">— (chosen when paying)</option>
-          {(voci.data ?? []).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
+        <SearchSelect className="input small" label={`Voce for ${c.name}`} value={String(c.voceId ?? "")} onChange={(picked) => act(() => treasuryBudgetApi.setCategoryDefault(c.categoryId, picked === "" ? null : Number(picked)))} choices={[{ value: "", label: "\u2014 (chosen when paying)" }, ...(voci.data ?? []).map((v) => ({ value: String(v.id), label: v.name }))]} />
       ),
     },
   ];

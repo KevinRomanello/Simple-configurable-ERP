@@ -148,11 +148,7 @@ function NewSponsor({ onDone }: { onDone: () => void }) {
               <input id="sponsor-day" className="input small" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
             </Field>
             <Field label="Counts in" htmlFor="sponsor-counts">
-              <select id="sponsor-counts" className="input small" value={counts} onChange={(e) => setCounts(e.target.value as keyof typeof PHASES_CHOICE)}>
-                <option value="both">EXPECTED and ACTUAL</option>
-                <option value="estimate">EXPECTED only</option>
-                <option value="actual">ACTUAL only</option>
-              </select>
+              <SearchSelect id="sponsor-counts" className="input small" value={String(counts)} onChange={(picked) => setCounts(picked as keyof typeof PHASES_CHOICE)} choices={[{ value: "both", label: "EXPECTED and ACTUAL" }, { value: "estimate", label: "EXPECTED only" }, { value: "actual", label: "ACTUAL only" }]} />
             </Field>
           </div>
           <p className="muted">Value and date can be changed later in the SPONSORS table.</p>

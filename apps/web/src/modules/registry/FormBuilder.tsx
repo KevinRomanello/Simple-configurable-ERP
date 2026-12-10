@@ -113,16 +113,7 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
         <Field label="Address: /forms/…" htmlFor="form-slug"><input id="form-slug" className="input small" placeholder="apply" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} /></Field>
         <Field label="Title" htmlFor="form-title"><input id="form-title" className="input small" value={form.title ?? ""} onChange={(e) => set({ title: e.target.value || undefined })} /></Field>
         <Field label="Who fills it in" htmlFor="form-access">
-          <select
-            id="form-access"
-            className="input small"
-            value={accessValue}
-            onChange={(e) => set({ access: (e.target.value.startsWith("group:") ? { kind: "group", groupId: Number(e.target.value.slice(6)) } : { kind: e.target.value }) as FormAccess })}
-          >
-            <option value="public">Anybody with the address (no account)</option>
-            <option value="members">Who signs in to the site</option>
-            {groups.map((g) => <option key={g.id} value={`group:${g.id}`}>The group {g.name}</option>)}
-          </select>
+          <SearchSelect id="form-access" className="input small" value={String(accessValue)} onChange={(picked) => set({ access: (picked.startsWith("group:") ? { kind: "group", groupId: Number(picked.slice(6)) } : { kind: picked }) as FormAccess })} choices={[{ value: "public", label: "Anybody with the address (no account)" }, { value: "members", label: "Who signs in to the site" }, ...groups.map((g) => ({ value: `group:${g.id}`, label: `The group${g.name}` }))]} />
         </Field>
         <Field label="Introduction" htmlFor="form-description" className="wide"><textarea id="form-description" className="input" rows={3} value={form.description ?? ""} onChange={(e) => set({ description: e.target.value || undefined })} /></Field>
       </div>
@@ -141,10 +132,7 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
             ]}
           />
           {form.target === "pick" && (
-            <select className="input small" aria-label="Picked from" value={form.pickViewId ?? ""} onChange={(e) => set({ pickViewId: Number(e.target.value) })}>
-              <option value="">Choose the view…</option>
-              {grids.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </select>
+            <SearchSelect className="input small" label="Picked from" value={String(form.pickViewId ?? "")} onChange={(picked) => set({ pickViewId: Number(picked) })} choices={[{ value: "", label: "Choose the view\u2026" }, ...grids.map((v) => ({ value: String(v.id), label: v.name }))]} />
           )}
         </div>
       )}
@@ -206,18 +194,12 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
         return (
           <div key={i} className="rule stack tight">
             <div className="inline-form">
-              <select className="input small" aria-label="Field" value={s.fieldId} onChange={(e) => rule(i, { fieldId: Number(e.target.value) })}>
-                {settable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+              <SearchSelect className="input small" label="Field" value={String(s.fieldId)} onChange={(picked) => rule(i, { fieldId: Number(picked) })} choices={[...settable.map((f) => ({ value: String(f.id), label: f.name }))]} />
               =
               {field?.type === "select" ? (
-                <select className="input small" aria-label="Value" value={String(s.value ?? "")} onChange={(e) => rule(i, { value: e.target.value })}>
-                  {(field.options.choices ?? []).map((c) => <option key={c.name}>{c.name}</option>)}
-                </select>
+                <SearchSelect className="input small" label="Value" value={String(s.value ?? "")} onChange={(picked) => rule(i, { value: picked })} choices={[...(field.options.choices ?? []).map((c) => ({ value: c.name, label: c.name }))]} />
               ) : field?.type === "checkbox" ? (
-                <select className="input small" aria-label="Value" value={String(s.value === true)} onChange={(e) => rule(i, { value: e.target.value === "true" })}>
-                  <option value="true">checked</option><option value="false">not checked</option>
-                </select>
+                <SearchSelect className="input small" label="Value" value={String(s.value === true)} onChange={(picked) => rule(i, { value: picked === "true" })} choices={[{ value: "true", label: "checked" }, { value: "false", label: "not checked" }]} />
               ) : (
                 <input className="input small" aria-label="Value" placeholder="today, now, @me or a value" value={String(s.value ?? "")} onChange={(e) => rule(i, { value: e.target.value })} />
               )}
@@ -243,12 +225,7 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
         <Field label="Or go to (https://…)" htmlFor="form-redirect" className="wide"><input id="form-redirect" className="input small" value={form.redirectUrl ?? ""} onChange={(e) => set({ redirectUrl: e.target.value || undefined })} /></Field>
       </div>
       <Field label="Answers in the address (?Area=SW)" htmlFor="form-prefill">
-        <select id="form-prefill" className="input small" value={form.prefill === true ? "edit" : form.prefill || "no"} onChange={(e) => set({ prefill: e.target.value === "no" ? undefined : e.target.value === "edit" ? true : (e.target.value as "hide" | "lock") })}>
-          <option value="no">No</option>
-          <option value="edit">Yes, and they can be changed</option>
-          <option value="lock">Yes, shown but not changed</option>
-          <option value="hide">Yes, and those questions are hidden</option>
-        </select>
+        <SearchSelect id="form-prefill" className="input small" value={String(form.prefill === true ? "edit" : form.prefill || "no")} onChange={(picked) => set({ prefill: picked === "no" ? undefined : picked === "edit" ? true : (picked as "hide" | "lock") })} choices={[{ value: "no", label: "No" }, { value: "edit", label: "Yes, and they can be changed" }, { value: "lock", label: "Yes, shown but not changed" }, { value: "hide", label: "Yes, and those questions are hidden" }]} />
       </Field>
       <div className="checks">
         <label className="checkbox"><input type="checkbox" checked={form.survey ?? false} onChange={(e) => set({ survey: e.target.checked || undefined })} /> One question at a time</label>
@@ -270,9 +247,7 @@ function PersonalLinks({ table, forms }: { table: RegTable; forms: RegView[] }) 
   return (
     <Panel title="Personal links" help={<>The link opens the form on one record only, and expires. Make one per person (or let the bot make them with a token: POST /api/registry/forms/&lt;id&gt;/links).</>}>
       <div className="inline-form">
-        <select className="input small" aria-label="Form" value={formId} onChange={(e) => setFormId(Number(e.target.value))}>
-          {forms.map((v) => <option key={v.id} value={v.id}>{v.config.form?.title ?? v.name}</option>)}
-        </select>
+        <SearchSelect className="input small" label="Form" value={String(formId)} onChange={(picked) => setFormId(Number(picked))} choices={[...forms.map((v) => ({ value: String(v.id), label: String(v.config.form?.title ?? v.name) }))]} />
         <SearchSelect label="Record" value={recordId} choices={[{ value: "", label: "Choose the record…" }, ...(names.data ?? []).map((n) => ({ value: String(n.id), label: n.name }))]} onChange={setRecordId} />
         <input className="input small" type="number" min={1} max={365} aria-label="Days" value={days} onChange={(e) => setDays(Number(e.target.value))} />
         <Button small disabled={recordId === ""} onClick={() => act(async () => setLink(`${window.location.origin}${(await registry.personalLink(formId, Number(recordId), days)).path}`))}>Make the link</Button>

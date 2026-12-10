@@ -129,6 +129,7 @@ export const viewConfigInput = z.object({
   colorBy: ref.optional(),
   colors: z.array(z.object({ filter: filterInput, color: text(20) })).max(20).optional(),
   locked: z.boolean().optional(),
+  menu: z.boolean().optional(),
   description: text(2_000).optional(),
   dependencyField: ref.optional(),
   geoField: ref.optional(),
@@ -208,9 +209,12 @@ export const linkInput = z.object({ recordId: id, days: z.number().int().min(1).
 
 export const importInput = z.object({
   csv: z.string().max(20_000_000),
-  /** `create` adds every row; `upsert` changes the record with the same value of `key`, or adds one. */
+  /** `create` adds every row; `upsert` changes the record with the same value of a key (`keys`, tried in order), or adds one. */
   mode: z.enum(["create", "upsert"]).default("create"),
   key: shortText(200).optional(),
+  keys: z.array(shortText(200)).max(5).optional(),
+  /** upsert: a record found keeps what it has, and gets only what it has empty; the different values are told. */
+  onlyEmpty: z.boolean().default(false),
   dryRun: z.boolean().default(true),
 });
 

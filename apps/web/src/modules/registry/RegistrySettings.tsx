@@ -6,6 +6,7 @@ import { registry, type RoleChange, type RoleSync } from "./api";
 import { Button, IconButton } from "../../core/Button";
 import { Field, FormPanel, Loading, Panel, Table, TableScroll } from "../../core/ui";
 import { useAction } from "../../core/useAction";
+import { SearchSelect } from "../../core/SearchSelect";
 
 // Settings › Registry (admins; the section is there only while the Registry module is on): which table holds the people and
 // the roles of the ERP taken from the registry (docs/anagrafiche.md, §7.2, §9). Not designed in Figma: built from the
@@ -34,16 +35,10 @@ function PeoplePanel() {
     <Panel title="The people of the registry" help={<>The table of the people, and the field with the email they sign in with: the registry then knows who is looking, its views can be groups, and the roles of the ERP can come from it.</>}>
       <div className="inline-form">
         <Field label="Table of the people" htmlFor="people-table">
-          <select id="people-table" className="input small" value={chosen ?? ""} onChange={(e) => { setTableId(e.target.value === "" ? null : Number(e.target.value)); setEmailId(null); }}>
-            <option value="">None</option>
-            {(tables.data ?? []).filter((t) => !t.fixed).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
+          <SearchSelect id="people-table" className="input small" value={String(chosen ?? "")} onChange={(picked) => { setTableId(picked === "" ? null : Number(picked)); setEmailId(null); }} choices={[{ value: "", label: "None" }, ...(tables.data ?? []).filter((t) => !t.fixed).map((t) => ({ value: String(t.id), label: t.name }))]} />
         </Field>
         <Field label="Their sign-in email" htmlFor="people-email">
-          <select id="people-email" className="input small" value={email ?? ""} onChange={(e) => setEmailId(e.target.value === "" ? null : Number(e.target.value))}>
-            <option value="">Choose…</option>
-            {(table.data?.fields ?? []).filter((f) => ["email", "text", "formula", "lookup"].includes(f.type)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
+          <SearchSelect id="people-email" className="input small" value={String(email ?? "")} onChange={(picked) => setEmailId(picked === "" ? null : Number(picked))} choices={[{ value: "", label: "Choose\u2026" }, ...(table.data?.fields ?? []).filter((f) => ["email", "text", "formula", "lookup"].includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
         </Field>
         <Button small onClick={() => act(() => registry.setSettings({ peopleTableId: chosen, emailFieldId: email }))}>Save</Button>
       </div>
@@ -82,17 +77,11 @@ function RoleSyncPanel() {
           <div className="form-grid">
             {ROLE_FIELDS.map((r) => (
               <Field key={r.key} label={r.label} htmlFor={`sync-${r.key}`}>
-                <select id={`sync-${r.key}`} className="input small" value={(value(r.key) as number | null) ?? ""} onChange={(e) => setDraft({ ...draft, [r.key]: e.target.value === "" ? null : Number(e.target.value) })}>
-                  <option value="">Nobody</option>
-                  {sync.data!.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                </select>
+                <SearchSelect id={`sync-${r.key}`} className="input small" value={String((value(r.key) as number | null) ?? "")} onChange={(picked) => setDraft({ ...draft, [r.key]: picked === "" ? null : Number(picked) })} choices={[{ value: "", label: "Nobody" }, ...sync.data!.groups.map((g) => ({ value: String(g.id), label: g.name }))]} />
               </Field>
             ))}
             <Field label="Areas of a User (codes: SW, HW…)" htmlFor="sync-areas">
-              <select id="sync-areas" className="input small" value={value("pmAreasFieldId") ?? ""} onChange={(e) => setDraft({ ...draft, pmAreasFieldId: e.target.value === "" ? null : Number(e.target.value) })}>
-                <option value="">None</option>
-                {sync.data.fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+              <SearchSelect id="sync-areas" className="input small" value={String(value("pmAreasFieldId") ?? "")} onChange={(picked) => setDraft({ ...draft, pmAreasFieldId: picked === "" ? null : Number(picked) })} choices={[{ value: "", label: "None" }, ...sync.data.fields.map((f) => ({ value: String(f.id), label: f.name }))]} />
             </Field>
           </div>
           <div className="inline-form">

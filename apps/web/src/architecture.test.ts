@@ -14,6 +14,11 @@ describe("the site and the engine of the registry", () => {
     expect(runtime).toEqual([]);
   });
 
+  it("chooses from a list with the SearchSelect of core, never a native select: every list is searched by typing", () => {
+    const native = Object.entries(files).filter(([path, text]) => path !== "./core/SearchSelect.tsx" && /<select[\s>]/.test(text)).map(([path]) => path);
+    expect(native).toEqual([]);
+  });
+
   it("draws every table with the Table of core/ui, so that all of them behave alike", () => {
     // the one table that is not a table of data: the little list inside the tooltip of a chart
     const allowed = ["./core/ui/Table.tsx", "./core/LineChart.tsx"];

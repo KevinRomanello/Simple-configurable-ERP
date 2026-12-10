@@ -6,6 +6,7 @@ import { DataTable, Field, Message, PageHeader, Panel, type Column } from "../co
 import { useMe } from "./auth";
 import { ROLE_NAME } from "./permissions";
 import { useAction } from "../core/useAction";
+import { SearchSelect } from "../core/SearchSelect";
 
 const ROLES: { value: Role; label: string }[] = [
   { value: "viewer", label: "viewer: looks only" },
@@ -50,9 +51,7 @@ export function UsersPage() {
       header: "ROLE",
       sort: (u) => u.role,
       cell: (u) => (
-        <select className="input small" value={u.role} disabled={u.managed} aria-label={`Role of ${u.name}`} onChange={(e) => change(u, { role: e.target.value as Role })}>
-          {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
+        <SearchSelect className="input small" value={String(u.role)} disabled={u.managed} label={`Role of ${u.name}`} onChange={(picked) => change(u, { role: picked as Role })} choices={[...ROLES.map((r) => ({ value: r.value, label: r.label }))]} />
       ),
     },
     {

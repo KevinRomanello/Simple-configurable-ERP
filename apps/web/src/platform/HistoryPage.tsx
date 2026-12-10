@@ -6,6 +6,7 @@ import { Button } from "../core/Button";
 import { useMe } from "./auth";
 import { dateTime } from "../core/format";
 import { DataTable, Field, Message, PageHeader, Panel, type Column } from "../core/ui";
+import { SearchSelect } from "../core/SearchSelect";
 
 /** Names for the tables of the database, as people know them. */
 const TABLES: Record<string, string> = {
@@ -118,10 +119,7 @@ export function HistoryPage() {
               <input id="history-search" className="input small" maxLength={100} placeholder="Person, item, description, amount" value={text} onChange={(e) => setText(e.target.value)} />
             </Field>
             <Field label="Show" htmlFor="history-table">
-              <select id="history-table" className="input small" value={table} onChange={(e) => setTable(e.target.value)}>
-                <option value="">everything</option>
-                {Object.entries(TABLES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
+              <SearchSelect id="history-table" className="input small" value={String(table)} onChange={(picked) => setTable(picked)} choices={[{ value: "", label: "everything" }, ...Object.entries(TABLES).map(([key, label]) => ({ value: String(key), label: label }))]} />
             </Field>
           </div>
         </div>

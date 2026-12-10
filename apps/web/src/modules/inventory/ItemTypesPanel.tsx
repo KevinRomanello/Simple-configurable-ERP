@@ -34,10 +34,7 @@ const paramLabel = (p: TypeParam) => (p.unit ? `${p.name} (${p.unit})` : p.name)
 /** The area of a type: one of the areas, or every area. */
 function AreaSelect({ id, value, areas, label, onChange }: { id?: string; value: number | null; areas: Area[]; label?: string; onChange: (areaId: number | null) => void }) {
   return (
-    <select id={id} className="input small" aria-label={label} value={value === null ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}>
-      <option value="">Every area</option>
-      {areas.map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}
-    </select>
+    <SearchSelect id={id} className="input small" label={label} value={String(value === null ? "" : String(value))} onChange={(picked) => onChange(picked === "" ? null : Number(picked))} choices={[{ value: "", label: "Every area" }, ...areas.map((a) => ({ value: String(a.id), label: a.name }))]} />
   );
 }
 
@@ -47,10 +44,7 @@ type BudgetCategory = { id: number; name: string };
 /** The category of the budget a type is linked to; `unlinked` is the empty choice of a type made before this was asked. */
 function CategorySelect({ id, value, categories, label, onChange }: { id?: string; value: number | null; categories: BudgetCategory[]; label?: string; onChange: (categoryId: number) => void }) {
   return (
-    <select id={id} className={`input small${value === null ? " needs-choice" : ""}`} aria-label={label} value={value === null ? "" : String(value)} onChange={(e) => e.target.value !== "" && onChange(Number(e.target.value))}>
-      {value === null && <option value="">Choose…</option>}
-      {categories.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
-    </select>
+    <SearchSelect id={id} className={`input small${value === null ? " needs-choice" : ""}`} label={label} value={String(value === null ? "" : String(value))} onChange={(picked) => picked !== "" && onChange(Number(picked))} choices={[...(value === null ? [{ value: "", label: "Choose\u2026" }] : []), ...categories.map((c) => ({ value: String(c.id), label: c.name }))]} />
   );
 }
 
@@ -85,10 +79,7 @@ export function ItemTypesPanel({ categories }: { categories: BudgetCategory[] })
       key: "parent",
       header: "UNDER",
       cell: (t) => (
-        <select className="input small" aria-label={`Where ${t.path} is`} value={t.parentId === null ? "" : String(t.parentId)} onChange={(e) => act(() => inventoryApi.updateType(t.id, { parentId: e.target.value === "" ? null : Number(e.target.value) }))}>
-          <option value="">(a type of its own)</option>
-          {types.data.filter((o) => o.id !== t.id && !isUnder(o, t.id)).map((o) => <option key={o.id} value={String(o.id)}>{o.path}</option>)}
-        </select>
+        <SearchSelect className="input small" label={`Where ${t.path} is`} value={String(t.parentId === null ? "" : String(t.parentId))} onChange={(picked) => act(() => inventoryApi.updateType(t.id, { parentId: picked === "" ? null : Number(picked) }))} choices={[{ value: "", label: "(a type of its own)" }, ...types.data.filter((o) => o.id !== t.id && !isUnder(o, t.id)).map((o) => ({ value: String(o.id), label: o.path }))]} />
       ),
     },
     {
@@ -275,9 +266,7 @@ function ParamsPanel({ type, types }: { type: ItemType; types: ItemType[] }) {
       header: "KIND",
       cell: (p) => parentOnly(p, KINDS.find((k) => k.value === p.kind)?.label) ?? (
         <span title={p.filledIn > 0 ? "Something is written in it: its kind cannot change" : undefined}>
-          <select className="input small" aria-label={`Kind of ${p.name}`} value={p.kind} disabled={p.filledIn > 0} onChange={(e) => act(() => inventoryApi.updateParam(p.id, { kind: e.target.value as ParamKind }))}>
-            {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-          </select>
+          <SearchSelect className="input small" label={`Kind of ${p.name}`} value={String(p.kind)} disabled={p.filledIn > 0} onChange={(picked) => act(() => inventoryApi.updateParam(p.id, { kind: picked as ParamKind }))} choices={[...KINDS.map((k) => ({ value: k.value, label: k.label }))]} />
         </span>
       ),
     },
@@ -372,9 +361,7 @@ function NewParam({ typeId, onDone }: { typeId: number; onDone: () => void }) {
         <input id="new-param-name" className="input small" maxLength={100} autoFocus placeholder="Resistance" value={name} onChange={(e) => set("name")(e.target.value)} />
       </Field>
       <Field label="Kind" htmlFor="new-param-kind">
-        <select id="new-param-kind" className="input small" value={kind} onChange={(e) => set("kind")(e.target.value as ParamKind)}>
-          {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-        </select>
+        <SearchSelect id="new-param-kind" className="input small" value={String(kind)} onChange={(picked) => set("kind")(picked as ParamKind)} choices={[...KINDS.map((k) => ({ value: k.value, label: k.label }))]} />
       </Field>
       {kind === "number" && (
         <>

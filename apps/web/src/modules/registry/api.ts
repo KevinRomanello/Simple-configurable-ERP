@@ -36,6 +36,8 @@ export interface RegTableSummary {
   level: AccessLevel;
   /** A table of the site: its records are changed in its page, here they are looked at. */
   fixed: boolean;
+  /** Its views that are in the menu as pages of their own. */
+  menu: { id: number; name: string }[];
 }
 
 export interface RegTable extends Omit<RegTableSummary, "level"> {
@@ -209,6 +211,9 @@ export interface ImportResult {
   update: number;
   ignoredColumns: string[];
   errors: { row: number; message: string }[];
+  /** upsert with `onlyEmpty`: the values a record keeps that the file has otherwise. */
+  differences?: { row: number; field: string; kept: string; file: string }[];
+  differencesCount?: number;
   saved: boolean;
 }
 
@@ -260,7 +265,7 @@ export const registry = {
   pressButton: (table: number, id: number, field: string) => http.post<{ ok: true; url?: string }>(`${t(table)}/records/${id}/buttons/${encodeURIComponent(field)}`, {}),
   exportUrl: (table: number, query: URLSearchParams, kind: "csv" | "json" | "ics" = "csv") => `/api${t(table)}/export.${kind}?${query}`,
   exportJson: (table: number, query: URLSearchParams) => http.get<RegRecord[]>(`${t(table)}/export.json?${query}`),
-  importCsv: (table: number, body: { csv: string; mode: "create" | "upsert"; key?: string; dryRun: boolean }) => http.post<ImportResult>(`${t(table)}/import`, body),
+  importCsv: (table: number, body: { csv: string; mode: "create" | "upsert"; key?: string; keys?: string[]; onlyEmpty?: boolean; dryRun: boolean }) => http.post<ImportResult>(`${t(table)}/import`, body),
 
   webhooks: (table: number) => http.get<Webhook[]>(`${t(table)}/webhooks`),
   createWebhook: (table: number, body: { name: string; url: string; events: string[]; filter?: Filter | null } & WebhookOptions) => http.post<Webhook>(`${t(table)}/webhooks`, body),

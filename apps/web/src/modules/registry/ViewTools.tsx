@@ -1,9 +1,11 @@
 import { faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
 import type { Condition, ConditionOp, Filter, Sort } from "@erp/registry";
+import { useState } from "react";
 import type { RegField } from "./api";
 import { Button, IconButton } from "../../core/Button";
 import { Chips } from "../../core/Chips";
 import { opsFor, WITHIN_PERIODS } from "./registry";
+import { SearchSelect } from "../../core/SearchSelect";
 
 // The tools of a view: the conditions of a filter, the sorts, the fields shown. One level of conditions joined
 // by AND or OR is what the page edits; the API takes groups inside groups too (docs/anagrafiche.md, §6).
@@ -24,9 +26,7 @@ function WithinValue({ value, onChange }: { value: unknown; onChange: (v: unknow
   };
   return (
     <>
-      <select className="input small" aria-label="Period" value={period.value} onChange={(e) => make(e.target.value)}>
-        {WITHIN_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-      </select>
+      <SearchSelect className="input small" label="Period" value={String(period.value)} onChange={(picked) => make(picked)} choices={[...WITHIN_PERIODS.map((p) => ({ value: p.value, label: p.label }))]} />
       {period.days && <input className="input small" type="number" min={0} aria-label="Days" value={String(a ?? 7)} onChange={(e) => make(period.value, e.target.value)} />}
       {period.range && (
         <>
@@ -63,19 +63,12 @@ export function FilterEditor({ fields, filter, onChange, idPrefix }: { fields: R
         const op = ops.find((o) => o.op === c.op);
         return (
           <div key={i} className="inline-form">
-            <select className="input small" aria-label="Field" value={c.field} onChange={(e) => update(i, { field: Number(e.target.value), op: opsFor(fields.find((f) => f.id === Number(e.target.value))!.type)[0]!.op, value: undefined })}>
-              {usable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-            <select className="input small" aria-label="Condition" value={c.op} onChange={(e) => update(i, { op: e.target.value as ConditionOp, value: e.target.value === "within" ? "pastWeek" : c.op === "within" ? undefined : c.value })}>
-              {ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}
-            </select>
+            <SearchSelect className="input small" label="Field" value={String(c.field)} onChange={(picked) => update(i, { field: Number(picked), op: opsFor(fields.find((f) => f.id === Number(picked))!.type)[0]!.op, value: undefined })} choices={[...usable.map((f) => ({ value: String(f.id), label: f.name }))]} />
+            <SearchSelect className="input small" label="Condition" value={String(c.op)} onChange={(picked) => update(i, { op: picked as ConditionOp, value: picked === "within" ? "pastWeek" : c.op === "within" ? undefined : c.value })} choices={[...ops.map((o) => ({ value: o.op, label: o.label }))]} />
             {c.op === "within" ? (
               <WithinValue value={c.value} onChange={(value) => update(i, { value })} />
             ) : op?.value && field?.type === "select" && !LIST_OPS.includes(c.op) ? (
-              <select className="input small" aria-label="Value" value={valueText(c.value)} onChange={(e) => update(i, { value: e.target.value })}>
-                <option value="">—</option>
-                {(field.options.choices ?? []).map((ch) => <option key={ch.name}>{ch.name}</option>)}
-              </select>
+              <SearchSelect className="input small" label="Value" value={String(valueText(c.value))} onChange={(picked) => update(i, { value: picked })} choices={[{ value: "", label: "\u2014" }, ...(field.options.choices ?? []).map((ch) => ({ value: ch.name, label: ch.name }))]} />
             ) : op?.value ? (
               <input
                 id={`${idPrefix}-value-${i}`}
@@ -105,9 +98,7 @@ export function SortEditor({ fields, sorts, onChange }: { fields: RegField[]; so
     <div className="stack tight">
       {sorts.map((s, i) => (
         <div key={i} className="inline-form">
-          <select className="input small" aria-label="Sort by" value={s.field} onChange={(e) => onChange(sorts.map((x, k) => (k === i ? { ...x, field: Number(e.target.value) } : x)))}>
-            {usable.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
+          <SearchSelect className="input small" label="Sort by" value={String(s.field)} onChange={(picked) => onChange(sorts.map((x, k) => (k === i ? { ...x, field: Number(picked) } : x)))} choices={[...usable.map((f) => ({ value: String(f.id), label: f.name }))]} />
           <Chips label="Direction" value={s.dir} onChange={(dir) => onChange(sorts.map((x, k) => (k === i ? { ...x, dir } : x)))} options={[{ value: "asc", label: "A → Z" }, { value: "desc", label: "Z → A" }]} />
           <IconButton icon={faTrash} label="Remove the sort" onClick={() => onChange(sorts.filter((_, k) => k !== i))} />
         </div>
@@ -122,14 +113,28 @@ export function SortEditor({ fields, sorts, onChange }: { fields: RegField[]; so
 }
 
 export function FieldsChooser({ fields, hidden, onChange }: { fields: RegField[]; hidden: number[]; onChange: (hidden: number[]) => void }) {
+  // with many fields, a search and «all» or «none» of the ones found (People has more than sixty)
+  const [q, setQ] = useState("");
+  const found = q.trim() ? fields.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase())) : fields;
+  const shown = fields.filter((f) => !hidden.includes(f.id)).length;
   return (
-    <div className="checks">
-      {fields.map((f) => (
-        <label key={f.id} className="checkbox">
-          <input type="checkbox" checked={!hidden.includes(f.id)} onChange={(e) => onChange(e.target.checked ? hidden.filter((id) => id !== f.id) : [...hidden, f.id])} />
-          {f.name}
-        </label>
-      ))}
+    <div className="stack tight">
+      {fields.length > 12 && (
+        <div className="inline-form">
+          <input className="input small" type="search" placeholder="Find a field" aria-label="Find a field" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Button small variant="ghost" onClick={() => onChange(hidden.filter((id) => !found.some((f) => f.id === id)))}>Show all</Button>
+          <Button small variant="ghost" onClick={() => onChange([...new Set([...hidden, ...found.map((f) => f.id)])])}>Hide all</Button>
+          <span className="muted">{shown} of {fields.length} shown</span>
+        </div>
+      )}
+      <div className="checks">
+        {found.map((f) => (
+          <label key={f.id} className="checkbox">
+            <input type="checkbox" checked={!hidden.includes(f.id)} onChange={(e) => onChange(e.target.checked ? hidden.filter((id) => id !== f.id) : [...hidden, f.id])} />
+            {f.name}
+          </label>
+        ))}
+      </div>
     </div>
   );
 }

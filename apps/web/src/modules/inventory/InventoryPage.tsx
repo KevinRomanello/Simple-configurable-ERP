@@ -296,10 +296,7 @@ function ParamFilter({ param, params, errors, onChange }: {
   return (
     <Field label={param.name} htmlFor={id}>
       {choices ? (
-        <select id={id} className="input small" value={params[`p${param.id}`] ?? ""} onChange={(e) => onChange(`p${param.id}`, e.target.value)}>
-          <option value="">Any</option>
-          {choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        <SearchSelect id={id} className="input small" value={String(params[`p${param.id}`] ?? "")} onChange={(picked) => onChange(`p${param.id}`, picked)} choices={[{ value: "", label: "Any" }, ...choices.map(([value, label]) => ({ value: String(value), label: label ?? String(value) }))]} />
       ) : (
         box(`p${param.id}`, param.name)
       )}

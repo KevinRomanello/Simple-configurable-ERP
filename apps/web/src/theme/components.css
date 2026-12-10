@@ -3557,6 +3557,84 @@ div.ra-under .ra-under-box {
   border-radius: var(--radius-s);
   padding: var(--space-s);
 }
+/* REGISTRY: the bar of tools over the grid of a table; a tool that is open stays pressed */
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+/* the search of a list of fields to choose (FieldsChooser) */
+.stack.tight > .inline-form > input[type="search"] {
+  max-width: 16rem;
+}
+.table-toolbar input[type="search"] {
+  width: 16rem;
+  margin-right: var(--space-xs);
+}
+.table-toolbar .btn.on {
+  background: var(--bg-soft);
+  border-color: var(--stroke-full);
+  color: var(--text-strong);
+}
+.table-toolbar .tab-count {
+  margin-left: 2px;
+}
+.table-toolbar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  margin-left: auto;
+}
+/* REGISTRY: the tables of a section, one row each, the whole row a link */
+.table-index {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.table-index a {
+  display: grid;
+  grid-template-columns: 8px minmax(10rem, max-content) auto 1fr;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-s);
+  color: var(--text-sub);
+  text-decoration: none;
+}
+.table-index li + li {
+  border-top: 1px solid var(--stroke-sub);
+}
+.table-index a:hover {
+  background: var(--bg-soft);
+}
+.table-index a:focus-visible {
+  outline: 2px solid var(--stroke-full);
+  outline-offset: -2px;
+}
+.table-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+}
+.table-name {
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+/* in a row of the grid the labels stay on one line: the ones that do not fit are cut, the record shows them all */
+.registry-grid .chips-inline {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+/* a linked record: its label opens it */
+.linked-record {
+  text-decoration: none;
+}
+.linked-record:hover .pill {
+  filter: brightness(0.94);
+  text-decoration: underline;
+}
 .link-list {
   margin: 0;
   padding-left: var(--space-m);

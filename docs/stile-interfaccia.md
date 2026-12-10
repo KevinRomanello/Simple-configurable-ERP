@@ -165,6 +165,14 @@ Ogni parte la porta il manifesto di un modulo o di un ponte, con chi la vede; `s
 
 **Le altre pagine**: FINANCIAL STATEMENT con gli anni a schede; PENDING con le cifre e la ricerca; TOTAL, ANALYSES, GANTT e INVENTORY STATS con le scelte in una barra e senza il titolo che ripeteva la pillola accesa; COMPONENTS con i filtri come INVENTORY; History con il suo filtro sopra la lista; articolo e componente con ciò che serve in officina per primo. **Caricamento**: al posto di «Loading…» la sagoma di ciò che arriva (`.skeleton`, in `Loading` e nelle righe di `DataTable`), solo se l'attesa si vede. **Dentro il pannello di un'azione** l'ⓘ di un modulo sta accanto al titolo del pannello.
 
+## REGISTRY come il resto del sito (10 dicembre 2026)
+
+Le pillole volevano dire tre cose diverse (viste, strumenti, sezioni delle impostazioni). Ora REGISTRY segue la regola del sito: **le schede sottolineate (`Tabs`) dicono dove sei**, **le pillole (`Chips`) scelgono un valore**, **i pulsanti fanno qualcosa**. Le viste di una tabella sono schede; Filter, Sort, Fields, Group e Summary sono pulsanti piccoli in una barra (`.table-toolbar`), con quello aperto premuto; le impostazioni della tabella sono una pagina con le sue schede, come Settings. Il disegno e i dettagli: [anagrafiche.md](anagrafiche.md), §11.
+
+## Le liste si cercano scrivendo (10 dicembre 2026)
+
+Ogni scelta da una lista, in tutto il sito, è **`SearchSelect`** (`core/SearchSelect.tsx`): si apre, si scrive e la lista si filtra, con le frecce e Invio; con i colori delle etichette dove ci sono. Le 85 tendine native che restavano (REGISTRY, inventario, budget, tesoreria, Users, History, i token) sono state convertite. Una prova di architettura (`architecture.test.ts`) rifiuta un `<select>` fuori da `SearchSelect`: una lista nuova nasce già con la ricerca.
+
 ## Cosa non c'è su Figma
 
 Nel file non esiste nessuna schermata dell'app: niente navigazione laterale, tabelle o griglie di dati, pagine di bilancio. La sezione "Inspiration" contiene solo riferimenti esterni. Quindi:

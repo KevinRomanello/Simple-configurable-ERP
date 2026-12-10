@@ -47,7 +47,10 @@ export async function listTables() {
   return reg.snapshot.tables
     .filter((t) => canSeeTable(reg, t, viewer))
     .sort((a, b) => a.section.localeCompare(b.section) || a.position - b.position || a.id - b.id)
-    .map((t) => ({ id: t.id, name: t.name, description: t.description, icon: t.icon, section: t.section, level: tablePermission(reg, t, viewer).level ?? "read", fixed: t.fixed !== undefined }));
+    .map((t) => ({ id: t.id, name: t.name, description: t.description, icon: t.icon, section: t.section, level: tablePermission(reg, t, viewer).level ?? "read", fixed: t.fixed !== undefined,
+      // the views that are in the menu as pages of their own
+      menu: reg.viewsOf(t.id).filter((v) => v.config.menu === true && v.type !== "form").map((v) => ({ id: v.id, name: v.name })),
+    }));
 }
 
 /** GET /registry/tables/:t: fields, views, forms, and (for who manages it) the rules. */
@@ -450,6 +453,7 @@ function configFrom(reg: Registry, table: Table, type: View["type"], input: Conf
   if (input.frozen !== undefined) config.frozen = input.frozen;
   if (input.description) config.description = input.description;
   if (input.locked) config.locked = true;
+  if (input.menu) config.menu = true;
   if (input.colorBy !== undefined) {
     const by = fieldOf(reg, table, input.colorBy);
     if (by.type !== "select" && by.type !== "multiselect") throw invalid(`${by.name} is not a Choice field: its choices give the colours`);

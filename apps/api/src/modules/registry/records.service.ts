@@ -530,11 +530,16 @@ export async function importCsv(tableRef: string | number, input: z.infer<typeof
     return field && !isComputed(field.type) && field.type !== "attachment" && permission.writable.has(field.id) ? field : undefined;
   });
   const ignored = header.filter((_, i) => !columns[i]);
-  const key = input.mode === "upsert" ? fieldOf(reg, table, input.key ?? "") : undefined;
-  if (input.mode === "upsert" && (!key || !columns.includes(key))) throw invalid("Upsert needs a key column that is in the file");
+  const keyNames = input.mode === "upsert" ? (input.keys?.length ? input.keys : input.key ? [input.key] : []) : [];
+  const keys = keyNames.map((name) => fieldOf(reg, table, name));
+  if (input.mode === "upsert" && (keys.length === 0 || keys.some((k) => !columns.includes(k)))) throw invalid("Upsert needs key columns that are in the file");
+  // the same value, whatever the case and the spaces around it
+  const same = (a: unknown, b: unknown) => textOf(a).trim().toLowerCase() === textOf(b).trim().toLowerCase();
+  const records = reg.recordsOf(table.id);
 
   const errors: { row: number; message: string }[] = [];
   const changes: RecordChange[] = [];
+  const differences: { row: number; field: string; kept: string; file: string }[] = [];
   let updates = 0;
   lines.forEach((cells, index) => {
     const row = index + 2;
@@ -562,15 +567,29 @@ export async function importCsv(tableRef: string | number, input: z.infer<typeof
       if (result.ok) values.set(field.id, result.value);
       else errors.push({ row, message: result.error });
     });
-    const existing = key ? reg.recordsOf(table.id).find((r) => String(textOf(reg.value(r, key))).toLowerCase() === String(textOf(values.get(key.id))).toLowerCase() && textOf(values.get(key.id)) !== "") : undefined;
+    // the first key the row has a value of, and that a record has too
+    let existing: (typeof records)[number] | undefined;
+    for (const key of keys) {
+      if (textOf(values.get(key.id)).trim() === "") continue;
+      existing = records.find((r) => same(reg.value(r, key), values.get(key.id)));
+      if (existing) break;
+    }
     if (existing) {
       if (!atLeast(recordPermission(reg, table, existing, viewer).level, "edit")) errors.push({ row, message: "You cannot change the record it matches" });
       updates++;
+      if (input.onlyEmpty) {
+        for (const [fieldId, value] of [...values]) {
+          const now = reg.value(existing, reg.field(fieldId)!);
+          const empty = textOf(now).trim() === "";
+          if (!empty && textOf(value).trim() !== "" && !same(now, value) && !["link", "user"].includes(reg.field(fieldId)!.type)) differences.push({ row, field: reg.field(fieldId)!.name, kept: textOf(now), file: textOf(value) });
+          if (!empty || textOf(value).trim() === "") values.delete(fieldId);
+        }
+      }
     }
     changes.push(existing ? { id: existing.id, values } : { values });
   });
 
-  const summary = { rows: lines.length, create: changes.length - updates, update: updates, ignoredColumns: ignored, errors: errors.slice(0, 200) };
+  const summary = { rows: lines.length, create: changes.length - updates, update: updates, ignoredColumns: ignored, errors: errors.slice(0, 200), differences: differences.slice(0, 500), differencesCount: differences.length };
   if (input.dryRun || errors.length > 0) return { ...summary, saved: false };
   if (changes.length > 0) await registryWrite(actor, "import", (w) => saveRecords(w, table.id, changes));
   return { ...summary, saved: true };

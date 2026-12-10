@@ -184,7 +184,7 @@ export function RegisterPage({ title, about, table }: {
         </>
       }
       // by calendar year, as the sheet of the treasury, each year is a view of the page; by season, the season is chosen next to the title
-      tabs={season ? undefined : <Tabs label="Year" value={String(year ?? data.period.name)} onChange={(y) => setYear(Number(y))} tabs={data.years.map((y) => ({ key: String(y), label: String(y) }))} />}
+      tabs={season ? undefined : <Tabs label="Year" value={String(year ?? data.period.name)} onChange={(y) => setYear(Number(y))} tabs={data.years.map((y) => ({ key: String(y), label: y }))} />}
     />
   );
 
@@ -219,10 +219,7 @@ export function RegisterPage({ title, about, table }: {
             <Chips label="Conto" value={account} onChange={setAccount} options={[{ value: "all", label: "All accounts" }, ...columns.map((a) => ({ value: a.key, label: a.name }))]} />
           </Field>
           <Field label="Month" htmlFor="register-month">
-            <select id="register-month" className="input small" value={month} onChange={(e) => setMonth(e.target.value)}>
-              <option value="">All</option>
-              {monthsOf(data.period.from).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <SearchSelect id="register-month" className="input small" value={String(month)} onChange={(picked) => setMonth(picked)} choices={[{ value: "", label: "All" }, ...monthsOf(data.period.from).map((m) => ({ value: m.value, label: m.label }))]} />
           </Field>
           <Field label="Voce" htmlFor="register-voce">
             <SearchSelect id="register-voce" value={voce} onChange={setVoce} choices={[{ value: "", label: "All" }, ...voceChoices.slice(1)]} />

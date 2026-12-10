@@ -84,6 +84,28 @@ export function showValue(field: Pick<RegField, "type" | "options">, value: unkn
   return String(value);
 }
 
+/**
+ * How wide a column of the grid needs to be for its values, in pixels: the font is monospaced, so it is counted, not measured (a grid
+ * draws only the columns on the screen, and could not measure the others). It fits nine values in ten: the longest few are cut, and
+ * the record shows them whole. The header counts up to a point: a long name is cut, and its tooltip says it whole.
+ */
+export function fitWidth(field: Pick<RegField, "name" | "type" | "options">, values: unknown[]): number {
+  const [CELL, PILL, PILL_PAD, GAP, PAD] = [7.8, 6.6, 12, 4, 20];
+  const pills = ["select", "multiselect", "link", "user"].includes(field.type);
+  const widthOf = (value: unknown): number => {
+    if (field.type === "checkbox") return 20;
+    if (pills) {
+      const names = (Array.isArray(value) ? value : [value]).map((v) => showValue(field, v)).filter((n) => n !== "");
+      return names.reduce((sum, n) => sum + n.length * PILL + PILL_PAD, 0) + GAP * Math.max(0, names.length - 1);
+    }
+    return showValue(field, value).length * CELL;
+  };
+  const head = Math.min(field.name.length * 7.15 + 16, 110);
+  const widths = values.map(widthOf).filter((w) => w > 0).sort((a, b) => a - b);
+  const most = widths[Math.ceil(0.9 * widths.length) - 1] ?? 0;
+  return Math.round(Math.min(240, Math.max(56, head + PAD, most + PAD)));
+}
+
 export interface OpChoice {
   op: ConditionOp;
   label: string;

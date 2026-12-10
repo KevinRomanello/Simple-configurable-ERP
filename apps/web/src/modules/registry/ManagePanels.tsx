@@ -3,6 +3,7 @@ import type { AccessLevel, AccessRule, BarcodeFormat, ColorRule, DurationFormat,
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { useSearchParams } from "react-router";
 import { registry, type RegField, type RegTable, type RegView, type Webhook, type WebhookOptions } from "./api";
 import { Button, IconButton } from "../../core/Button";
 import { Chips } from "../../core/Chips";
@@ -14,15 +15,16 @@ import { paletteColor } from "../../core/palette";
 import { Swatches } from "../../core/Swatches";
 import { Tag } from "../../core/Tag";
 import { canBeName, COMPUTED, FIELD_TYPE_LABELS, groupLevels, NEW_FIELD_TYPES } from "./registry";
-import { sheetAsCsv } from "./registrySheet";
+import { csvRows, fromHeader, mappedCsv, sheetsOf } from "./registrySheet";
 import { useAction } from "../../core/useAction";
 import { fieldSetter, useDraft, useRemembered } from "../../core/useDraft";
 import { FormsTab } from "./FormBuilder";
 import { FieldsChooser, FilterEditor } from "./ViewTools";
+import { SearchSelect } from "../../core/SearchSelect";
 
 export type ManageTab = "fields" | "views" | "forms" | "access" | "webhooks" | "import" | "table";
 
-const TABS: { value: ManageTab; label: string }[] = [
+export const TABS: { value: ManageTab; label: string }[] = [
   { value: "fields", label: "Fields" },
   { value: "views", label: "Views" },
   { value: "forms", label: "Forms" },
@@ -33,13 +35,12 @@ const TABS: { value: ManageTab; label: string }[] = [
 ];
 
 /** What can be changed of a table of the site: the names of its columns, its views, its own name. */
-const SITE_TABS: ManageTab[] = ["fields", "views", "table"];
+export const SITE_TABS: ManageTab[] = ["fields", "views", "table"];
 
 /** What who manages a table can change of it (docs/anagrafiche.md, §3–§10). */
-export function ManagePanels({ table, view, tab, onTab }: { table: RegTable; view: RegView | undefined; tab: ManageTab; onTab: (tab: ManageTab) => void }) {
+export function ManagePanels({ table, view, tab }: { table: RegTable; view: RegView | undefined; tab: ManageTab }) {
   return (
     <div className="stack tight">
-      <Chips label="Settings of the table" value={tab} onChange={onTab} options={table.fixed ? TABS.filter((t) => SITE_TABS.includes(t.value)) : TABS} />
       {tab === "fields" && <FieldsTab table={table} />}
       {tab === "views" && <ViewsTab table={table} view={view} />}
       {tab === "forms" && <FormsTab table={table} />}
@@ -168,10 +169,7 @@ function LimitView({ tableId, value, onChange }: { tableId: number; value?: numb
   const linked = useQuery({ queryKey: ["registry-table", tableId], queryFn: () => registry.table(tableId) });
   return (
     <Field label="Offers the records of" htmlFor="field-limit">
-      <select id="field-limit" className="input small" value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}>
-        <option value="">All the records</option>
-        {(linked.data?.views ?? []).filter((v) => v.type !== "form").map((v) => <option key={v.id} value={v.id}>The view {v.name}</option>)}
-      </select>
+      <SearchSelect id="field-limit" className="input small" value={String(value ?? "")} onChange={(picked) => onChange(picked ? Number(picked) : undefined)} choices={[{ value: "", label: "All the records" }, ...(linked.data?.views ?? []).filter((v) => v.type !== "form").map((v) => ({ value: String(v.id), label: `The view${v.name}` }))]} />
     </Field>
   );
 }
@@ -285,9 +283,7 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
       <div className="form-grid">
         <Field label="Name" htmlFor="field-name"><input id="field-name" className="input small" value={name} autoFocus onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Type" htmlFor="field-type">
-          <select id="field-type" className="input small" value={type} disabled={field !== null && (computed || type === "link" || type === "attachment")} onChange={(e) => setType(e.target.value as FieldType)}>
-            {NEW_FIELD_TYPES.map((t) => <option key={t} value={t}>{FIELD_TYPE_LABELS[t]}</option>)}
-          </select>
+          <SearchSelect id="field-type" className="input small" value={String(type)} disabled={field !== null && (computed || type === "link" || type === "attachment")} onChange={(picked) => setType(picked as FieldType)} choices={[...NEW_FIELD_TYPES.map((t) => ({ value: String(t), label: FIELD_TYPE_LABELS[t] }))]} />
         </Field>
         <Field label="Help for who fills it in" htmlFor="field-description" className="wide"><input id="field-description" className="input small" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </div>
@@ -313,9 +309,7 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
         {(type === "text" || type === "longtext") && (
           <>
             <Field label="Clean up" htmlFor="field-transform">
-              <select id="field-transform" className="input small" value={o.transform ?? "none"} onChange={(e) => set({ transform: e.target.value as FieldOptions["transform"] })}>
-                <option value="none">As written</option><option value="title">Title Case (names)</option><option value="lower">lower case</option><option value="upper">UPPER CASE</option>
-              </select>
+              <SearchSelect id="field-transform" className="input small" value={String(o.transform ?? "none")} onChange={(picked) => set({ transform: picked as FieldOptions["transform"] })} choices={[{ value: "none", label: "As written" }, { value: "title", label: "Title Case (names)" }, { value: "lower", label: "lower case" }, { value: "upper", label: "UPPER CASE" }]} />
             </Field>
             <Field label="At most (characters)" htmlFor="field-max"><input id="field-max" className="input small" type="number" value={o.maxLength ?? ""} onChange={(e) => set({ maxLength: num(e.target.value) })} /></Field>
           </>
@@ -325,9 +319,7 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
           <>
             <Field label="Decimals" htmlFor="field-precision"><input id="field-precision" className="input small" type="number" min={0} max={6} value={o.precision ?? 0} onChange={(e) => set({ precision: num(e.target.value) })} /></Field>
             <Field label="Shown as" htmlFor="field-format">
-              <select id="field-format" className="input small" value={o.format ?? "plain"} onChange={(e) => set({ format: e.target.value as FieldOptions["format"] })}>
-                <option value="plain">Number</option><option value="currency">Money</option><option value="percent">Percent</option>
-              </select>
+              <SearchSelect id="field-format" className="input small" value={String(o.format ?? "plain")} onChange={(picked) => set({ format: picked as FieldOptions["format"] })} choices={[{ value: "plain", label: "Number" }, { value: "currency", label: "Money" }, { value: "percent", label: "Percent" }]} />
             </Field>
             <Field label="Minimum" htmlFor="field-min"><input id="field-min" className="input small" type="number" value={o.min ?? ""} onChange={(e) => set({ min: num(e.target.value) })} /></Field>
             <Field label="Maximum" htmlFor="field-maxn"><input id="field-maxn" className="input small" type="number" value={o.max ?? ""} onChange={(e) => set({ max: num(e.target.value) })} /></Field>
@@ -335,24 +327,17 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
         )}
         {type === "duration" && (
           <Field label="Written as" htmlFor="field-duration">
-            <select id="field-duration" className="input small" value={o.durationFormat ?? "h:mm"} onChange={(e) => set({ durationFormat: e.target.value as DurationFormat })}>
-              {DURATION_FORMATS.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
+            <SearchSelect id="field-duration" className="input small" value={String(o.durationFormat ?? "h:mm")} onChange={(picked) => set({ durationFormat: picked as DurationFormat })} choices={[...DURATION_FORMATS.map((f) => ({ value: String(f), label: f }))]} />
           </Field>
         )}
         {(type === "qrcode" || type === "barcode") && (
           <>
             <Field label="Shows the field" htmlFor="field-code-of">
-              <select id="field-code-of" className="input small" value={o.fieldId ?? ""} onChange={(e) => set({ fieldId: num(e.target.value) })}>
-                <option value="">Choose…</option>
-                {table.fields.filter((f) => f.id !== field?.id && !["qrcode", "barcode", "attachment", "button"].includes(f.type)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+              <SearchSelect id="field-code-of" className="input small" value={String(o.fieldId ?? "")} onChange={(picked) => set({ fieldId: num(picked) })} choices={[{ value: "", label: "Choose\u2026" }, ...table.fields.filter((f) => f.id !== field?.id && !["qrcode", "barcode", "attachment", "button"].includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
             </Field>
             {type === "barcode" && (
               <Field label="Kind" htmlFor="field-code-kind">
-                <select id="field-code-kind" className="input small" value={o.barcodeFormat ?? "CODE128"} onChange={(e) => set({ barcodeFormat: e.target.value as BarcodeFormat })}>
-                  {BARCODE_FORMATS.map((f) => <option key={f} value={f}>{f}</option>)}
-                </select>
+                <SearchSelect id="field-code-kind" className="input small" value={String(o.barcodeFormat ?? "CODE128")} onChange={(picked) => set({ barcodeFormat: picked as BarcodeFormat })} choices={[...BARCODE_FORMATS.map((f) => ({ value: String(f), label: f }))]} />
               </Field>
             )}
           </>
@@ -368,10 +353,7 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
         {type === "link" && (
           <>
             <Field label="Linked table" htmlFor="field-target">
-              <select id="field-target" className="input small" value={o.tableId ?? ""} disabled={field !== null} onChange={(e) => set({ tableId: Number(e.target.value) })}>
-                <option value="">Choose…</option>
-                {(tables.data ?? []).filter((t) => !t.fixed).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
+              <SearchSelect id="field-target" className="input small" value={String(o.tableId ?? "")} disabled={field !== null} onChange={(picked) => set({ tableId: Number(picked) })} choices={[{ value: "", label: "Choose\u2026" }, ...(tables.data ?? []).filter((t) => !t.fixed).map((t) => ({ value: String(t.id), label: t.name }))]} />
             </Field>
             <label className="checkbox"><input type="checkbox" checked={o.multiple !== false} onChange={(e) => set({ multiple: e.target.checked })} /> Many records</label>
             {o.tableId !== undefined && <LimitView tableId={o.tableId} value={o.limitViewId} onChange={(limitViewId) => set({ limitViewId })} />}
@@ -386,24 +368,16 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
         {(type === "lookup" || type === "rollup") && (
           <>
             <Field label="Through the link" htmlFor="field-through">
-              <select id="field-through" className="input small" value={o.linkFieldId ?? ""} onChange={(e) => set({ linkFieldId: Number(e.target.value), fieldId: undefined })}>
-                <option value="">Choose…</option>
-                {table.fields.filter((f) => f.type === "link").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+              <SearchSelect id="field-through" className="input small" value={String(o.linkFieldId ?? "")} onChange={(picked) => set({ linkFieldId: Number(picked), fieldId: undefined })} choices={[{ value: "", label: "Choose\u2026" }, ...table.fields.filter((f) => f.type === "link").map((f) => ({ value: String(f.id), label: f.name }))]} />
             </Field>
             {type === "rollup" && (
               <Field label="Summary" htmlFor="field-fn">
-                <select id="field-fn" className="input small" value={o.fn ?? "count"} onChange={(e) => set({ fn: e.target.value as RollupFn })}>
-                  {ROLLUPS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-                </select>
+                <SearchSelect id="field-fn" className="input small" value={String(o.fn ?? "count")} onChange={(picked) => set({ fn: picked as RollupFn })} choices={[...ROLLUPS.map((r) => ({ value: r.value, label: r.label }))]} />
               </Field>
             )}
             {(type === "lookup" || (o.fn ?? "count") !== "count") && (
               <Field label="Field of the linked records" htmlFor="field-of">
-                <select id="field-of" className="input small" value={o.fieldId ?? ""} onChange={(e) => set({ fieldId: Number(e.target.value) })}>
-                  <option value="">Choose…</option>
-                  {(target.data?.fields ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                </select>
+                <SearchSelect id="field-of" className="input small" value={String(o.fieldId ?? "")} onChange={(picked) => set({ fieldId: Number(picked) })} choices={[{ value: "", label: "Choose\u2026" }, ...(target.data?.fields ?? []).map((f) => ({ value: String(f.id), label: f.name }))]} />
               </Field>
             )}
           </>
@@ -427,10 +401,7 @@ function FieldForm({ table, field, onDone }: { table: RegTable; field: RegField 
             <Chips label="What it does" value={button} onChange={setButton} options={[{ value: "webhook", label: "Calls a webhook" }, { value: "url", label: "Opens an address" }]} />
             {button === "webhook" ? (
               <Field label="Calls the webhook" htmlFor="field-hook">
-                <select id="field-hook" className="input small" value={o.webhookId ?? ""} onChange={(e) => set({ webhookId: num(e.target.value) })}>
-                  <option value="">Choose…</option>
-                  {(hooks.data ?? []).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-                </select>
+                <SearchSelect id="field-hook" className="input small" value={String(o.webhookId ?? "")} onChange={(picked) => set({ webhookId: num(picked) })} choices={[{ value: "", label: "Choose\u2026" }, ...(hooks.data ?? []).map((h) => ({ value: String(h.id), label: h.name }))]} />
               </Field>
             ) : (
               <Field label="Address (a formula)" htmlFor="field-url" className="wide">
@@ -484,55 +455,45 @@ function ViewsTab({ table, view }: { table: RegTable; view: RegView | undefined 
       : {};
     if (await act(() => registry.createView(table.id, { name, type, config }))) saved.discard();
   };
+  const [, setParams] = useSearchParams();
+  const views = table.views.filter((v) => v.type !== "form");
   return (
     <>
+      {views.length > 1 && (
+        <Field label="The view to change" htmlFor="settings-view">
+          <SearchSelect id="settings-view" className="input small" value={String(view?.id ?? "")} onChange={(picked) => setParams({ view: picked })} choices={[...views.map((v) => ({ value: String(v.id), label: `${v.config.folder ? `${v.config.folder} › ` : ""}${v.name}` }))]} />
+        </Field>
+      )}
       {view && <ViewSettings key={`${view.id}:${JSON.stringify([view.name, view.slug, view.config])}`} table={table} view={view} />}
       <FormPanel title="New view" submitLabel="Add view" canSubmit={name.trim() !== "" && (!["kanban", "calendar", "timeline", "map"].includes(type) || by !== "")} onSubmit={add} onCancel={() => saved.leave(() => {})}>
         <DraftNote draft={saved} />
         <Field label="Name" htmlFor="new-view-name"><input id="new-view-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Kind" htmlFor="new-view-kind">
-          <select id="new-view-kind" className="input small" value={type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as ViewKind, by: "" }))}>
-            {VIEW_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-          </select>
+          <SearchSelect id="new-view-kind" className="input small" value={String(type)} onChange={(picked) => setForm((f) => ({ ...f, type: picked as ViewKind, by: "" }))} choices={[...VIEW_KINDS.map((k) => ({ value: k.value, label: k.label }))]} />
         </Field>
         {type === "kanban" && (
           <Field label="Columns by" htmlFor="new-view-by">
-            <select id="new-view-by" className="input small" value={by} onChange={(e) => setBy(e.target.value)}>
-              <option value="">Choose a Choice field…</option>
-              {choices.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="new-view-by" className="input small" value={String(by)} onChange={(picked) => setBy(picked)} choices={[{ value: "", label: "Choose a Choice field\u2026" }, ...choices.map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {(type === "calendar" || type === "timeline") && (
           <Field label={type === "calendar" ? "Date" : "From"} htmlFor="new-view-date">
-            <select id="new-view-date" className="input small" value={by} onChange={(e) => setBy(e.target.value)}>
-              <option value="">Choose a date field…</option>
-              {dates.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="new-view-date" className="input small" value={String(by)} onChange={(picked) => setBy(picked)} choices={[{ value: "", label: "Choose a date field\u2026" }, ...dates.map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {type === "timeline" && (
           <Field label="To (optional)" htmlFor="new-view-until">
-            <select id="new-view-until" className="input small" value={until} onChange={(e) => setUntil(e.target.value)}>
-              <option value="">One day</option>
-              {dates.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="new-view-until" className="input small" value={String(until)} onChange={(picked) => setUntil(picked)} choices={[{ value: "", label: "One day" }, ...dates.map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {type === "map" && (
           <Field label="Coordinates" htmlFor="new-view-geo">
-            <select id="new-view-geo" className="input small" value={by} onChange={(e) => setBy(e.target.value)}>
-              <option value="">Choose a field of coordinates…</option>
-              {table.fields.filter((f) => f.type === "geodata").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="new-view-geo" className="input small" value={String(by)} onChange={(picked) => setBy(picked)} choices={[{ value: "", label: "Choose a field of coordinates\u2026" }, ...table.fields.filter((f) => f.type === "geodata").map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {type === "gallery" && (
           <Field label="Picture" htmlFor="new-view-cover">
-            <select id="new-view-cover" className="input small" value={by} onChange={(e) => setBy(e.target.value)}>
-              <option value="">None</option>
-              {pictures.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="new-view-cover" className="input small" value={String(by)} onChange={(picked) => setBy(picked)} choices={[{ value: "", label: "None" }, ...pictures.map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
       </FormPanel>
@@ -580,10 +541,6 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
     >
       <div className="stack tight">
         <DraftNote draft={saved} name={view.name} />
-        <label className="checkbox">
-          <input type="checkbox" checked={config.locked === true} onChange={(e) => setConfig({ ...config, locked: e.target.checked })} />
-          Locked: nobody changes its filter, fields and columns until it is unlocked here
-        </label>
         {locked && <p className="hint">The view is locked: to change it, untick "Locked" and save (in the same save it may change).</p>}
         <Field label="Name" htmlFor="view-name"><input id="view-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <div className="form-grid">
@@ -592,58 +549,41 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
         </div>
         {view.type === "map" && (
           <Field label="Coordinates" htmlFor="view-geo">
-            <select id="view-geo" className="input small" value={config.geoField ?? ""} onChange={(e) => setConfig({ ...config, geoField: Number(e.target.value) })}>
-              {table.fields.filter((f) => f.type === "geodata").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="view-geo" className="input small" value={String(config.geoField ?? "")} onChange={(picked) => setConfig({ ...config, geoField: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "geodata").map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         <Field label="Which records"><FilterEditor idPrefix="view-filter" fields={table.fields} filter={config.filter} onChange={(filter) => setConfig({ ...config, filter })} /></Field>
         <Field label="Fields shown"><FieldsChooser fields={table.fields} hidden={config.hidden ?? []} onChange={(hidden) => setConfig({ ...config, hidden })} /></Field>
         {view.type === "kanban" && (
           <Field label="Columns by" htmlFor="view-by">
-            <select id="view-by" className="input small" value={groupLevels(config.groupBy)[0] ?? ""} onChange={(e) => setConfig({ ...config, groupBy: Number(e.target.value) })}>
-              {table.fields.filter((f) => f.type === "select").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="view-by" className="input small" value={String(groupLevels(config.groupBy)[0] ?? "")} onChange={(picked) => setConfig({ ...config, groupBy: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "select").map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {(view.type === "calendar" || view.type === "timeline") && (
           <Field label={view.type === "calendar" ? "Date" : "From"} htmlFor="view-date">
-            <select id="view-date" className="input small" value={config.dateField ?? ""} onChange={(e) => setConfig({ ...config, dateField: Number(e.target.value) })}>
-              {table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="view-date" className="input small" value={String(config.dateField ?? "")} onChange={(picked) => setConfig({ ...config, dateField: Number(picked) })} choices={[...table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {view.type === "timeline" && (
           <Field label="To" htmlFor="view-until">
-            <select id="view-until" className="input small" value={config.endDateField ?? ""} onChange={(e) => setConfig({ ...config, endDateField: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">One day</option>
-              {table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="view-until" className="input small" value={String(config.endDateField ?? "")} onChange={(picked) => setConfig({ ...config, endDateField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "One day" }, ...table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {view.type === "timeline" && (
           <Field label="Arrows to the records that come after (a gantt)" htmlFor="view-deps">
-            <select id="view-deps" className="input small" value={config.dependencyField ?? ""} onChange={(e) => setConfig({ ...config, dependencyField: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">None</option>
-              {table.fields.filter((f) => f.type === "link" && f.options.tableId === table.id).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="view-deps" className="input small" value={String(config.dependencyField ?? "")} onChange={(picked) => setConfig({ ...config, dependencyField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "None" }, ...table.fields.filter((f) => f.type === "link" && f.options.tableId === table.id).map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {view.type === "grid" && (
           <div className="form-grid">
             <Field label="Rows" htmlFor="view-height">
-              <select id="view-height" className="input small" value={config.rowHeight ?? "short"} onChange={(e) => setConfig({ ...config, rowHeight: e.target.value as NonNullable<typeof config.rowHeight> })}>
-                <option value="short">Short</option><option value="medium">Medium</option><option value="tall">Tall</option><option value="extra">Extra</option>
-              </select>
+              <SearchSelect id="view-height" className="input small" value={String(config.rowHeight ?? "short")} onChange={(picked) => setConfig({ ...config, rowHeight: picked as NonNullable<typeof config.rowHeight> })} choices={[{ value: "short", label: "Short" }, { value: "medium", label: "Medium" }, { value: "tall", label: "Tall" }, { value: "extra", label: "Extra" }]} />
             </Field>
             <Field label="Columns that stay still" htmlFor="view-frozen"><input id="view-frozen" className="input small" type="number" min={0} max={10} value={config.frozen ?? 0} onChange={(e) => setConfig({ ...config, frozen: Number(e.target.value) || undefined })} /></Field>
           </div>
         )}
         <Field label="Colour of the records" htmlFor="view-color-by">
-          <select id="view-color-by" className="input small" value={config.colorBy ?? ""} onChange={(e) => setConfig({ ...config, colorBy: e.target.value ? Number(e.target.value) : undefined })}>
-            <option value="">By rules only</option>
-            {choiceFields.map((f) => <option key={f.id} value={f.id}>The colour of the choice in {f.name}</option>)}
-          </select>
+          <SearchSelect id="view-color-by" className="input small" value={String(config.colorBy ?? "")} onChange={(picked) => setConfig({ ...config, colorBy: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "By rules only" }, ...choiceFields.map((f) => ({ value: String(f.id), label: `The colour of the choice in${f.name}` }))]} />
         </Field>
         {rules.map((rule, i) => (
           <div key={i} className="rule stack tight">
@@ -658,10 +598,7 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
         <div><Button small variant="ghost" icon={faPlus} onClick={() => setConfig({ ...config, colors: [...rules, { color: "#E8F0FE", filter: { join: "and", items: [] } }] })}>Add a colour</Button></div>
         {view.type === "gallery" && (
           <Field label="Picture" htmlFor="view-cover">
-            <select id="view-cover" className="input small" value={config.coverField ?? ""} onChange={(e) => setConfig({ ...config, coverField: e.target.value ? Number(e.target.value) : undefined })}>
-              <option value="">None</option>
-              {table.fields.filter((f) => f.type === "attachment").map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
+            <SearchSelect id="view-cover" className="input small" value={String(config.coverField ?? "")} onChange={(picked) => setConfig({ ...config, coverField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "None" }, ...table.fields.filter((f) => f.type === "attachment").map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
         {table.isPeople && (
@@ -693,6 +630,15 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
           </>
         )}
         {publicUrl && <span className="hint">Public address: <a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></span>}
+        {/* used less than the rest: last, by the button that saves them */}
+        <label className="checkbox">
+          <input type="checkbox" checked={config.locked === true} onChange={(e) => setConfig({ ...config, locked: e.target.checked })} />
+          Locked: nobody changes its filter, fields and columns until it is unlocked here
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={config.menu === true} onChange={(e) => setConfig({ ...config, menu: e.target.checked || undefined })} />
+          In the menu, by its name, as a page of its own
+        </label>
         <div><Button small onClick={save}>Save the view</Button></div>
       </div>
     </Panel>
@@ -727,12 +673,7 @@ function AccessTab({ table }: { table: RegTable }) {
       {rules.map((r, i) => (
         <div key={i} className="rule stack tight">
           <div className="inline-form">
-            <select className="input small" aria-label="Who" value={whoValue(r)} onChange={(e) => update(i, { who: whoFrom(e.target.value) })}>
-              <option value="everyone">Everybody who signs in</option>
-              {groups.map((g) => <option key={g.id} value={`group:${g.id}`}>Group: {g.name}</option>)}
-              {table.isPeople && <option value="self:">Each person, on their own record</option>}
-              {peopleLinks.map((f) => <option key={f.id} value={`self:${f.id}`}>Each person, on the records where {f.name} is them</option>)}
-            </select>
+            <SearchSelect className="input small" label="Who" value={String(whoValue(r))} onChange={(picked) => update(i, { who: whoFrom(picked) })} choices={[{ value: "everyone", label: "Everybody who signs in" }, ...groups.map((g) => ({ value: `group:${g.id}`, label: `Group:${g.name}` })), ...(table.isPeople ? [{ value: "self:", label: "Each person, on their own record" }] : []), ...peopleLinks.map((f) => ({ value: `self:${f.id}`, label: `Each person, on the records where${f.name}is them` }))]} />
             <Chips label="Level" value={r.level} onChange={(level) => update(i, { level })} options={LEVELS} />
             <IconButton icon={faTrash} label="Remove the rule" danger onClick={() => setRules(rules.filter((_, k) => k !== i))} />
           </div>
@@ -864,9 +805,7 @@ function WebhookForm({ table, hook, onDone }: { table: RegTable; hook: Webhook |
       <div className="form-grid">
         <Field label="Name" htmlFor="hook-name"><input id="hook-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Method" htmlFor="hook-method">
-          <select id="hook-method" className="input small" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-            {["POST", "PUT", "PATCH", "GET", "DELETE"].map((m) => <option key={m}>{m}</option>)}
-          </select>
+          <SearchSelect id="hook-method" className="input small" value={String(method)} onChange={(picked) => setMethod(picked as typeof method)} choices={[...["POST", "PUT", "PATCH", "GET", "DELETE"].map((m) => ({ value: String(m), label: m }))]} />
         </Field>
         <Field label="Address" htmlFor="hook-url" className="wide"><input id="hook-url" className="input small" placeholder="https://n8n…/webhook/…" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
       </div>
@@ -893,38 +832,122 @@ function WebhookForm({ table, hook, onDone }: { table: RegTable; hook: Webhook |
 
 function ImportTab({ table }: { table: RegTable }) {
   const act = useAction();
-  const [csv, setCsv] = useState("");
-  const [mode, setMode] = useState<"create" | "upsert">("create");
-  const [key, setKey] = useState("");
+  // the sheets of the file (a CSV is one), the one chosen, and the field each of its columns goes to
+  const [sheets, setSheets] = useState<{ name: string; rows: string[][] }[]>([]);
+  const [sheet, setSheet] = useState(0);
+  const [mapping, setMapping] = useState<(string | null)[]>([]);
+  // what was chosen the last time, kept in the browser per table: the same file again finds its columns, keys and choices
+  const [last, setLast] = useState<ImportChoices>(() => readImportChoices(table.id));
+  const remember = (next: Partial<ImportChoices>) => setLast(saveImportChoices(table.id, { ...last, ...next }));
+  const { mode, keys, onlyEmpty } = last;
+  const setMode = (m: "create" | "upsert") => remember({ mode: m });
+  const setKeys = (k: string[]) => remember({ keys: k });
+  const setOnlyEmpty = (o: boolean) => remember({ onlyEmpty: o });
   const [result, setResult] = useState<Awaited<ReturnType<typeof registry.importCsv>> | null>(null);
-  const run = (dryRun: boolean) => act(async () => setResult(await registry.importCsv(table.id, { csv, mode, key: mode === "upsert" ? key : undefined, dryRun })));
+  const fields = table.fields.filter((f) => !COMPUTED.includes(f.type) && f.type !== "attachment");
+  const rows = fromHeader(sheets[sheet]?.rows ?? []);
+  const header = rows[0] ?? [];
+  // a column goes to the field chosen for it the last time, or else to the field of the same name
+  const choose = (all: typeof sheets, index: number) => {
+    setSheet(index);
+    if (all[index]) remember({ sheet: all[index].name });
+    const head = fromHeader(all[index]?.rows ?? [])[0] ?? [];
+    setMapping(head.map((name) => {
+      const before = last.columns[name.trim()];
+      if (before !== undefined) return before && fields.some((f) => f.name === before) ? before : null;
+      return fields.find((f) => f.name.toLowerCase() === name.trim().toLowerCase())?.name ?? null;
+    }));
+    setResult(null);
+  };
+  const load = async (file: File) => {
+    const all = file.name.toLowerCase().endsWith(".xlsx") ? await sheetsOf(file) : [{ name: file.name, rows: csvRows(await file.text()) }];
+    setSheets(all);
+    choose(all, Math.max(0, all.findIndex((s) => s.name === last.sheet)));
+  };
+  const mapColumn = (i: number, field: string | null) => {
+    setMapping(mapping.map((m, k) => (k === i ? field : m)));
+    remember({ columns: { ...last.columns, [header[i]!.trim()]: field } });
+    setResult(null);
+  };
+  const mapped = [...new Set(mapping.filter((m): m is string => m !== null))];
+  const csv = rows.length > 1 ? mappedCsv(rows, mapping) : "";
+  const run = (dryRun: boolean) =>
+    act(async () => setResult(await registry.importCsv(table.id, { csv, mode, ...(mode === "upsert" ? { keys: keys.filter((k) => k !== ""), onlyEmpty } : {}), dryRun })));
   return (
-    <Panel title="Import a CSV or an Excel file" help={<>The first row names the fields (of an Excel file, the first sheet). Links by the name of the linked record (import the linked tables first). Checked first; nothing is saved unless every row is right.</>}>
+    <Panel title="Import a CSV or an Excel file" help={<>The columns go to the fields of the same name, or to the ones chosen. The names are in the first row with two cells or more (a title above them is skipped). Links by the name of the linked record (import the linked tables first). Checked first; nothing is saved unless every row is right.</>}>
       <div className="stack tight">
-        <input type="file" accept=".csv,text/csv,.xlsx" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(f.name.toLowerCase().endsWith(".xlsx") ? await sheetAsCsv(f) : await f.text()); setResult(null); }} />
-        <Chips label="How" value={mode} onChange={setMode} options={[{ value: "create", label: "Add every row" }, { value: "upsert", label: "Change the matching records, add the others" }]} />
-        {mode === "upsert" && (
-          <Field label="Matching by" htmlFor="import-key">
-            <select id="import-key" className="input small" value={key} onChange={(e) => setKey(e.target.value)}>
-              <option value="">Choose…</option>
-              {table.fields.filter((f) => !COMPUTED.includes(f.type)).map((f) => <option key={f.id} value={f.name}>{f.name}</option>)}
-            </select>
+        <input type="file" accept=".csv,text/csv,.xlsx" aria-label="File to import" onChange={(e) => { const f = e.target.files?.[0]; if (f) void act(() => load(f)); }} />
+        {sheets.length > 1 && (
+          <Field label="Sheet" htmlFor="import-sheet">
+            <SearchSelect id="import-sheet" className="input small" value={String(sheet)} onChange={(picked) => choose(sheets, Number(picked))} choices={[...sheets.map((s, i) => ({ value: String(i), label: s.name }))]} />
           </Field>
         )}
+        {header.length > 0 && (
+          <div className="form-grid">
+            {header.map((name, i) => (
+              <Field key={i} label={name || `Column ${i + 1}`} htmlFor={`import-col-${i}`}>
+                <SearchSelect id={`import-col-${i}`} className="input small" value={String(mapping[i] ?? "")} onChange={(picked) => mapColumn(i, picked || null)} choices={[{ value: "", label: "Leave out" }, ...fields.map((f) => ({ value: f.name, label: f.name }))]} />
+              </Field>
+            ))}
+          </div>
+        )}
+        <Chips label="How" value={mode} onChange={(m) => { setMode(m); setResult(null); }} options={[{ value: "create", label: "Add every row" }, { value: "upsert", label: "Change the matching records, add the others" }]} />
+        {mode === "upsert" && (
+          <>
+            {/* the keys are tried in order: a row without the first one is matched by the next */}
+            <div className="inline-form">
+              {[...keys.filter((k) => k !== ""), ""].slice(0, 3).map((k, i) => (
+                <SearchSelect key={i} className="input small" label={i === 0 ? "Matching by" : `Then by, key ${i + 1}`} value={String(k)} onChange={(picked) => { setKeys([...keys.filter((x) => x !== "").slice(0, i), picked].filter((x) => x !== "")); setResult(null); }} choices={[{ value: "", label: String(i === 0 ? "Matching by…" : "Then by…") }, ...mapped.filter((m) => m === k || !keys.includes(m)).map((m) => ({ value: String(m), label: m }))]} />
+              ))}
+            </div>
+            <label className="checkbox"><input type="checkbox" checked={onlyEmpty} onChange={(e) => { setOnlyEmpty(e.target.checked); setResult(null); }} /> Fill only the empty fields: what a record has stays, and the differences are listed</label>
+          </>
+        )}
         <div className="inline-form">
-          <Button small variant="ghost" disabled={csv === ""} onClick={() => run(true)}>Check</Button>
+          <Button small variant="ghost" disabled={csv === "" || (mode === "upsert" && keys.length === 0)} onClick={() => run(true)}>Check</Button>
           <Button small disabled={csv === "" || !result || result.errors.length > 0} onClick={() => run(false)}>Import</Button>
         </div>
         {result && (
           <div className={result.errors.length ? "hint error" : "hint"}>
-            {result.saved ? "Imported: " : "It would "}{result.create} new, {result.update} changed, of {result.rows} rows.
+            {result.saved ? "Imported: " : "It would make "}{result.create} new, {result.update} changed, of {result.rows} rows.
             {result.ignoredColumns.length > 0 && ` Columns left out: ${result.ignoredColumns.join(", ")}.`}
             {result.errors.map((e, i) => <div key={i}>Row {e.row}: {e.message}</div>)}
+            {(result.differencesCount ?? 0) > 0 && (
+              <details>
+                <summary>{result.differencesCount} values differ from the file and are kept as they are</summary>
+                {result.differences!.map((d, i) => <div key={i}>Row {d.row} · {d.field}: kept «{d.kept}», the file says «{d.file}»</div>)}
+              </details>
+            )}
           </div>
         )}
       </div>
     </Panel>
   );
+}
+
+/** The choices of the last import of a table: the field of each column by its name (null: left out), the sheet, the way and the keys. */
+interface ImportChoices {
+  columns: Record<string, string | null>;
+  sheet?: string;
+  mode: "create" | "upsert";
+  keys: string[];
+  onlyEmpty: boolean;
+}
+
+const importKey = (tableId: number) => `registry:import:${tableId}`;
+
+function readImportChoices(tableId: number): ImportChoices {
+  const empty: ImportChoices = { columns: {}, mode: "create", keys: [], onlyEmpty: false };
+  try {
+    return { ...empty, ...(JSON.parse(localStorage.getItem(importKey(tableId)) ?? "{}") as Partial<ImportChoices>) };
+  } catch {
+    return empty;
+  }
+}
+
+function saveImportChoices(tableId: number, choices: ImportChoices): ImportChoices {
+  localStorage.setItem(importKey(tableId), JSON.stringify(choices));
+  return choices;
 }
 
 // --- the table itself ---------------------------------------------------------------------------
@@ -939,6 +962,8 @@ function TableTab({ table }: { table: RegTable }) {
   const setOf = fieldSetter(setForm);
   const [setName, setSection, setIcon, setDescription] = [setOf("name"), setOf("section"), setOf("icon"), setOf("description")];
   const [withRecords, setWithRecords] = useState(true);
+  // the colour of the links to its records: a label, that an admin changes (docs/etichette.md)
+  const colour = useLabels().choice("registry-table", String(table.id), table.name);
   const duplicate = async () => {
     let id = 0;
     let skipped: string[] = [];
@@ -956,6 +981,11 @@ function TableTab({ table }: { table: RegTable }) {
         <Field label="Icon (an emoji)" htmlFor="table-icon"><input id="table-icon" className="input small" value={icon} onChange={(e) => setIcon(e.target.value)} /></Field>
         <Field label="What it is for" htmlFor="table-description" className="wide"><input id="table-description" className="input small" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </div>
+      {colour.recolor && (
+        <Field label="Colour of its links">
+          <Swatches colors={colour.recolor.colors} value={colour.color} name={table.name} none={colour.recolor.none} onChoose={colour.recolor.save} />
+        </Field>
+      )}
       <div><Button small onClick={async () => { if (await act(() => registry.updateTable(table.id, { name, icon, description, ...(table.fixed ? {} : { section }) }))) saved.discard(); }}>Save</Button></div>
       {isAdmin && !table.fixed && (
         <div className="inline-form">

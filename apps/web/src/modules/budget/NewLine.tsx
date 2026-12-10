@@ -51,15 +51,7 @@ export function PhaseFields({ idPrefix, phase, draft, lookups, onChange, fixedFu
           <div className="inline-form">
             <input id={id("cost")} className="input small" type="number" min="0" step="0.0001" value={draft.unitCost} onChange={(e) => onChange({ unitCost: e.target.value })} />
             {/* switching keeps the same price, said the other way (a new line has nothing to convert: the number stays) */}
-            <select
-              aria-label="Price without or with VAT"
-              className="input small"
-              value={draft.priceMode}
-              onChange={(e) => onChange({ priceMode: e.target.value as "net" | "gross", unitCost: draft.otherCost || draft.unitCost, otherCost: draft.otherCost ? draft.unitCost : "" })}
-            >
-              <option value="net">without VAT</option>
-              <option value="gross">with VAT</option>
-            </select>
+            <SearchSelect label="Price without or with VAT" className="input small" value={String(draft.priceMode)} onChange={(picked) => onChange({ priceMode: picked as "net" | "gross", unitCost: draft.otherCost || draft.unitCost, otherCost: draft.otherCost ? draft.unitCost : "" })} choices={[{ value: "net", label: "without VAT" }, { value: "gross", label: "with VAT" }]} />
           </div>
         </Field>
         <Field label="Cash from" htmlFor={id("fund")}>
@@ -101,10 +93,7 @@ export function CarField({ id, value, lookups, onChange }: { id: string; value: 
   const own = lookups.cars.find((s) => s.id === lookups.seasonId);
   return (
     <Field label="Car" htmlFor={id}>
-      <select id={id} className="input small" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{own ? `${own.car} (this season)` : "This season's"}</option>
-        {lookups.cars.filter((s) => s.id !== lookups.seasonId).map((s) => <option key={s.id} value={s.id}>{carLabel(s)}</option>)}
-      </select>
+      <SearchSelect id={id} className="input small" value={String(value)} onChange={(picked) => onChange(picked)} choices={[{ value: "", label: String(own ? `${own.car} (this season)` : "This season's") }, ...lookups.cars.filter((s) => s.id !== lookups.seasonId).map((s) => ({ value: String(s.id), label: String(carLabel(s)) }))]} />
     </Field>
   );
 }

@@ -1,6 +1,7 @@
 import type { PriceChoice } from "./types";
 import { BASES, METHODS } from "./price";
 import { Field } from "../../core/ui";
+import { SearchSelect } from "../../core/SearchSelect";
 
 /**
  * Which price to show: before VAT, with VAT or what the team pays; the latest purchase or the
@@ -18,15 +19,11 @@ export function PriceSelector({
   return (
     <div className="inline-form">
       <Field label="Price" htmlFor="price-basis">
-        <select id="price-basis" className="input small" value={value.basis} onChange={(e) => onChange({ basis: e.target.value as PriceChoice["basis"] })}>
-          {BASES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
-        </select>
+        <SearchSelect id="price-basis" className="input small" value={String(value.basis)} onChange={(picked) => onChange({ basis: picked as PriceChoice["basis"] })} choices={[...BASES.map((b) => ({ value: b.value, label: b.label }))]} />
       </Field>
       {method && (
         <Field label="Taken from" htmlFor="price-method">
-          <select id="price-method" className="input small" value={value.method} onChange={(e) => onChange({ method: e.target.value as PriceChoice["method"] })}>
-            {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </select>
+          <SearchSelect id="price-method" className="input small" value={String(value.method)} onChange={(picked) => onChange({ method: picked as PriceChoice["method"] })} choices={[...METHODS.map((m) => ({ value: m.value, label: m.label }))]} />
         </Field>
       )}
       {date && (

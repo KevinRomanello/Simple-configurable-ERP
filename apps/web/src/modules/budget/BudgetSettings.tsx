@@ -11,6 +11,7 @@ import { DraftNote } from "../../core/DraftNote";
 import { Field, Info, Loading, Panel, SaveButton, SaveForm } from "../../core/ui";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
+import { SearchSelect } from "../../core/SearchSelect";
 
 /** The Budget section of Settings (admins, docs/impostazioni.md): the seasons, the switches of the calculation, the priorities and the VAT rates. */
 export function BudgetSettings() {
@@ -59,10 +60,7 @@ function CalculationPanel({ calculation }: { calculation: Calculation }) {
     if (ok) saved.discard();
   };
   const compareChoice = (id: string, value: BankCompare, onChange: (value: BankCompare) => void) => (
-    <select id={id} className="input small" value={value} onChange={(e) => onChange(e.target.value as BankCompare)}>
-      <option value="day">By day</option>
-      <option value="month">By month</option>
-    </select>
+    <SearchSelect id={id} className="input small" value={String(value)} onChange={(picked) => onChange(picked as BankCompare)} choices={[{ value: "day", label: "By day" }, { value: "month", label: "By month" }]} />
   );
 
   return (
@@ -95,10 +93,7 @@ function CalculationPanel({ calculation }: { calculation: Calculation }) {
           }
         >
           <Field label="VAT when a sponsor covers the whole line" htmlFor="set-vat-base">
-            <select id="set-vat-base" className="input small" value={draft.vatBaseWhenTotalSponsor} onChange={(e) => set({ vatBaseWhenTotalSponsor: e.target.value as Calculation["vatBaseWhenTotalSponsor"] })}>
-              <option value="net">On the whole value</option>
-              <option value="net-minus-sponsor">On what the sponsor does not cover</option>
-            </select>
+            <SearchSelect id="set-vat-base" className="input small" value={String(draft.vatBaseWhenTotalSponsor)} onChange={(picked) => set({ vatBaseWhenTotalSponsor: picked as Calculation["vatBaseWhenTotalSponsor"] })} choices={[{ value: "net", label: "On the whole value" }, { value: "net-minus-sponsor", label: "On what the sponsor does not cover" }]} />
           </Field>
         </Setting>
         <Setting

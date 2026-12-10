@@ -5,8 +5,10 @@ import { useState } from "react";
 import { registry, type FileRef, type LinkedRef } from "./api";
 import { formatDuration, isPicture, showValue } from "./registry";
 import { PictureLink } from "../../core/Picture";
-import { paletteColor } from "../../core/palette";
-import { SearchSelect } from "../../core/SearchSelect";
+import { Link } from "react-router";
+import { paletteColor, startColor } from "../../core/palette";
+import { useLabels } from "../../platform/labels";
+import { SearchSelect, type Recolor } from "../../core/SearchSelect";
 import { Tag } from "../../core/Tag";
 import { Barcode, QrCode } from "./Codes";
 
@@ -21,11 +23,36 @@ interface Described {
 
 const isRefs = (v: unknown): v is LinkedRef[] => Array.isArray(v) && v.every((x) => typeof x === "object" && x !== null && "id" in x);
 
-/** The colour of the label of a choice, when it has one (docs/etichette.md). */
-export const choiceColor = (field: Described, value: unknown) => paletteColor(field.options.choices?.find((c) => c.name === value)?.color);
+/** The colour of the label of a choice: its own, or one it starts with by its place in the list (docs/etichette.md). */
+export function choiceColor(field: Described, value: unknown): string | undefined {
+  const choices = field.options.choices ?? [];
+  const index = choices.findIndex((c) => c.name === value);
+  return index < 0 ? undefined : (paletteColor(choices[index]!.color) ?? startColor(index));
+}
 
-/** The choices of a field to choose from, with their colours. */
-export const fieldChoices = (field: Described) => (field.options.choices ?? []).map((c) => ({ value: c.name, label: c.name, color: paletteColor(c.color) }));
+/** The choices of a field to choose from, with their colours; `recolor`, for who manages the table, lets the colours be changed from the menu. */
+export const fieldChoices = (field: Described, recolor?: (name: string) => Recolor) =>
+  (field.options.choices ?? []).map((c) => ({ value: c.name, label: c.name, color: choiceColor(field, c.name), recolor: recolor?.(c.name) }));
+
+/** The colour of a table of the registry: the links to its records are labels of it. */
+export const useTableColor = () => {
+  const labels = useLabels();
+  return (tableId: number | undefined) => (tableId === undefined ? undefined : (labels.byKey("registry-table", String(tableId))?.color ?? undefined));
+};
+
+/** The records a link points at: labels of the colour of their table, each opening its record. */
+function LinkedRecords({ tableId, refs }: { tableId: number | undefined; refs: LinkedRef[] }) {
+  const color = useTableColor()(tableId);
+  return (
+    <span className="chips-inline">
+      {refs.map((r) => (
+        <Link key={r.id} className="linked-record" to={`/registry/${tableId}?record=${r.id}`} title={`Open ${r.name}`} onClick={(e) => e.stopPropagation()}>
+          <Tag color={color ?? "grey"}>{r.name}</Tag>
+        </Link>
+      ))}
+    </span>
+  );
+}
 
 /** A value to read: choices and links as labels, files as links that open them, the rest as text. */
 export function ValueView({ field, value }: { field: Described; value: unknown }) {
@@ -39,6 +66,7 @@ export function ValueView({ field, value }: { field: Described; value: unknown }
     );
   }
   if (field.type === "select" && typeof value === "string" && value) return <Tag color={choiceColor(field, value)}>{value}</Tag>;
+  if (field.type === "link" && isRefs(value)) return <LinkedRecords tableId={field.options.tableId} refs={value} />;
   if ((field.type === "link" || field.type === "multiselect" || field.type === "user") && Array.isArray(value)) {
     return (
       <span className="chips-inline">
@@ -89,10 +117,7 @@ export function ValueInput({ id, field, value, onChange, choices, disabled }: {
       return <input id={id} className="input small" type="number" step={o.precision ? 10 ** -o.precision : 1} value={text} disabled={disabled} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)} />;
     case "rating":
       return (
-        <select id={id} className="input small" value={text} disabled={disabled} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}>
-          <option value="">—</option>
-          {Array.from({ length: (o.max ?? 5) + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? "0" : "★".repeat(n)}</option>)}
-        </select>
+        <SearchSelect id={id} className="input small" value={String(text)} disabled={disabled} onChange={(picked) => onChange(picked === "" ? null : Number(picked))} choices={[{ value: "", label: "\u2014" }, ...Array.from({ length: (o.max ?? 5) + 1 }, (_, n) => ({ value: String(n), label: String(n === 0 ? "0" : "★".repeat(n)) }))]} />
       );
     case "checkbox":
       return <input id={id} type="checkbox" className="checkbox-input" checked={value === true} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />;

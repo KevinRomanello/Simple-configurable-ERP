@@ -8,6 +8,7 @@ import { DraftNote } from "../../core/DraftNote";
 import { Field, FormPanel, Loading, PageHeader, Panel } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { sheetAsCsv } from "./registrySheet";
+import { useTableColor } from "./Values";
 import { useAction } from "../../core/useAction";
 import { fieldSetter, useDraft } from "../../core/useDraft";
 
@@ -16,6 +17,7 @@ export function RegistryHome() {
   const isAdmin = useMe().role === "admin";
   const tables = useQuery({ queryKey: ["registry-tables"], queryFn: registry.tables });
   const forms = useQuery({ queryKey: ["registry-forms"], queryFn: registry.myForms });
+  const colorOf = useTableColor();
   if (!tables.data) return <Loading />;
   // the tables of the team first, then the ones of the site, each under its part
   const own = tables.data.filter((t) => !t.fixed);
@@ -30,12 +32,16 @@ export function RegistryHome() {
       {tables.data.length === 0 && <p className="empty">{isAdmin ? "No tables yet: add the first one." : "There is nothing for you here yet."}</p>}
       {parts.map(({ section, list, fixed }) => (
         <Panel key={`${fixed} ${section}`} title={section || "Tables"}>
-          <ul className="link-list">
+          {/* one row per table, the whole row a link; the dot is the colour of the links to its records */}
+          <ul className="table-index">
             {list.map((t) => (
               <li key={t.id}>
-                <Link to={`/registry/${t.id}`}>{t.icon} {t.name}</Link>
-                {fixed && <> <FontAwesomeIcon icon={faLock} className="faint" title="A table of the site: its records are changed in its page" /></>}
-                {t.description && <span className="muted"> · {t.description}</span>}
+                <Link to={`/registry/${t.id}`}>
+                  <span className="table-dot" style={{ background: `var(--label-${colorOf(t.id) ?? "grey"}-text)` }} aria-hidden />
+                  <span className="table-name">{t.icon} {t.name}</span>
+                  {fixed && <FontAwesomeIcon icon={faLock} className="faint" title="A table of the site: its records are changed in its page" />}
+                  <span className="muted">{t.description}</span>
+                </Link>
               </li>
             ))}
           </ul>

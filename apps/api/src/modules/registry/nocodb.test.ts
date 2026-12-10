@@ -92,7 +92,7 @@ async function fakeNocodb() {
     const url = new URL(request.url ?? "/", "http://x");
     const send = (body: unknown) => response.setHeader("Content-Type", "application/json").end(JSON.stringify(body));
     if (url.pathname === `/api/v3/meta/bases/${BASE}/tables`) return send({ list: Object.values(tables).map((t) => ({ id: t.id, title: t.title })) });
-    if (url.pathname === "/api/v3/meta/bases") return send({ list: [{ id: BASE, title: "HR & Recruitment" }] });
+    if (url.pathname === `/api/v3/meta/bases/${BASE}`) return send({ id: BASE, title: "HR & Recruitment" });
     const meta = /^\/api\/v3\/meta\/bases\/pTEST\/tables\/(\w+)$/.exec(url.pathname);
     if (meta) return send({ ...tables[meta[1] as keyof typeof tables], base_id: BASE });
     const data = /^\/api\/v3\/data\/pTEST\/(\w+)\/records$/.exec(url.pathname);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RegField } from "./api";
 import { FIELD_TYPES, canBeName as engineCanBeName } from "@erp/registry";
-import { canBeName, formatDuration, groupLevels, isPicture, opsFor, planMove, recordsQuery, showValue, viewFields } from "./registry";
+import { cellText, csvRows, fromHeader, mappedCsv } from "./registrySheet";
+import { canBeName, fitWidth, formatDuration, groupLevels, isPicture, opsFor, planMove, recordsQuery, showValue, viewFields } from "./registry";
 
 const field = (id: number, type: RegField["type"], options: RegField["options"] = {}, position = id): RegField => ({ id, name: `F${id}`, type, options, required: false, unique: false, description: "", position });
 
@@ -112,3 +113,37 @@ describe("canBeName", () => {
   });
 });
 
+
+describe("fitWidth", () => {
+  const field = (type: RegField["type"], name = "X") => ({ name, type, options: {} }) as RegField;
+  it("is as wide as the longest value, between its limits", () => {
+    expect(fitWidth(field("text"), ["ab", "abcdef"])).toBe(Math.round(6 * 7.8 + 20));
+    expect(fitWidth(field("text"), [])).toBe(56);
+    expect(fitWidth(field("longtext"), ["x".repeat(500)])).toBe(240);
+    // the longest one in ten is cut
+    expect(fitWidth(field("text"), [...Array(9).fill("ab"), "x".repeat(30)])).toBe(56);
+  });
+  it("counts labels as labels and cuts a long header", () => {
+    expect(fitWidth(field("multiselect"), [["abc", "de"]])).toBe(Math.round(5 * 6.6 + 2 * 12 + 4 + 20));
+    expect(fitWidth(field("checkbox", "A very long name of a field indeed"), [true])).toBe(130);
+  });
+});
+
+describe("the rows of a sheet to import", () => {
+  it("skips a title above the names, and keeps only the columns chosen, renamed", () => {
+    const rows = fromHeader([["Members' book", ""], ["n°", "Name", "Notes"], ["1", "Ada", ""], ["", "", ""], ["2", "Bo, Jr", "x"]]);
+    expect(rows[0]).toEqual(["n°", "Name", "Notes"]);
+    expect(mappedCsv(rows, ["Number", "Name", null])).toBe('Number,Name\n1,Ada\n2,"Bo, Jr"');
+    expect(csvRows('\uFEFFa,"b ""c""\nd"\r\n1,2\n')).toEqual([["a", 'b "c"\nd'], ["1", "2"]]);
+  });
+});
+
+describe("cellText", () => {
+  it("reads dates, links, rich texts and formulas, and leaves an invalid date empty", () => {
+    expect(cellText(new Date(Date.UTC(2020, 0, 2)))).toBe("2020-01-02");
+    expect(cellText(new Date(Number.NaN))).toBe("");
+    expect(cellText({ text: "a@b.test", hyperlink: "mailto:a@b.test" })).toBe("a@b.test");
+    expect(cellText({ richText: [{ text: "LIBRO " }, { text: "SOCI" }] })).toBe("LIBRO SOCI");
+    expect(cellText({ formula: "A1", result: 3 })).toBe("3");
+  });
+});

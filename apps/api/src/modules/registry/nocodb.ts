@@ -167,8 +167,9 @@ async function importWith(options: NocoImportOptions): Promise<NocoImportReport>
   const tables: (NocoTable & { section: string; records: NocoRecord[] })[] = [];
   for (const baseId of options.baseIds) {
     const list = await read<{ list: { id: string; title: string }[] }>(`/api/v3/meta/bases/${baseId}/tables`);
-    const bases = await read<{ list: { id: string; title: string }[] }>(`/api/v3/meta/bases`).catch(() => ({ list: [] }));
-    const section = options.section ?? bases.list.find((b) => b.id === baseId)?.title ?? baseId;
+    // the base itself says its name (the list of the bases needs the workspace, which is not known here)
+    const named = await read<{ title?: string }>(`/api/v3/meta/bases/${baseId}`).catch(() => ({ title: undefined }));
+    const section = options.section ?? named.title ?? baseId;
     for (const item of list.list) {
       const table = await read<NocoTable>(`/api/v3/meta/bases/${baseId}/tables/${item.id}`);
       const records: NocoRecord[] = [];

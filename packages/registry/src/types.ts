@@ -286,6 +286,8 @@ export interface ViewConfig {
   colors?: ColorRule[];
   /** Nobody changes the view (filters, fields, columns) until somebody who manages the table unlocks it. */
   locked?: boolean;
+  /** In the menu of the site, by its name, as a page of its own (the members' book of People). */
+  menu?: boolean;
   description?: string;
   /** Gallery: the attachment shown as the picture of a card. */
   coverField?: number;

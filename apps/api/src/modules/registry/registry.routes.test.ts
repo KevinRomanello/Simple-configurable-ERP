@@ -184,6 +184,22 @@ describe("tables, fields and records", () => {
     expect(wrong).toMatchObject({ saved: false, errors: [{ row: 2, message: 'Area: no record called "Nowhere"' }] });
   });
 
+  it("an import matches by several keys in order and, asked, fills only what a record has empty", async () => {
+    const t = await teamSchema();
+    const csv = "Name,CF,Email,State\nLucas,bbb,,Alumno\nSara,DDD,SARA@team.test ,Alumno\nNew,CCC,new@team.test,Waiting";
+    const body = { csv, mode: "upsert", keys: ["CF", "Email"], onlyEmpty: true };
+    const check = ok(await api.post("/api/registry/tables/People/import", body));
+    expect(check).toMatchObject({ create: 1, update: 2, errors: [], differencesCount: 2, saved: false });
+    expect(check.differences).toEqual([
+      { row: 2, field: "Name", kept: "Luca", file: "Lucas" },
+      { row: 2, field: "State", kept: "In trial", file: "Alumno" },
+    ]);
+    expect(ok(await api.post("/api/registry/tables/People/import", { ...body, dryRun: false })).saved).toBe(true);
+    expect(ok(await api.get(`/api/registry/tables/People/records/${t.luca.id}`)).fields).toMatchObject({ Name: "Luca", State: "In trial" });
+    // Sara had no CF: she is found by her mail, and gets it
+    expect(ok(await api.get(`/api/registry/tables/People/records/${t.sara.id}`)).fields.CF).toBe("DDD");
+  });
+
   async function exportCsv() {
     const reply = await api.get("/api/registry/tables/People/export.csv?fields=Name,Surname,Email,State,Area&sort=Surname");
     return typeof reply.body === "string" ? reply.body : JSON.stringify(reply.body);

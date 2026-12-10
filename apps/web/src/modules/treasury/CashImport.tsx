@@ -7,6 +7,7 @@ import { date, money } from "../../core/format";
 import { useAction } from "../../core/useAction";
 import { Button } from "../../core/Button";
 import { Card, Cards, Field, Panel, Table, TableScroll } from "../../core/ui";
+import { SearchSelect } from "../../core/SearchSelect";
 
 // "Import from Excel": the sheet of the treasury is read in the browser, checked against the register
 // (nothing is saved), then added to it or put in its place. docs/registro-di-cassa.md, "L'import"
@@ -39,11 +40,7 @@ function UnknownAccounts({ items, map, onChange }: { items: { name: string; rows
       <p><strong>Accounts</strong>: the register has no account called {items.length === 1 ? "like this column of the sheet" : "like these columns of the sheet"}. Choose which account {items.length === 1 ? "it is" : "each is"}, or create it:</p>
       {items.map((item) => (
         <Field key={item.name} label={`${item.name} (${many(item.rows, "movement")})`}>
-          <select className="input small" value={map[item.name] ?? ""} onChange={(e) => onChange(item.name, e.target.value)}>
-            <option value="">Choose…</option>
-            <option value=":new">Create it: a new account «{item.name}»</option>
-            {accounts.map((a) => <option key={a.key} value={a.key}>{a.name}{a.closed ? " (closed)" : ""}</option>)}
-          </select>
+          <SearchSelect className="input small" value={String(map[item.name] ?? "")} onChange={(picked) => onChange(item.name, picked)} choices={[{ value: "", label: "Choose\u2026" }, { value: ":new", label: `Create it: a new account «${item.name}»` }, ...accounts.map((a) => ({ value: a.key, label: `${a.name}${a.closed ? " (closed)" : ""}` }))]} />
         </Field>
       ))}
     </div>
@@ -64,10 +61,7 @@ function Unknown({ title, items, known, map, onChange }: {
       <p><strong>{title}</strong>: the site does not have {items.length === 1 ? "this one" : "these"}. {items.length === 1 ? "It is" : "They are"} created, or used as another one:</p>
       {items.map((item) => (
         <Field key={item.name} label={`${item.name} (${many(item.rows, "movement")})`}>
-          <select className="input small" value={map[item.name] ?? ""} onChange={(e) => onChange(item.name, e.target.value)}>
-            <option value="">Create it</option>
-            {known.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-          </select>
+          <SearchSelect className="input small" value={String(map[item.name] ?? "")} onChange={(picked) => onChange(item.name, picked)} choices={[{ value: "", label: "Create it" }, ...known.map((k) => ({ value: String(k.id), label: k.name }))]} />
         </Field>
       ))}
     </div>
@@ -172,9 +166,7 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
           </p>
           {preview.years.length > 1 && (
             <Field label="Year of the sheet" htmlFor="import-year">
-              <select id="import-year" className="input small" value={preview.year} onChange={(e) => void check(read, Number(e.target.value), outside)}>
-                {preview.years.map((y) => <option key={y.year} value={y.year}>{y.year} ({y.rows} movements)</option>)}
-              </select>
+              <SearchSelect id="import-year" className="input small" value={String(preview.year)} onChange={(picked) => void check(read, Number(picked), outside)} choices={[...preview.years.map((y) => ({ value: String(y.year), label: `${y.year}(${y.rows}movements)` }))]} />
             </Field>
           )}
           <Cards>

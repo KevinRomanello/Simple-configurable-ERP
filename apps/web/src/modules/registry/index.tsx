@@ -1,5 +1,6 @@
-import { faAddressBook, faTableList } from "@fortawesome/free-solid-svg-icons";
+import { faAddressBook, faBook, faTableList } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
+import { Fragment } from "react";
 import { lazyPage } from "../../core/lazyPage";
 import { MenuLink, type Manifest } from "../../platform/manifest";
 import type { Me } from "../../platform/types";
@@ -10,6 +11,7 @@ const FormPage = lazyPage(() => import("./FormPage"), "FormPage");
 const RegistryHome = lazyPage(() => import("./RegistryHome"), "RegistryHome");
 const RegistrySettings = lazyPage(() => import("./RegistrySettings"), "RegistrySettings");
 const TablePage = lazyPage(() => import("./TablePage"), "TablePage");
+const TableSettingsPage = lazyPage(() => import("./TableSettings"), "TableSettingsPage");
 
 const useTables = () => useQuery({ queryKey: ["registry-tables"], queryFn: registry.tables });
 const useMyForms = () => useQuery({ queryKey: ["registry-forms"], queryFn: registry.myForms });
@@ -28,9 +30,16 @@ function RegistryLinks() {
   return (
     <>
       <MenuLink to="/registry" icon={faAddressBook} end>REGISTRY</MenuLink>
+      {/* each table, and under it its views put in the menu: pages of their own, named in capitals (MEMBERS) */}
       {own?.map((t) => (
-        <MenuLink key={t.id} to={`/registry/${t.id}`} icon={faTableList}>{`${t.icon ? `${t.icon} ` : ""}${t.name}`}</MenuLink>
+        <Fragment key={t.id}>
+          <MenuLink to={`/registry/${t.id}`} icon={faTableList}>{`${t.icon ? `${t.icon} ` : ""}${t.name}`}</MenuLink>
+          {t.menu.map((v) => <MenuLink key={v.id} to={`/registry/${t.id}?view=${v.id}`} icon={faBook}>{v.name.toUpperCase()}</MenuLink>)}
+        </Fragment>
       ))}
+      {tables.data?.filter((t) => t.fixed).flatMap((t) => t.menu.map((v) => (
+        <MenuLink key={`view-${v.id}`} to={`/registry/${t.id}?view=${v.id}`} icon={faBook}>{v.name.toUpperCase()}</MenuLink>
+      )))}
     </>
   );
 }
@@ -41,6 +50,7 @@ export const registryManifest: Manifest = {
   routes: [
     { path: "registry", element: <RegistryHome /> },
     { path: "registry/:table", element: <TablePage /> },
+    { path: "registry/:table/settings/:tab?", element: <TableSettingsPage /> },
   ],
   // a form of the registry stands alone, and opens without signing in when it is public
   openRoutes: [{ path: "forms/:slug", element: <FormPage /> }],

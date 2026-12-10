@@ -17,6 +17,7 @@ import { useAction } from "../../core/useAction";
 import { useSlot } from "../../core/slots";
 import { inflowActions } from "./slots";
 import { fieldSetter, useDraft, useRemembered } from "../../core/useDraft";
+import { SearchSelect } from "../../core/SearchSelect";
 
 const TITLE: Record<Phase, string> = { estimate: "EXPECTED", actual: "ACTUAL" };
 
@@ -157,10 +158,7 @@ function NewInflow({ fromRegister, onDone }: { fromRegister: boolean; onDone: ()
       <DraftNote draft={saved} />
       {!fromRegister && (
         <Field label="Side" htmlFor="inflow-phase">
-          <select id="inflow-phase" className="input small" value={phase} onChange={(e) => setPhase(e.target.value as Phase)}>
-            <option value="estimate">Expected</option>
-            <option value="actual">Actual</option>
-          </select>
+          <SearchSelect id="inflow-phase" className="input small" value={String(phase)} onChange={(picked) => setPhase(picked as Phase)} choices={[{ value: "estimate", label: "Expected" }, { value: "actual", label: "Actual" }]} />
         </Field>
       )}
       <Field label="Company" htmlFor="inflow-name">

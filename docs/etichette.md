@@ -20,7 +20,8 @@ Ogni voce di una lista ha un colore **da subito**:
 - **Voci, metodi di pagamento e conti** hanno quelli del foglio della tesoreria (migrazione `0049`, gli stessi valori in `modules/treasury/defaults.ts`). Per le Voci la regola del foglio: **una tinta per sezione, in tono chiaro se è un'entrata e in tono pieno se è un costo** (le sezioni di cui il foglio non ha movimenti seguono la stessa regola: entrate 4, 5 e 7). La migrazione scrive solo dove non c'è un colore, e dei conti cambia solo chi aveva ancora quello della `0048`: ciò che un admin ha scelto resta.
 - **Le altre** (categorie, aliquote, tipi, posti, e le voci aggiunte dopo) ne prendono uno dal loro id (`startColor` in `labels.service.ts`): sempre lo stesso, diverso da quello della voce accanto, **senza salvarlo**.
 - **«No colour» è una scelta**, e si salva (una riga di `label` senza colore). Per uno stato, invece, non scegliere rimette il colore di partenza («Default»).
-- Le scelte dei campi delle **anagrafiche** non hanno un colore di partenza: si scelgono nel campo.
+- Le scelte dei campi delle **anagrafiche** senza un colore ne prendono uno dal loro posto nella lista (`startColor` in `core/palette.ts`, la stessa ruota del server; dal 9 dicembre 2026). Chi gestisce la tabella lo cambia nel campo o con «Edit colours» dal menù della cella; si salva nel campo.
+- **Le tabelle delle anagrafiche** hanno un colore (tipo `registry-table`, dal 9 dicembre 2026): i collegamenti ai loro record sono etichette di quel colore. Parte dall'id; un admin lo cambia in Table settings › Table («Colour of its links»).
 
 ## «Edit colours»: il colore si cambia dal menù (1 dicembre 2026)
 

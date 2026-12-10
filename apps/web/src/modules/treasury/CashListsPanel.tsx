@@ -10,6 +10,7 @@ import { useAction } from "../../core/useAction";
 import { colorColumn } from "../../platform/LabelSettings";
 import { Slot } from "../../core/slots";
 import { registerSettings } from "./slots";
+import { SearchSelect } from "../../core/SearchSelect";
 
 // Settings: the three lists of the register of the team's money, kept by the treasury and the admins: the Voci, the payment methods and
 // the accounts.
@@ -38,9 +39,7 @@ function Voci() {
       key: "scope",
       header: "COUNTS",
       cell: (v) => (
-        <select className="input small" aria-label={`${v.name}: where it counts`} value={v.scope ?? "project"} onChange={(e) => act(() => treasuryApi.updateCashCategory(v.id, { scope: e.target.value as CashScope }))}>
-          {CASH_SCOPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
+        <SearchSelect className="input small" label={`${v.name}: where it counts`} value={String(v.scope ?? "project")} onChange={(picked) => act(() => treasuryApi.updateCashCategory(v.id, { scope: picked as CashScope }))} choices={[...CASH_SCOPES.map((s) => ({ value: s.value, label: s.label }))]} />
       ),
     },
     usedBy<CashListItem>(),

@@ -167,7 +167,9 @@ describe("the fields of NocoDB", () => {
 describe("views, copies, files", () => {
   it("colours, a locked view, its filters and sorts alone, copies of a view, a field and a table", async () => {
     await schema();
-    const view = ok(await api.post("/api/registry/tables/People/views", { name: "Board", type: "grid", config: { colorBy: "State", colors: [{ filter: { join: "and", items: [{ field: "Rating", op: "gte", value: 8 }] }, color: "#E8F0FE" }], rowHeight: "tall", frozen: 1, locked: true } }), 201);
+    const view = ok(await api.post("/api/registry/tables/People/views", { name: "Board", type: "grid", config: { colorBy: "State", colors: [{ filter: { join: "and", items: [{ field: "Rating", op: "gte", value: 8 }] }, color: "#E8F0FE" }], rowHeight: "tall", frozen: 1, locked: true, menu: true } }), 201);
+    // a view in the menu is told with its table; its copy is not in the menu
+    expect(ok(await api.get("/api/registry/tables")).find((t: any) => t.name === "People").menu).toEqual([{ id: view.id, name: "Board" }]);
     const records = ok(await api.get(`/api/registry/tables/People/records?view=${view.id}&sort=Name`)).records;
     expect(records.map((r: any) => r.color)).toEqual(["#E8F0FE", "#FFEEAA", "#FFEEAA"]);
     // locked: nothing changes until it is unlocked (in the same request it may change)
@@ -180,6 +182,7 @@ describe("views, copies, files", () => {
 
     const copy = ok(await api.post(`/api/registry/views/${view.id}/duplicate`, {}), 201);
     expect(copy).toMatchObject({ name: "Board copy", config: { rowHeight: "tall", frozen: 1 } });
+    expect(copy.config.menu).toBeUndefined();
     const rating = ok(await api.get("/api/registry/tables/People")).fields.find((f: any) => f.name === "Rating");
     const ratingCopy = ok(await api.post(`/api/registry/fields/${rating.id}/duplicate`, {}), 201);
     expect(ratingCopy.name).toBe("Rating copy");

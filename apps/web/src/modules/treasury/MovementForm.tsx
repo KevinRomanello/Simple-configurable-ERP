@@ -131,10 +131,7 @@ export function MovementForm({ entry, period, categories, methods, onClose }: { 
           <SearchSelect id={`${form}-account`} value={account} onChange={(key) => change({ account: key })} choices={accountChoices} />
         </Field>
         <Field label="Entrate o uscite" htmlFor={`${form}-direction`}>
-          <select id={`${form}-direction`} className="input small" value={draft.direction} onChange={(e) => change({ direction: e.target.value as "in" | "out", ...(e.target.value === "out" ? { sponsorship: false } : {}) })}>
-            <option value="out">Uscite (money out)</option>
-            <option value="in">Entrate (money in)</option>
-          </select>
+          <SearchSelect id={`${form}-direction`} className="input small" value={String(draft.direction)} onChange={(picked) => change({ direction: picked as "in" | "out", ...(picked === "out" ? { sponsorship: false } : {}) })} choices={[{ value: "out", label: "Uscite (money out)" }, { value: "in", label: "Entrate (money in)" }]} />
         </Field>
         <Field label="Importo (€)" htmlFor={`${form}-amount`}>
           <input id={`${form}-amount`} className="input small" type="number" min="0" step="0.01" placeholder="0,00" value={draft.amount} onChange={(e) => change({ amount: e.target.value })} />

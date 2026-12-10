@@ -57,10 +57,7 @@ export function ItemEditor({
         <input id={`${idPrefix}-code`} className="input small" maxLength={50} value={draft.code} onChange={(e) => onChange({ code: e.target.value })} />
       </Field>
       <Field label="Area" htmlFor={`${idPrefix}-area`}>
-        <select id={`${idPrefix}-area`} className="input small" value={draft.areaId} onChange={(e) => onChange({ areaId: e.target.value })}>
-          <option value="">(every area)</option>
-          {lookups.areas.map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}
-        </select>
+        <SearchSelect id={`${idPrefix}-area`} className="input small" value={String(draft.areaId)} onChange={(picked) => onChange({ areaId: picked })} choices={[{ value: "", label: "(every area)" }, ...lookups.areas.map((a) => ({ value: String(a.id), label: a.name }))]} />
       </Field>
       <Field label="Type" htmlFor={`${idPrefix}-type`}>
         <SearchSelect
@@ -72,9 +69,7 @@ export function ItemEditor({
       </Field>
       <Field>
         <label htmlFor={`${idPrefix}-unit`}>Counted in</label>
-        <select id={`${idPrefix}-unit`} className="input small" value={draft.unit} onChange={(e) => onChange({ unit: e.target.value })}>
-          {lookups.units.map((u) => <option key={u} value={u}>{u}</option>)}
-        </select>
+        <SearchSelect id={`${idPrefix}-unit`} className="input small" value={String(draft.unit)} onChange={(picked) => onChange({ unit: picked })} choices={[...lookups.units.map((u) => ({ value: String(u), label: u }))]} />
       </Field>
       {type && type.params.length > 0 && (
         <>
@@ -121,9 +116,7 @@ function ParamField({ param, id, value, error, onChange }: {
         {param.choices.length > SHORT_LIST ? (
           <SearchSelect id={id} value={text} onChange={onChange} choices={choices} />
         ) : (
-          <select id={id} className="input small" value={text} onChange={(e) => onChange(e.target.value)}>
-            {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
+          <SearchSelect id={id} className="input small" value={String(text)} onChange={(picked) => onChange(picked)} choices={[...choices.map((c) => ({ value: c.value, label: c.label }))]} />
         )}
       </Field>
     );

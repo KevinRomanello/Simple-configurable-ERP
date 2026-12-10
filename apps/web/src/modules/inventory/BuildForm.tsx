@@ -13,6 +13,7 @@ import { DraftNote } from "../../core/DraftNote";
 import { MakeDefaultsFields } from "./MakeDefaultsFields";
 import { Column, DataTable, Field, FormPanel } from "../../core/ui";
 import { useProjects } from "./projects";
+import { SearchSelect } from "../../core/SearchSelect";
 
 /** What the plan says about one part: there is enough, some are short, or some have to be made first. */
 function Status({ line }: { line: PlanLineView }) {
@@ -123,10 +124,7 @@ export function BuildForm({ item, lookups, onDone }: { item: InventoryItem; look
         const places = l.takeFrom !== null && !l.places.some((p) => p.location === l.takeFrom) ? [...l.places, { location: l.takeFrom, quantityMilli: 0 }] : l.places;
         return (
           <>
-            <select className="input small" aria-label={`Take ${l.name} from`} value={l.takeFrom ?? ""} onChange={(e) => choose(l.partId, e.target.value)}>
-              <option value="">Automatic</option>
-              {places.map((p) => <option key={p.location} value={p.location}>{placeName(p.location)} ({showQuantity(p.quantityMilli)} {l.unit})</option>)}
-            </select>
+            <SearchSelect className="input small" label={`Take ${l.name} from`} value={String(l.takeFrom ?? "")} onChange={(picked) => choose(l.partId, picked)} choices={[{ value: "", label: "Automatic" }, ...places.map((p) => ({ value: String(p.location), label: `${placeName(p.location)}(${showQuantity(p.quantityMilli)}${l.unit})` }))]} />
             {l.takes.length > 0 && <span className="hint">{takesText(l.takes, l.unit, placeName)}</span>}
           </>
         );
@@ -170,10 +168,7 @@ export function BuildForm({ item, lookups, onDone }: { item: InventoryItem; look
           <MakeDefaultsFields value={{ ...where, projectId }} onChange={(change) => setWhere({ ...where, ...change })} lookups={lookups} idPrefix="build" required />
           <div className="form-grid">
             <Field label="Price of the parts" htmlFor="build-method">
-              <select id="build-method" className="input small" value={method} onChange={(e) => setMethod(e.target.value as "average" | "last")}>
-                <option value="average">Average of the purchases</option>
-                <option value="last">Last purchase</option>
-              </select>
+              <SearchSelect id="build-method" className="input small" value={String(method)} onChange={(picked) => setMethod(picked as "average" | "last")} choices={[{ value: "average", label: "Average of the purchases" }, { value: "last", label: "Last purchase" }]} />
             </Field>
           </div>
         </>

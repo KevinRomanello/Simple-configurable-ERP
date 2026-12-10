@@ -7,6 +7,7 @@ import { DraftNote } from "../core/DraftNote";
 import { Field, FormPanel, Panel, Table, TableScroll } from "../core/ui";
 import { useAction } from "../core/useAction";
 import { fieldSetter, useDraft } from "../core/useDraft";
+import { SearchSelect } from "../core/SearchSelect";
 
 // The keys of the services (n8n, the bot, the website) and the accounts they act as: they reach the whole ERP, not only the
 // registry, so they live in Settings › App (admins) and stay there when the Registry module is turned off (docs/moduli.md).
@@ -49,10 +50,7 @@ export function TokensPanel() {
         <DraftNote draft={savedToken} />
         <Field label="Name" htmlFor="token-name"><input id="token-name" className="input small" placeholder="n8n" value={name} onChange={(e) => setField("name")(e.target.value)} /></Field>
         <Field label="Acts as" htmlFor="token-user">
-          <select id="token-user" className="input small" value={userId} onChange={(e) => setField("userId")(e.target.value)}>
-            <option value="">Choose…</option>
-            {(users.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
-          </select>
+          <SearchSelect id="token-user" className="input small" value={String(userId)} onChange={(picked) => setField("userId")(picked)} choices={[{ value: "", label: "Choose\u2026" }, ...(users.data ?? []).map((u) => ({ value: String(u.id), label: `${u.name}(${u.email})` }))]} />
         </Field>
       </FormPanel>
       <FormPanel title="New account for a service" description="An account nobody signs in with, for a token (a viewer: give it the rules it needs in the registry)." submitLabel="Add the account" canSubmit={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(serviceEmail)} onSubmit={async () => { if (await act(() => platformApi.createUser({ email: serviceEmail, name: serviceEmail.split("@")[0]!, role: "viewer" }))) savedAccount.discard(); }} onCancel={() => savedAccount.leave(() => {})}>

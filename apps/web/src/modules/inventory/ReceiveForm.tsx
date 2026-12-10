@@ -181,10 +181,7 @@ export function ReceiveForm({
               </Field>
             )}
             <Field label="Car" htmlFor="receive-car">
-              <select id="receive-car" className="input small" value={car} onChange={(e) => setCar(e.target.value)}>
-                <option value="">{dateSeason ? `${dateSeason.car} (from the date)` : "From the date"}</option>
-                {seasons.map((s) => <option key={s.id} value={s.id}>{carLabel(s)}</option>)}
-              </select>
+              <SearchSelect id="receive-car" className="input small" value={String(car)} onChange={(picked) => setCar(picked)} choices={[{ value: "", label: String(dateSeason ? `${dateSeason.car} (from the date)` : "From the date") }, ...seasons.map((s) => ({ value: String(s.id), label: String(carLabel(s)) }))]} />
             </Field>
             <label className="checkbox">
               <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />

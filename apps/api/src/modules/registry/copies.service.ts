@@ -27,7 +27,7 @@ export async function duplicateView(viewId: number, name?: string) {
   const { reg, table, actor } = await managed(row.tableId, "siteToo");
   const { sharedPassword: _hash, ...config } = row.config as ViewConfig;
   // the copy is not a group (a group is one view) and not shared until somebody decides it
-  const copy: ViewConfig = { ...config, group: undefined, shared: undefined, sharedDownload: undefined, locked: undefined };
+  const copy: ViewConfig = { ...config, group: undefined, shared: undefined, sharedDownload: undefined, locked: undefined, menu: undefined };
   const position = Math.max(0, ...reg.viewsOf(table.id).map((v) => v.position)) + 1;
   const id = await registryWrite(actor, "api", async (w) => {
     const [made] = await w.tx.insert(regView).values({ tableId: table.id, name: name ?? freeName(row.name, reg.viewsOf(table.id).map((v) => v.name)), type: row.type, position, slug: null, config: JSON.parse(JSON.stringify(copy)) }).returning({ id: regView.id });

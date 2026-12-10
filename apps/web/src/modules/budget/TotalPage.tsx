@@ -12,6 +12,7 @@ import { date, money, ratio } from "../../core/format";
 import { useSeasons } from "../../platform/season";
 import { todayIso } from "../../core/today";
 import { choicesOf, compareMoney, compareRows, rowsOf, type ComparedRow, type TotalsKind, type TotalsRowView } from "./totals";
+import { SearchSelect } from "../../core/SearchSelect";
 
 // SEASON TOTAL, YEAR TOTAL and CAR TOTAL: the TOTAL of the old sheet for a season, a calendar year
 // or a car, chosen here and not in the menu (today's to start with), what came in, and the comparison
@@ -142,15 +143,10 @@ export function TotalPage({ kind }: { kind: TotalsKind }) {
         <div className="toolbar">
           <div className="inline-form">
             <Field label={text.what} htmlFor="total-choice">
-              <select id="total-choice" className="input small" value={value} onChange={(e) => setChosen(e.target.value)}>
-                {options.choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
+              <SearchSelect id="total-choice" className="input small" value={String(value)} onChange={(picked) => setChosen(picked)} choices={[...options.choices.map((c) => ({ value: c.value, label: c.label }))]} />
             </Field>
             <Field label="Compare with" htmlFor="total-compare">
-              <select id="total-compare" className="input small" value={compareWith} onChange={(e) => setCompareWith(e.target.value)}>
-                <option value="">Nothing</option>
-                {options.choices.filter((c) => c.value !== value).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
+              <SearchSelect id="total-compare" className="input small" value={String(compareWith)} onChange={(picked) => setCompareWith(picked)} choices={[{ value: "", label: "Nothing" }, ...options.choices.filter((c) => c.value !== value).map((c) => ({ value: c.value, label: c.label }))]} />
             </Field>
           </div>
           <div className="toolbar-end">

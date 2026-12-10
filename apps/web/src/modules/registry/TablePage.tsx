@@ -1,20 +1,21 @@
-import { faArrowUpRightFromSquare, faGear, faLock, faPen, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faArrowsUpDown, faBook, faCalendar, faEye, faFilter, faGear, faImages, faLayerGroup, faLock, faMap, faPen, faPlus, faCalculator, faTableCells, faTableColumns, faTimeline, faTrash, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import type { Filter, Sort } from "@erp/registry";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { CellValueChangedEvent, ColDef, ICellRendererParams } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { registry, type RegField, type RegRecord, type RegTable, type RegView } from "./api";
 import { Button, IconButton } from "../../core/Button";
-import { Chips } from "../../core/Chips";
 import { useExportBlock, useProvideExportFormats } from "../../core/ExportBlocks";
 import { paletteColor } from "../../core/palette";
-import { keysForSearch, SearchSelectEditor } from "../../core/SearchSelect";
+import { keysForSearch, SearchSelectEditor, SearchSelect } from "../../core/SearchSelect";
 import { fieldChoices, ValueInput, ValueView } from "./Values";
-import { Loading, Message, PageHeader, Panel } from "../../core/ui";
-import { COMPUTED, GRID_EDITABLE, groupLevels, recordsQuery, showValue, SUMMARIES } from "./registry";
+import { Loading, Message, PageHeader, Panel, Tabs } from "../../core/ui";
+import { COMPUTED, fitWidth, GRID_EDITABLE, groupLevels, recordsQuery, showValue, SUMMARIES } from "./registry";
+import { useLabels } from "../../platform/labels";
+import type { Recolor } from "../../core/SearchSelect";
 import { downloadFromUrl, fileBase, saveFile } from "../../core/export/files";
 import { makeCell } from "../../core/export/table";
 import { recordsAsXlsx } from "./registrySheet";
@@ -22,7 +23,6 @@ import { todayIso } from "../../core/today";
 import { useAction } from "../../core/useAction";
 import { useRemembered } from "../../core/useDraft";
 import { gridTheme } from "../../theme/grid";
-import { ManagePanels, type ManageTab } from "./ManagePanels";
 import { CalendarView, Gallery, Kanban, MapView, Timeline } from "./Boards";
 import { RecordPanel } from "./RecordPanel";
 import { FieldsChooser, FilterEditor, sortParam, SortEditor } from "./ViewTools";
@@ -42,6 +42,18 @@ export function TablePage() {
 }
 
 type Tool = "filter" | "sort" | "fields" | "group" | "summary" | null;
+
+/** The tools of a view, in the bar over the grid. */
+const TOOLS: { key: Exclude<Tool, null>; label: string; icon: IconDefinition }[] = [
+  { key: "filter", label: "Filter", icon: faFilter },
+  { key: "sort", label: "Sort", icon: faArrowsUpDown },
+  { key: "fields", label: "Fields", icon: faEye },
+  { key: "group", label: "Group", icon: faLayerGroup },
+  { key: "summary", label: "Summary", icon: faCalculator },
+];
+
+/** The icon of a view by its kind, in its tab. */
+const VIEW_ICONS: Record<RegView["type"], IconDefinition> = { grid: faTableCells, form: faTableCells, gallery: faImages, kanban: faTableColumns, calendar: faCalendar, timeline: faTimeline, map: faMap };
 
 /** How tall a row of the grid is (NocoDB's Short, Medium, Tall, Extra). */
 const ROW_HEIGHTS = { short: 36, medium: 56, tall: 88, extra: 128 } as const;
@@ -66,17 +78,6 @@ function TableView({ table }: { table: RegTable }) {
   const [hidden, setHidden] = useState<number[] | null>(null);
   const [groupBy, setGroupBy] = useState<number[] | undefined>(undefined);
   const [tool, setTool] = useState<Tool>(null);
-  // the settings panel is remembered while a form of it has something written (coming back to the page it is open)
-  const [manage, setManage] = useRemembered<ManageTab | null>(`registry:${table.id}:manage`, null, (tab) =>
-    tab === null ? null : {
-      fields: [`registry:field:${table.id}:*`],
-      views: [`registry:new-view:${table.id}`, `registry:view-settings:${table.id}:*`],
-      forms: [`registry:form:${table.id}:*`],
-      access: [`registry:access:${table.id}`],
-      webhooks: [`registry:webhook:${table.id}:*`],
-      import: [],
-      table: [`registry:table:${table.id}`],
-    }[tab]);
   // a record may be opened from its link (…?record=12)
   // (and the open record is remembered with its form: coming back to the page it is open with what was written)
   const [open, setOpen] = useRemembered<number | null | "new">(
@@ -84,6 +85,13 @@ function TableView({ table }: { table: RegTable }) {
     Number(params.get("record")) > 0 ? Number(params.get("record")) : null,
     (id) => (id === null ? null : `registry:record:${table.id}:${id === "new" ? "new" : id}`),
   );
+  // a link to a record opens it also when the page is already open (a person linked to another of the same table)
+  const linked = Number(params.get("record")) || null;
+  useEffect(() => {
+    if (linked === null) return;
+    setOpen(linked);
+    setParams((p) => { p.delete("record"); return p; }, { replace: true });
+  }, [linked]);
   const [summaries, setSummaries] = useState<{ field: number; fn: string }[]>([]);
   // the rows ticked, grid by grid (each group is a grid of its own)
   const [ticked, setTicked] = useState<Record<string, number[]>>({});
@@ -106,6 +114,22 @@ function TableView({ table }: { table: RegTable }) {
   const writable = new Set(table.writable);
 
   const frozen = view?.config.frozen ?? 0;
+  // the colour of a choice, changed from the menu of the cell by who manages the table
+  const palette = useLabels().colors;
+  const recolor = (f: RegField) =>
+    manages && !locked
+      ? (name: string): Recolor => ({
+          colors: palette,
+          none: "Default",
+          save: (color) => void act(() => registry.updateField(f.id, { options: { ...f.options, choices: f.options.choices?.map((c) => (c.name === name ? { name: c.name, ...(color ? { color } : {}) } : c)) } })),
+        })
+      : undefined;
+  // every column as wide as its values need, worked out once the records are there (a width set by hand wins)
+  const loaded = records.data !== undefined;
+  const fitted = useMemo(
+    () => new Map(shownFields.map((f) => [f.id, fitWidth(f, (records.data?.records ?? []).map((r) => r.fields[f.name]))])),
+    [shownFields.map((f) => f.id).join(","), table.id, view?.id, loaded],
+  );
   const columns = useMemo<ColDef<RegRecord>[]>(
     () => [
       {
@@ -123,14 +147,14 @@ function TableView({ table }: { table: RegTable }) {
           // the first columns stay still when the grid scrolls sideways ("freeze")
           ...(index < frozen ? { pinned: "left" as const } : {}),
           headerName: f.name,
-          headerTooltip: f.description || undefined,
-          width: view?.config.widths?.[String(f.id)] ?? (f.type === "checkbox" || f.type === "rating" ? 110 : 180),
+          headerTooltip: f.description ? `${f.name}: ${f.description}` : f.name,
+          width: view?.config.widths?.[String(f.id)] ?? fitted.get(f.id) ?? 120,
           sortable: false,
           valueGetter: (p) => p.data?.fields[f.name],
           valueFormatter: (p) => showValue(f, p.value),
           cellRenderer: ["select", "link", "attachment", "multiselect", "url", "user", "color", "geodata", "button"].includes(f.type) ? (p: ICellRendererParams<RegRecord>) => <ValueView field={f} value={p.value} /> : undefined,
           editable,
-          ...(f.type === "select" ? { cellEditor: SearchSelectEditor, cellEditorPopup: true, cellEditorPopupPosition: "under" as const, suppressKeyboardEvent: keysForSearch, cellEditorParams: { choices: [{ value: "", label: "—" }, ...fieldChoices(f)] } } : {}),
+          ...(f.type === "select" ? { cellEditor: SearchSelectEditor, cellEditorPopup: true, cellEditorPopupPosition: "under" as const, suppressKeyboardEvent: keysForSearch, cellEditorParams: { choices: [{ value: "", label: "—" }, ...fieldChoices(f, recolor(f))] } } : {}),
           ...(f.type === "checkbox" ? { cellEditor: "agCheckboxCellEditor", cellRenderer: "agCheckboxCellRenderer" } : {}),
           ...(f.type === "number" || f.type === "rating" ? { cellEditor: "agNumberCellEditor" } : {}),
           ...(f.type === "date" ? { cellEditor: "agDateStringCellEditor" } : {}),
@@ -142,7 +166,7 @@ function TableView({ table }: { table: RegTable }) {
         };
       }),
     ],
-    [shownFields.map((f) => f.id).join(","), table, view?.id, frozen, locked],
+    [shownFields.map((f) => f.id).join(","), table, view?.id, frozen, locked, fitted, palette],
   );
 
   const changeCell = (event: CellValueChangedEvent<RegRecord>) => {
@@ -258,7 +282,31 @@ function TableView({ table }: { table: RegTable }) {
     // the blocks of the page one under the other with the space of every page (a plain div would take it away)
     <div className="stack">
       <PageHeader
-        title={`${table.icon ? `${table.icon} ` : ""}${table.name}`}
+        // the other tables of its section, to go from one to the other without going back to REGISTRY
+        // the views of the table are where you are in it: tabs, like the years of CASH REGISTER (a folder goes before its name)
+        tabs={(grids.length > 1 || manages) && (
+          <Tabs
+            label="Views"
+            value={view ? String(view.id) : undefined}
+            onChange={(id) => { setParams({ view: id }); setFilter(undefined); setSorts(null); setHidden(null); setGroupBy(undefined); setTool(null); }}
+            tabs={[
+              ...[...grids].sort((a, b) => (a.config.folder ?? "").localeCompare(b.config.folder ?? "")).map((v) => ({
+                key: String(v.id),
+                label: (
+                  <span title={v.config.description}>
+                    <FontAwesomeIcon icon={v.config.menu ? faBook : VIEW_ICONS[v.type]} className="faint" />
+                    {v.config.folder && <span className="muted"> {v.config.folder} ›</span>} {v.name}
+                    {v.config.locked && <> <FontAwesomeIcon icon={faLock} className="faint" aria-label="locked" /></>}
+                  </span>
+                ),
+                count: v.id === view?.id ? records.data?.total : undefined,
+              })),
+              ...(manages ? [{ key: "new", label: <span className="muted"><FontAwesomeIcon icon={faPlus} /> View</span>, to: `/registry/${table.id}/settings/views` }] : []),
+            ]}
+          />
+        )}
+        // a view in the menu is a page of its own, with its name (MEMBERS)
+        title={view?.config.menu ? view.name.toUpperCase() : `${table.icon ? `${table.icon} ` : ""}${table.name}`}
         description={table.description || (table.section ? `Registry › ${table.section}` : "Registry")}
         actions={
           <>
@@ -268,50 +316,29 @@ function TableView({ table }: { table: RegTable }) {
               </span>
             )}
             {records.data?.canCreate && <Button icon={faPlus} onClick={() => setOpen("new")}>New record</Button>}
-            {manages && <Button variant="ghost" icon={faGear} onClick={() => setManage(manage ? null : "fields")}>{manage ? "Close settings" : "Table settings"}</Button>}
+            {manages && <Link className="btn ghost" to={`/registry/${table.id}/settings/fields${view ? `?view=${view.id}` : ""}`}><FontAwesomeIcon icon={faGear} /> Settings</Link>}
           </>
         }
       />
-      {manage && <ManagePanels table={table} view={view} tab={manage} onTab={setManage} />}
-
-      {grids.length > 1 && (
-        // the views without a folder first, then each folder with its name
-        <nav className="toggle-row" aria-label="Views">
-          {[...new Set(grids.map((v) => v.config.folder ?? ""))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b))).map((folder) => (
-            <span key={folder} className="toggle-row">
-              {folder && <span className="view-folder">{folder}</span>}
-              {grids.filter((v) => (v.config.folder ?? "") === folder).map((v) => (
-                <button key={v.id} type="button" className={`chip${v.id === view?.id ? " on" : ""}`} title={v.config.description} onClick={() => { setParams({ view: String(v.id) }); setFilter(undefined); setSorts(null); setHidden(null); setGroupBy(undefined); }}>
-                  {v.config.locked && <FontAwesomeIcon icon={faLock} aria-label="locked" />} {v.name}{v.type !== "grid" ? ` · ${v.type}` : ""}{v.config.group ? " · group" : ""}
-                </button>
-              ))}
-            </span>
-          ))}
-        </nav>
-      )}
-
-      <Panel
-        title={`${records.data?.total ?? "…"} records`}
-        actions={
-          <div className="inline-form">
-            <input className="input small" type="search" placeholder="Search" aria-label="Search the records" value={q} onChange={(e) => setQ(e.target.value)} />
-            <Chips
-              label="Tools of the view"
-              value={tool ?? ("none" as never)}
-              onChange={(t) => setTool(t === tool ? null : t)}
-              options={[
-                { value: "filter", label: `Filter${filter?.items.length ? ` (${filter.items.length})` : ""}` },
-                { value: "sort", label: `Sort${effective.sorts.length ? ` (${effective.sorts.length})` : ""}` },
-                { value: "fields", label: "Fields" },
-                { value: "group", label: "Group" },
-                { value: "summary", label: `Summary${summaries.length ? ` (${summaries.length})` : ""}` },
-              ]}
-            />
+      <Panel>
+        {/* one bar of tools over the grid, like the filters of CASH REGISTER: a tool opens its panel right under it */}
+        <div className="table-toolbar">
+          <input className="input small" type="search" placeholder="Search" aria-label="Search the records" value={q} onChange={(e) => setQ(e.target.value)} />
+          {TOOLS.map(({ key, label, icon }) => {
+            const count = { filter: filter?.items.length ?? 0, sort: effective.sorts.length, fields: effective.hidden.length, group: levels.length, summary: summaries.length }[key];
+            return (
+              <button key={key} type="button" className={`btn small ghost${tool === key ? " on" : ""}`} aria-pressed={tool === key} onClick={() => setTool(tool === key ? null : key)}>
+                <FontAwesomeIcon icon={icon} /> {key === "fields" && count ? `${count} hidden` : label}
+                {count > 0 && key !== "fields" && <span className="tab-count">{count}</span>}
+              </button>
+            );
+          })}
+          <span className="table-toolbar-end">
             {manages && !locked && (filter || sorts || hidden || groupBy !== undefined) && <Button small variant="ghost" onClick={saveToView}>Keep in the view</Button>}
             {locked && <span className="label-s muted" title="Somebody who manages the table can unlock it in the settings of the view"><FontAwesomeIcon icon={faLock} /> Locked view</span>}
-          </div>
-        }
-      >
+            <span className="muted">{records.data?.total ?? "…"} records</span>
+          </span>
+        </div>
         {tool === "filter" && <FilterEditor idPrefix="table-filter" fields={table.fields} filter={filter} onChange={setFilter} />}
         {tool === "sort" && <SortEditor fields={table.fields} sorts={effective.sorts} onChange={setSorts} />}
         {tool === "fields" && <FieldsChooser fields={(records.data?.fields ?? []).map((f) => fieldsById.get(f.id)).filter((f): f is RegField => f !== undefined)} hidden={effective.hidden} onChange={setHidden} />}
@@ -319,10 +346,7 @@ function TableView({ table }: { table: RegTable }) {
           // up to five levels, the outer one first, as NocoDB
           <div className="inline-form">
             {[...levels, null].slice(0, 5).map((level, i) => (
-              <select key={i} className="input small" aria-label={`Group by, level ${i + 1}`} value={level ?? ""} onChange={(e) => setGroupBy(e.target.value === "" ? levels.slice(0, i) : [...levels.slice(0, i), Number(e.target.value)])}>
-                <option value="">{i === 0 ? "No groups" : "Then by…"}</option>
-                {table.fields.filter((f) => ["select", "multiselect", "checkbox", "link", "user", "text", "lookup", "formula", "rating", "date", "number"].includes(f.type) && !levels.slice(0, i).includes(f.id)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
+              <SearchSelect key={i} className="input small" label={`Group by, level ${i + 1}`} value={String(level ?? "")} onChange={(picked) => setGroupBy(picked === "" ? levels.slice(0, i) : [...levels.slice(0, i), Number(picked)])} choices={[{ value: "", label: String(i === 0 ? "No groups" : "Then by…") }, ...table.fields.filter((f) => ["select", "multiselect", "checkbox", "link", "user", "text", "lookup", "formula", "rating", "date", "number"].includes(f.type) && !levels.slice(0, i).includes(f.id)).map((f) => ({ value: String(f.id), label: f.name }))]} />
             ))}
           </div>
         )}
@@ -331,9 +355,7 @@ function TableView({ table }: { table: RegTable }) {
             <strong>{selected.length} chosen</strong>
             {bulk ? (
               <>
-                <select className="input small" aria-label="Field to change" value={bulk.field} onChange={(e) => setBulk({ field: Number(e.target.value), value: null })}>
-                  {bulkFields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                </select>
+                <SearchSelect className="input small" label="Field to change" value={String(bulk.field)} onChange={(picked) => setBulk({ field: Number(picked), value: null })} choices={[...bulkFields.map((f) => ({ value: String(f.id), label: f.name }))]} />
                 {fieldsById.get(bulk.field) && <ValueInput id="bulk-value" field={fieldsById.get(bulk.field)!} value={bulk.value} onChange={(value) => setBulk({ ...bulk, value })} />}
                 <Button small onClick={changeSelected}>Change them</Button>
                 <Button small variant="ghost" onClick={() => setBulk(null)}>Cancel</Button>
@@ -348,13 +370,9 @@ function TableView({ table }: { table: RegTable }) {
           <div className="stack tight">
             {summaries.map((x, i) => (
               <div key={i} className="inline-form">
-                <select className="input small" aria-label="Summary" value={x.fn} onChange={(e) => setSummaries(summaries.map((y, k) => (k === i ? { ...y, fn: e.target.value } : y)))}>
-                  {SUMMARIES.map((s) => <option key={s.fn} value={s.fn}>{s.label}</option>)}
-                </select>
+                <SearchSelect className="input small" label="Summary" value={String(x.fn)} onChange={(picked) => setSummaries(summaries.map((y, k) => (k === i ? { ...y, fn: picked } : y)))} choices={[...SUMMARIES.map((s) => ({ value: s.fn, label: s.label }))]} />
                 of
-                <select className="input small" aria-label="Field" value={x.field} onChange={(e) => setSummaries(summaries.map((y, k) => (k === i ? { ...y, field: Number(e.target.value) } : y)))}>
-                  {shownFields.filter((f) => !["button"].includes(f.type)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                </select>
+                <SearchSelect className="input small" label="Field" value={String(x.field)} onChange={(picked) => setSummaries(summaries.map((y, k) => (k === i ? { ...y, field: Number(picked) } : y)))} choices={[...shownFields.filter((f) => !["button"].includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
                 <strong>= {String(records.data?.aggregates?.[i]?.value ?? "…")}</strong>
                 <IconButton icon={faTrash} label="Remove the summary" onClick={() => setSummaries(summaries.filter((_, k) => k !== i))} />
               </div>
