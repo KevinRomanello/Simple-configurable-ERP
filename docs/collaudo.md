@@ -880,3 +880,6 @@ Il registro dimostrativo, l'account e il token di prova sono stati tolti dopo la
 - **Prove:** API, prove delle anagrafiche 51 (nuova: le colonne ferme per nome, tenute per id), sito 352 (1 saltato); typecheck pulito.
 - **Nel browser** (1440 px): People a schermo intero, il menù di State si apre sopra, Esc mentre si scrive non esce e fuori sì; la puntina su Surname la tiene ferma scorrendo; CASH REGISTER e MT + DMT a schermo intero. Niente salvato nelle viste.
 - **Non provato:** il trascinamento di una colonna con salvataggio (avrebbe cambiato una vista vera); il tema scuro a schermo intero.
+
+**10 dicembre 2026, dopo: l'audit della CI** ([ci.md](ci.md), [produzione.md](produzione.md)). `pnpm audit --prod --audit-level=high` falliva su quattro avvisi alti: due di `react-router` (< 8.5.1), `dompurify` < 3.5.0 (dentro `jspdf`) e `unzipper` ≤ 0.12.3 (dentro `exceljs`). `react-router` portato a `^8.5.3` (8.5.4 è uscito da meno di un giorno e pnpm lo tiene fuori per la sua regola sull'età delle versioni); due `overrides` nuovi, `dompurify ^3.5.0` e `unzipper ^0.12.4`. Il lockfile perde le vecchie dipendenze di `unzipper` 0.10.
+- **Prove:** audit con un solo avviso moderato (non ferma la CI); contenitori ricostruiti; API 708 (3 saltati), sito 352 (1 saltato), importer 4 (1 saltato); il sito si apre nel browser.

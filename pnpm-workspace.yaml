@@ -16,3 +16,7 @@ overrides:
   # fastify's schema compilers (ajv, fast-json-stringify) ask for fast-uri versions with URI parsing flaws (scheme and host confusion)
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   "fast-uri@>=4.0.0 <4.2.3": 4.2.3
+  # jspdf asks for a dompurify with the SAFE_FOR_TEMPLATES bypass (GHSA-hrxw-jjj6-2g2j)
+  dompurify: ^3.5.0
+  # exceljs asks for an unzipper with the Zip Slip path check bypass (GHSA-2756-j7rr-9464)
+  unzipper: ^0.12.4
