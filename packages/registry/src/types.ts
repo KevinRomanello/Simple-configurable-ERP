@@ -275,6 +275,8 @@ export interface ViewConfig {
   sorts?: Sort[];
   hidden?: number[];
   order?: number[];
+  /** The columns that stay still when the grid scrolls sideways, chosen one by one (`frozen`, the first ones, is the older way). */
+  pinned?: number[];
   widths?: Record<string, number>;
   /** One field, or up to five levels (the first is the outer one). */
   groupBy?: number | number[];

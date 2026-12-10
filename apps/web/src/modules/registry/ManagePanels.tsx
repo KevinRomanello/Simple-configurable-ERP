@@ -169,7 +169,7 @@ function LimitView({ tableId, value, onChange }: { tableId: number; value?: numb
   const linked = useQuery({ queryKey: ["registry-table", tableId], queryFn: () => registry.table(tableId) });
   return (
     <Field label="Offers the records of" htmlFor="field-limit">
-      <SearchSelect id="field-limit" className="input small" value={String(value ?? "")} onChange={(picked) => onChange(picked ? Number(picked) : undefined)} choices={[{ value: "", label: "All the records" }, ...(linked.data?.views ?? []).filter((v) => v.type !== "form").map((v) => ({ value: String(v.id), label: `The view${v.name}` }))]} />
+      <SearchSelect id="field-limit" className="input small" value={String(value ?? "")} onChange={(picked) => onChange(picked ? Number(picked) : undefined)} choices={[{ value: "", label: "All the records" }, ...(linked.data?.views ?? []).filter((v) => v.type !== "form").map((v) => ({ value: String(v.id), label: `The view ${v.name}` }))]} />
     </Field>
   );
 }
@@ -553,7 +553,16 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
           </Field>
         )}
         <Field label="Which records"><FilterEditor idPrefix="view-filter" fields={table.fields} filter={config.filter} onChange={(filter) => setConfig({ ...config, filter })} /></Field>
-        <Field label="Fields shown"><FieldsChooser fields={table.fields} hidden={config.hidden ?? []} onChange={(hidden) => setConfig({ ...config, hidden })} /></Field>
+        {/* the pin beside a field keeps its column still (a view of before keeps its first `frozen` ones until one is pinned here) */}
+        <Field label="Fields shown, and the ones that stay still">
+          <FieldsChooser
+            fields={table.fields}
+            hidden={config.hidden ?? []}
+            onChange={(hidden) => setConfig({ ...config, hidden })}
+            pinned={config.pinned ?? (config.order ?? table.fields.map((f) => f.id)).filter((id) => !(config.hidden ?? []).includes(id)).slice(0, config.frozen ?? 0)}
+            onPin={(pinned) => setConfig({ ...config, pinned, frozen: undefined })}
+          />
+        </Field>
         {view.type === "kanban" && (
           <Field label="Columns by" htmlFor="view-by">
             <SearchSelect id="view-by" className="input small" value={String(groupLevels(config.groupBy)[0] ?? "")} onChange={(picked) => setConfig({ ...config, groupBy: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "select").map((f) => ({ value: String(f.id), label: f.name }))]} />
@@ -579,11 +588,10 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
             <Field label="Rows" htmlFor="view-height">
               <SearchSelect id="view-height" className="input small" value={String(config.rowHeight ?? "short")} onChange={(picked) => setConfig({ ...config, rowHeight: picked as NonNullable<typeof config.rowHeight> })} choices={[{ value: "short", label: "Short" }, { value: "medium", label: "Medium" }, { value: "tall", label: "Tall" }, { value: "extra", label: "Extra" }]} />
             </Field>
-            <Field label="Columns that stay still" htmlFor="view-frozen"><input id="view-frozen" className="input small" type="number" min={0} max={10} value={config.frozen ?? 0} onChange={(e) => setConfig({ ...config, frozen: Number(e.target.value) || undefined })} /></Field>
           </div>
         )}
         <Field label="Colour of the records" htmlFor="view-color-by">
-          <SearchSelect id="view-color-by" className="input small" value={String(config.colorBy ?? "")} onChange={(picked) => setConfig({ ...config, colorBy: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "By rules only" }, ...choiceFields.map((f) => ({ value: String(f.id), label: `The colour of the choice in${f.name}` }))]} />
+          <SearchSelect id="view-color-by" className="input small" value={String(config.colorBy ?? "")} onChange={(picked) => setConfig({ ...config, colorBy: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "By rules only" }, ...choiceFields.map((f) => ({ value: String(f.id), label: `The colour of the choice in ${f.name}` }))]} />
         </Field>
         {rules.map((rule, i) => (
           <div key={i} className="rule stack tight">
@@ -673,7 +681,7 @@ function AccessTab({ table }: { table: RegTable }) {
       {rules.map((r, i) => (
         <div key={i} className="rule stack tight">
           <div className="inline-form">
-            <SearchSelect className="input small" label="Who" value={String(whoValue(r))} onChange={(picked) => update(i, { who: whoFrom(picked) })} choices={[{ value: "everyone", label: "Everybody who signs in" }, ...groups.map((g) => ({ value: `group:${g.id}`, label: `Group:${g.name}` })), ...(table.isPeople ? [{ value: "self:", label: "Each person, on their own record" }] : []), ...peopleLinks.map((f) => ({ value: `self:${f.id}`, label: `Each person, on the records where${f.name}is them` }))]} />
+            <SearchSelect className="input small" label="Who" value={String(whoValue(r))} onChange={(picked) => update(i, { who: whoFrom(picked) })} choices={[{ value: "everyone", label: "Everybody who signs in" }, ...groups.map((g) => ({ value: `group:${g.id}`, label: `Group: ${g.name}` })), ...(table.isPeople ? [{ value: "self:", label: "Each person, on their own record" }] : []), ...peopleLinks.map((f) => ({ value: `self:${f.id}`, label: `Each person, on the records where ${f.name} is them` }))]} />
             <Chips label="Level" value={r.level} onChange={(level) => update(i, { level })} options={LEVELS} />
             <IconButton icon={faTrash} label="Remove the rule" danger onClick={() => setRules(rules.filter((_, k) => k !== i))} />
           </div>

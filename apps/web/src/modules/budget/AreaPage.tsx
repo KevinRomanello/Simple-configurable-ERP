@@ -38,6 +38,7 @@ import { ProjectHead, type SheetProject } from "./ProjectHead";
 import { gridCompare } from "../../core/sort";
 import { useSlot } from "../../core/slots";
 import { arrivals } from "./slots";
+import { FullScreenButton, useFullScreen } from "../../core/FullScreen";
 
 /** One of the six area sheets: projects with their lines, subtotals and the VAT report. */
 export function AreaPage() {
@@ -70,6 +71,7 @@ export function AreaPage() {
     chooseView(next);
   };
   const compact = !phone && budgetView === "compact";
+  const fullScreen = useFullScreen();
   // the phases the grids show (EXPECTED, ACTUAL or both), remembered in this browser; the cards of a phone show one at a time
   const [phases, setPhases] = usePhaseView();
   const phase: Phase = phases === "actual" ? "actual" : "estimate";
@@ -143,7 +145,7 @@ export function AreaPage() {
 
       <AreaFigures total={data.total} />
 
-      <div className="projects">
+      <div className={`projects ${fullScreen.className}`.trim()}>
         <div className="toolbar">
           {!phone && (
             <Chips label="View" value={budgetView} onChange={setBudgetView} options={[{ value: "compact", label: "Compact" }, { value: "all", label: "All columns" }]} />
@@ -160,13 +162,16 @@ export function AreaPage() {
               ]}
             />
           )}
-          {shown.length > 1 && (
-            <div className="toolbar-end">
-              <Button small variant="ghost" onClick={() => view.setAll(shownIds, true)} disabled={shownIds.every((id) => view.closed.includes(id))}>Close all</Button>
-              <Button small variant="ghost" onClick={() => view.setAll(shownIds, false)} disabled={shownIds.every((id) => !view.closed.includes(id))}>Open all</Button>
-              {view.order.length > 0 && <Button small variant="ghost" onClick={view.resetOrder}>Original order</Button>}
-            </div>
-          )}
+          <div className="toolbar-end">
+            {shown.length > 1 && (
+              <>
+                <Button small variant="ghost" onClick={() => view.setAll(shownIds, true)} disabled={shownIds.every((id) => view.closed.includes(id))}>Close all</Button>
+                <Button small variant="ghost" onClick={() => view.setAll(shownIds, false)} disabled={shownIds.every((id) => !view.closed.includes(id))}>Open all</Button>
+                {view.order.length > 0 && <Button small variant="ghost" onClick={view.resetOrder}>Original order</Button>}
+              </>
+            )}
+            {!phone && <FullScreenButton on={fullScreen.on} onToggle={fullScreen.toggle} />}
+          </div>
         </div>
         {data.projects.length === 0 && <Message>{canEdit ? "No projects yet: add the first one with New project." : "No projects yet."}</Message>}
         {compact && shown.length > 0 && (

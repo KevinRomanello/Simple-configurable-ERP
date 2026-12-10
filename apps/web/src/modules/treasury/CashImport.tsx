@@ -166,7 +166,7 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
           </p>
           {preview.years.length > 1 && (
             <Field label="Year of the sheet" htmlFor="import-year">
-              <SearchSelect id="import-year" className="input small" value={String(preview.year)} onChange={(picked) => void check(read, Number(picked), outside)} choices={[...preview.years.map((y) => ({ value: String(y.year), label: `${y.year}(${y.rows}movements)` }))]} />
+              <SearchSelect id="import-year" className="input small" value={String(preview.year)} onChange={(picked) => void check(read, Number(picked), outside)} choices={[...preview.years.map((y) => ({ value: String(y.year), label: `${y.year} (${y.rows} movements)` }))]} />
             </Field>
           )}
           <Cards>

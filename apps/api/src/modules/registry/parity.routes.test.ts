@@ -180,6 +180,10 @@ describe("views, copies, files", () => {
     expect(ok(await api.put(`/api/registry/views/${view.id}/filters`, { filter: { join: "and", items: [{ field: "State", op: "eq", value: "Waiting" }] } })).filter.items).toHaveLength(1);
     expect(ok(await api.get(`/api/registry/views/${view.id}/filters`)).filter.items[0].op).toBe("eq");
 
+    // the columns that stay still, chosen by name, kept by id
+    const pinned = ok(await api.patch(`/api/registry/views/${view.id}`, { config: { ...ok(await api.get(`/api/registry/views/${view.id}`)).config, pinned: ["Name", "Rating"] } }));
+    const people = ok(await api.get("/api/registry/tables/People")).fields;
+    expect(pinned.config.pinned).toEqual(["Name", "Rating"].map((n) => people.find((f: any) => f.name === n).id));
     const copy = ok(await api.post(`/api/registry/views/${view.id}/duplicate`, {}), 201);
     expect(copy).toMatchObject({ name: "Board copy", config: { rowHeight: "tall", frozen: 1 } });
     expect(copy.config.menu).toBeUndefined();

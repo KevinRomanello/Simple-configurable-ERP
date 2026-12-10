@@ -27,6 +27,7 @@ import { useRemembered } from "../../core/useDraft";
 import { useMe } from "../../platform/auth";
 import { useLabels } from "../../platform/labels";
 import { SeasonSwitcher } from "../../platform/SeasonSwitcher";
+import { FullScreenButton, useFullScreen } from "../../core/FullScreen";
 
 // The register of the team's money: every movement of its accounts (Cassa, Banca, Paypal and the ones added in Settings) with the
 // balances after it. "New movement" types a new movement; a click on a cell changes it in place, the pencil of a row opens the whole
@@ -110,6 +111,7 @@ export function RegisterPage({ title, about, table }: {
     if (window.confirm(`Delete "${e.description || "this movement"}" of ${date(e.on)}?`)) void act(() => treasuryApi.deleteCashEntry(e.id));
   }, [act]);
 
+  const fullScreen = useFullScreen();
   if (!canManageCash) return <Message>Only the treasury and the admins can see the register.</Message>;
   if (!register.data || !categories.data || !methods.data) return <Loading />;
   const data = register.data;
@@ -210,7 +212,8 @@ export function RegisterPage({ title, about, table }: {
         <MoneyCard caption={totalLabel(data.accounts)} cents={data.total.closing} />
       </Cards>
 
-      <div className="stack tight">
+      {/* the filters and the table can fill the window (core/FullScreen.tsx) */}
+      <div className={`stack tight ${fullScreen.className}`.trim()}>
         <div className="inline-form" role="search" aria-label="Find in the register">
           <Field label="Search" htmlFor="register-search" className="grow">
             <input id="register-search" className="input small" placeholder="Descrizione" value={text} onChange={(e) => setText(e.target.value)} />
@@ -228,6 +231,7 @@ export function RegisterPage({ title, about, table }: {
             <input type="checkbox" checked={toCheck} onChange={(e) => setToCheck(e.target.checked)} />
             Invoice not checked
           </label>
+          <span className="toolbar-end"><FullScreenButton on={fullScreen.on} onToggle={fullScreen.toggle} /></span>
         </div>
 
         {sort.state && <p className="hint">Sorted by a column: the Progressivo columns follow the order of the days, so they add up row by row only in the original order (click the header again to get it back).</p>}

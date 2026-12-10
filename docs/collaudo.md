@@ -875,3 +875,8 @@ Il registro dimostrativo, l'account e il token di prova sono stati tolti dopo la
 - **Prove:** sito 352 (1 saltato; nuova: niente `<select>` nativi), typecheck pulito.
 - **Nel browser:** in Import si scrive «surn» e la lista mostra Surname; scelto e ricaricata la pagina, lo stesso file trova Cognome già su Surname (la prova è stata tolta dal browser). Settings, INVENTORY e TOTAL con le liste nuove.
 - **Non provato:** ogni singola lista convertita una per una (sono 85): le ha controllate il typecheck, e i test che le usano passano.
+
+**10 dicembre 2026, dopo: colonne ferme scelte, ordine trascinando, schermo intero** ([anagrafiche.md](anagrafiche.md), §11; [stile-interfaccia.md](stile-interfaccia.md), «Schermo intero»). Una puntina per campo in Fields (`pinned` nella vista, con la prova nel server); l'ordine delle colonne si salva trascinando le intestazioni; «Full screen» in REGISTRY, CASH REGISTER/LEDGER e nelle aree del budget. Nella conversione delle liste di prima si erano persi degli spazi in sette etichette («The view{nome}»): rimessi.
+- **Prove:** API, prove delle anagrafiche 51 (nuova: le colonne ferme per nome, tenute per id), sito 352 (1 saltato); typecheck pulito.
+- **Nel browser** (1440 px): People a schermo intero, il menù di State si apre sopra, Esc mentre si scrive non esce e fuori sì; la puntina su Surname la tiene ferma scorrendo; CASH REGISTER e MT + DMT a schermo intero. Niente salvato nelle viste.
+- **Non provato:** il trascinamento di una colonna con salvataggio (avrebbe cambiato una vista vera); il tema scuro a schermo intero.

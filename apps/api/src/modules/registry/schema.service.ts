@@ -355,6 +355,7 @@ function configWithout(config: ViewConfig, gone: number[]): ViewConfig {
   out.sorts = config.sorts?.filter((s) => !gone.includes(s.field));
   out.hidden = drop(config.hidden);
   out.order = drop(config.order);
+  out.pinned = drop(config.pinned);
   const levels = groupLevels(config.groupBy).filter((id) => !gone.includes(id));
   if (levels.length === 0) delete out.groupBy;
   else out.groupBy = levels.length === 1 ? levels[0] : levels;
@@ -437,6 +438,7 @@ function configFrom(reg: Registry, table: Table, type: View["type"], input: Conf
   if (input.sorts) config.sorts = input.sorts.map((s) => ({ field: id(s.field), dir: s.dir }));
   if (input.hidden) config.hidden = input.hidden.map(id);
   if (input.order) config.order = input.order.map(id);
+  if (input.pinned?.length) config.pinned = input.pinned.map(id);
   if (input.widths) config.widths = input.widths;
   if (input.groupBy !== undefined) {
     const levels = (Array.isArray(input.groupBy) ? input.groupBy : [input.groupBy]).map(id);

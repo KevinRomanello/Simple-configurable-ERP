@@ -26,6 +26,7 @@ import { gridTheme } from "../../theme/grid";
 import { CalendarView, Gallery, Kanban, MapView, Timeline } from "./Boards";
 import { RecordPanel } from "./RecordPanel";
 import { FieldsChooser, FilterEditor, sortParam, SortEditor } from "./ViewTools";
+import { FullScreenButton, useFullScreen } from "../../core/FullScreen";
 
 /**
  * A table of the registry, as simple as NocoDB: the views as tabs, a search, a filter, sorts, the fields to show and
@@ -77,6 +78,8 @@ function TableView({ table }: { table: RegTable }) {
   const [sorts, setSorts] = useState<Sort[] | null>(null);
   const [hidden, setHidden] = useState<number[] | null>(null);
   const [groupBy, setGroupBy] = useState<number[] | undefined>(undefined);
+  const [pinned, setPinned] = useState<number[] | null>(null);
+  const fullScreen = useFullScreen();
   const [tool, setTool] = useState<Tool>(null);
   // a record may be opened from its link (…?record=12)
   // (and the open record is remembered with its form: coming back to the page it is open with what was written)
@@ -113,7 +116,9 @@ function TableView({ table }: { table: RegTable }) {
   const shownFields = (records.data?.fields ?? []).map((f) => fieldsById.get(f.id)).filter((f): f is RegField => f !== undefined && !effective.hidden.includes(f.id));
   const writable = new Set(table.writable);
 
-  const frozen = view?.config.frozen ?? 0;
+  // the columns that stay still: chosen one by one, or (the older way) the first ones of the view
+  const stillIds = pinned ?? view?.config.pinned ?? shownFields.slice(0, view?.config.frozen ?? 0).map((f) => f.id);
+  const still = new Set(stillIds);
   // the colour of a choice, changed from the menu of the cell by who manages the table
   const palette = useLabels().colors;
   const recolor = (f: RegField) =>
@@ -145,7 +150,8 @@ function TableView({ table }: { table: RegTable }) {
         return {
           colId: String(f.id),
           // the first columns stay still when the grid scrolls sideways ("freeze")
-          ...(index < frozen ? { pinned: "left" as const } : {}),
+          ...(still.has(f.id) ? { pinned: "left" as const } : {}),
+          lockPinned: true,
           headerName: f.name,
           headerTooltip: f.description ? `${f.name}: ${f.description}` : f.name,
           width: view?.config.widths?.[String(f.id)] ?? fitted.get(f.id) ?? 120,
@@ -166,7 +172,7 @@ function TableView({ table }: { table: RegTable }) {
         };
       }),
     ],
-    [shownFields.map((f) => f.id).join(","), table, view?.id, frozen, locked, fitted, palette],
+    [shownFields.map((f) => f.id).join(","), table, view?.id, stillIds.join(","), locked, fitted, palette],
   );
 
   const changeCell = (event: CellValueChangedEvent<RegRecord>) => {
@@ -194,7 +200,7 @@ function TableView({ table }: { table: RegTable }) {
     view &&
     act(() =>
       registry.updateView(view.id, {
-        config: { ...view.config, filter: combined(view.config.filter, filter), sorts: effective.sorts, hidden: effective.hidden, groupBy: levels.length === 0 ? undefined : levels.length === 1 ? levels[0] : levels },
+        config: { ...view.config, filter: combined(view.config.filter, filter), sorts: effective.sorts, hidden: effective.hidden, pinned: stillIds, frozen: undefined, groupBy: levels.length === 0 ? undefined : levels.length === 1 ? levels[0] : levels },
       }),
     );
 
@@ -266,6 +272,15 @@ function TableView({ table }: { table: RegTable }) {
         setTicked((now) => (JSON.stringify(now[key] ?? []) === JSON.stringify(ids) ? now : { ...now, [key]: ids }));
       }}
       onCellValueChanged={changeCell}
+      // dragging a header changes the order of the view, for who manages the table (like the widths)
+      suppressMovableColumns={!manages || locked}
+      onDragStopped={(e) => {
+        if (!manages || !view || locked) return;
+        const moved = e.api.getAllGridColumns().map((c) => Number(c.getColId())).filter((id) => fieldsById.has(id));
+        const before = view.config.order ?? table.fields.map((f) => f.id);
+        const order = [...moved, ...before.filter((id) => !moved.includes(id))];
+        if (JSON.stringify(order) !== JSON.stringify(before)) void act(() => registry.updateView(view.id, { config: { ...view.config, order } }));
+      }}
       onColumnResized={(e) => {
         if (!manages || !view || locked || !e.finished || !e.column) return;
         const widths = { ...(view.config.widths ?? {}), [e.column.getColId()]: Math.round(e.column.getActualWidth()) };
@@ -288,7 +303,7 @@ function TableView({ table }: { table: RegTable }) {
           <Tabs
             label="Views"
             value={view ? String(view.id) : undefined}
-            onChange={(id) => { setParams({ view: id }); setFilter(undefined); setSorts(null); setHidden(null); setGroupBy(undefined); setTool(null); }}
+            onChange={(id) => { setParams({ view: id }); setFilter(undefined); setSorts(null); setHidden(null); setGroupBy(undefined); setPinned(null); setTool(null); }}
             tabs={[
               ...[...grids].sort((a, b) => (a.config.folder ?? "").localeCompare(b.config.folder ?? "")).map((v) => ({
                 key: String(v.id),
@@ -320,6 +335,8 @@ function TableView({ table }: { table: RegTable }) {
           </>
         }
       />
+      {/* the tools and the records can fill the window (core/FullScreen.tsx) */}
+      <div className={`stack ${fullScreen.className}`.trim()}>
       <Panel>
         {/* one bar of tools over the grid, like the filters of CASH REGISTER: a tool opens its panel right under it */}
         <div className="table-toolbar">
@@ -334,14 +351,15 @@ function TableView({ table }: { table: RegTable }) {
             );
           })}
           <span className="table-toolbar-end">
-            {manages && !locked && (filter || sorts || hidden || groupBy !== undefined) && <Button small variant="ghost" onClick={saveToView}>Keep in the view</Button>}
+            {manages && !locked && (filter || sorts || hidden || pinned || groupBy !== undefined) && <Button small variant="ghost" onClick={saveToView}>Keep in the view</Button>}
             {locked && <span className="label-s muted" title="Somebody who manages the table can unlock it in the settings of the view"><FontAwesomeIcon icon={faLock} /> Locked view</span>}
             <span className="muted">{records.data?.total ?? "…"} records</span>
+            <FullScreenButton on={fullScreen.on} onToggle={fullScreen.toggle} />
           </span>
         </div>
         {tool === "filter" && <FilterEditor idPrefix="table-filter" fields={table.fields} filter={filter} onChange={setFilter} />}
         {tool === "sort" && <SortEditor fields={table.fields} sorts={effective.sorts} onChange={setSorts} />}
-        {tool === "fields" && <FieldsChooser fields={(records.data?.fields ?? []).map((f) => fieldsById.get(f.id)).filter((f): f is RegField => f !== undefined)} hidden={effective.hidden} onChange={setHidden} />}
+        {tool === "fields" && <FieldsChooser fields={(records.data?.fields ?? []).map((f) => fieldsById.get(f.id)).filter((f): f is RegField => f !== undefined)} hidden={effective.hidden} onChange={setHidden} pinned={stillIds} onPin={setPinned} />}
         {tool === "group" && (
           // up to five levels, the outer one first, as NocoDB
           <div className="inline-form">
@@ -414,6 +432,7 @@ function TableView({ table }: { table: RegTable }) {
             <Panel key="all">{grid(part.rows, part.key || "all")}</Panel>
           ),
         )}
+      </div>
 
       {open !== null && (
         <RecordPanel table={table} recordId={open === "new" ? null : open} ids={(records.data?.records ?? []).map((r) => r.id)} onNavigate={setOpen} onClose={() => setOpen(null)} onCreated={(id) => setOpen(id)} />

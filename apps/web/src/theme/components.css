@@ -3557,6 +3557,51 @@ div.ra-under .ra-under-box {
   border-radius: var(--radius-s);
   padding: var(--space-s);
 }
+/* a field to show (FieldsChooser), and its pin that keeps the column still */
+.field-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.field-check .pin {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  border-radius: var(--radius-s);
+  color: var(--text-disabled);
+  cursor: pointer;
+  font-size: 11px;
+}
+.field-check .pin:hover,
+.field-check .pin:focus-visible {
+  color: var(--text-sub);
+}
+.field-check .pin.on {
+  color: var(--text-strong);
+}
+/* A table over the whole window (core/FullScreen.tsx): a layer over the page, with its own scroll; the lists and dialogs
+   that open from it (z-index 60 and more) stay over it. */
+.full-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: auto;
+  padding: var(--space-m) var(--space-l);
+  background: var(--bg-weak);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+body.has-full-screen {
+  overflow: hidden;
+}
+/* the lists of the cells of a grid are drawn in the page (popupParent), over the layer */
+body.has-full-screen .ag-popup-child {
+  z-index: 60;
+}
+.full-screen .registry-grid.tall {
+  height: calc(100vh - 9rem) !important;
+}
 /* REGISTRY: the bar of tools over the grid of a table; a tool that is open stays pressed */
 .table-toolbar {
   display: flex;

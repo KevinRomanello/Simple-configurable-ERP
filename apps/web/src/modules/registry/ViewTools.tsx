@@ -1,4 +1,5 @@
-import { faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faPlus, faThumbtack, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { Condition, ConditionOp, Filter, Sort } from "@erp/registry";
 import { useState } from "react";
 import type { RegField } from "./api";
@@ -112,7 +113,8 @@ export function SortEditor({ fields, sorts, onChange }: { fields: RegField[]; so
   );
 }
 
-export function FieldsChooser({ fields, hidden, onChange }: { fields: RegField[]; hidden: number[]; onChange: (hidden: number[]) => void }) {
+/** The fields to show, ticked; with `onPin`, a pin beside each keeps its column still when the grid scrolls sideways. */
+export function FieldsChooser({ fields, hidden, onChange, pinned, onPin }: { fields: RegField[]; hidden: number[]; onChange: (hidden: number[]) => void; pinned?: number[]; onPin?: (pinned: number[]) => void }) {
   // with many fields, a search and «all» or «none» of the ones found (People has more than sixty)
   const [q, setQ] = useState("");
   const found = q.trim() ? fields.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase())) : fields;
@@ -129,10 +131,17 @@ export function FieldsChooser({ fields, hidden, onChange }: { fields: RegField[]
       )}
       <div className="checks">
         {found.map((f) => (
-          <label key={f.id} className="checkbox">
-            <input type="checkbox" checked={!hidden.includes(f.id)} onChange={(e) => onChange(e.target.checked ? hidden.filter((id) => id !== f.id) : [...hidden, f.id])} />
-            {f.name}
-          </label>
+          <span key={f.id} className="field-check">
+            <label className="checkbox">
+              <input type="checkbox" checked={!hidden.includes(f.id)} onChange={(e) => onChange(e.target.checked ? hidden.filter((id) => id !== f.id) : [...hidden, f.id])} />
+              {f.name}
+            </label>
+            {onPin && (
+              <button type="button" className={`pin${pinned?.includes(f.id) ? " on" : ""}`} aria-pressed={pinned?.includes(f.id) ?? false} title={pinned?.includes(f.id) ? "Let it scroll" : "Keep the column still"} aria-label={`Keep ${f.name} still`} onClick={() => onPin(pinned?.includes(f.id) ? pinned.filter((id) => id !== f.id) : [...(pinned ?? []), f.id])}>
+                <FontAwesomeIcon icon={faThumbtack} />
+              </button>
+            )}
+          </span>
         ))}
       </div>
     </div>

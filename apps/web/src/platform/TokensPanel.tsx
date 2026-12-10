@@ -50,7 +50,7 @@ export function TokensPanel() {
         <DraftNote draft={savedToken} />
         <Field label="Name" htmlFor="token-name"><input id="token-name" className="input small" placeholder="n8n" value={name} onChange={(e) => setField("name")(e.target.value)} /></Field>
         <Field label="Acts as" htmlFor="token-user">
-          <SearchSelect id="token-user" className="input small" value={String(userId)} onChange={(picked) => setField("userId")(picked)} choices={[{ value: "", label: "Choose\u2026" }, ...(users.data ?? []).map((u) => ({ value: String(u.id), label: `${u.name}(${u.email})` }))]} />
+          <SearchSelect id="token-user" className="input small" value={String(userId)} onChange={(picked) => setField("userId")(picked)} choices={[{ value: "", label: "Choose\u2026" }, ...(users.data ?? []).map((u) => ({ value: String(u.id), label: `${u.name} (${u.email})` }))]} />
         </Field>
       </FormPanel>
       <FormPanel title="New account for a service" description="An account nobody signs in with, for a token (a viewer: give it the rules it needs in the registry)." submitLabel="Add the account" canSubmit={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(serviceEmail)} onSubmit={async () => { if (await act(() => platformApi.createUser({ email: serviceEmail, name: serviceEmail.split("@")[0]!, role: "viewer" }))) savedAccount.discard(); }} onCancel={() => savedAccount.leave(() => {})}>

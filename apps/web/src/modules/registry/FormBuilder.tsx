@@ -113,7 +113,7 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
         <Field label="Address: /forms/…" htmlFor="form-slug"><input id="form-slug" className="input small" placeholder="apply" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} /></Field>
         <Field label="Title" htmlFor="form-title"><input id="form-title" className="input small" value={form.title ?? ""} onChange={(e) => set({ title: e.target.value || undefined })} /></Field>
         <Field label="Who fills it in" htmlFor="form-access">
-          <SearchSelect id="form-access" className="input small" value={String(accessValue)} onChange={(picked) => set({ access: (picked.startsWith("group:") ? { kind: "group", groupId: Number(picked.slice(6)) } : { kind: picked }) as FormAccess })} choices={[{ value: "public", label: "Anybody with the address (no account)" }, { value: "members", label: "Who signs in to the site" }, ...groups.map((g) => ({ value: `group:${g.id}`, label: `The group${g.name}` }))]} />
+          <SearchSelect id="form-access" className="input small" value={String(accessValue)} onChange={(picked) => set({ access: (picked.startsWith("group:") ? { kind: "group", groupId: Number(picked.slice(6)) } : { kind: picked }) as FormAccess })} choices={[{ value: "public", label: "Anybody with the address (no account)" }, { value: "members", label: "Who signs in to the site" }, ...groups.map((g) => ({ value: `group:${g.id}`, label: `The group ${g.name}` }))]} />
         </Field>
         <Field label="Introduction" htmlFor="form-description" className="wide"><textarea id="form-description" className="input" rows={3} value={form.description ?? ""} onChange={(e) => set({ description: e.target.value || undefined })} /></Field>
       </div>

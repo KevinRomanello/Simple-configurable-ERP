@@ -124,7 +124,7 @@ export function BuildForm({ item, lookups, onDone }: { item: InventoryItem; look
         const places = l.takeFrom !== null && !l.places.some((p) => p.location === l.takeFrom) ? [...l.places, { location: l.takeFrom, quantityMilli: 0 }] : l.places;
         return (
           <>
-            <SearchSelect className="input small" label={`Take ${l.name} from`} value={String(l.takeFrom ?? "")} onChange={(picked) => choose(l.partId, picked)} choices={[{ value: "", label: "Automatic" }, ...places.map((p) => ({ value: String(p.location), label: `${placeName(p.location)}(${showQuantity(p.quantityMilli)}${l.unit})` }))]} />
+            <SearchSelect className="input small" label={`Take ${l.name} from`} value={String(l.takeFrom ?? "")} onChange={(picked) => choose(l.partId, picked)} choices={[{ value: "", label: "Automatic" }, ...places.map((p) => ({ value: String(p.location), label: `${placeName(p.location)} (${showQuantity(p.quantityMilli)} ${l.unit})` }))]} />
             {l.takes.length > 0 && <span className="hint">{takesText(l.takes, l.unit, placeName)}</span>}
           </>
         );

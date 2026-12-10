@@ -122,6 +122,7 @@ export const viewConfigInput = z.object({
   sorts: z.array(sortInput).max(10).optional(),
   hidden: z.array(ref).max(500).optional(),
   order: z.array(ref).max(500).optional(),
+  pinned: z.array(ref).max(50).optional(),
   widths: z.record(z.string(), z.number().int().min(40).max(2_000)).optional(),
   groupBy: z.union([ref, z.array(ref).min(1).max(5)]).optional(),
   rowHeight: z.enum(["short", "medium", "tall", "extra"]).optional(),

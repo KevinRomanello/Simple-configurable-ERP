@@ -173,6 +173,10 @@ Le pillole volevano dire tre cose diverse (viste, strumenti, sezioni delle impos
 
 Ogni scelta da una lista, in tutto il sito, è **`SearchSelect`** (`core/SearchSelect.tsx`): si apre, si scrive e la lista si filtra, con le frecce e Invio; con i colori delle etichette dove ci sono. Le 85 tendine native che restavano (REGISTRY, inventario, budget, tesoreria, Users, History, i token) sono state convertite. Una prova di architettura (`architecture.test.ts`) rifiuta un `<select>` fuori da `SearchSelect`: una lista nuova nasce già con la ricerca.
 
+## Schermo intero per le tabelle lunghe (10 dicembre 2026)
+
+**«Full screen»** (`core/FullScreen.tsx`: `useFullScreen` e `FullScreenButton`) porta la barra e la tabella sopra tutta la finestra; si esce con lo stesso pulsante o con Esc (non mentre si scrive in una casella o c'è un dialogo aperto). Non è lo schermo intero del browser, che nasconderebbe le liste e i dialoghi che si aprono dalle celle: è uno strato (`.full-screen`, z-index 45) sotto le liste (60 e più). C'è nelle tabelle di REGISTRY (in fondo alla barra), in CASH REGISTER e CASH LEDGER (accanto ai filtri) e nelle pagine delle aree del budget (accanto a «Close all»; non sul telefono, che è già tutto schermo).
+
 ## Cosa non c'è su Figma
 
 Nel file non esiste nessuna schermata dell'app: niente navigazione laterale, tabelle o griglie di dati, pagine di bilancio. La sezione "Inspiration" contiene solo riferimenti esterni. Quindi:
