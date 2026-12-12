@@ -62,7 +62,7 @@ const accessWho = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("group"), groupId: id }),
   z.object({ kind: z.literal("self"), linkFieldId: ref.optional() }),
 ]);
-const accessRule = z.object({ who: accessWho, level: z.enum(ACCESS_LEVELS), hidden: z.array(ref).max(500).optional(), readOnly: z.array(ref).max(500).optional() });
+const accessRule = z.object({ who: accessWho, level: z.enum(ACCESS_LEVELS), hidden: z.array(ref).max(500).optional(), readOnly: z.array(ref).max(500).optional(), where: filterInput.optional() });
 
 export const updateTableInput = createTableInput.partial().extend({
   primaryFieldId: ref.optional(),
@@ -93,7 +93,8 @@ const formValidation = z.object({
   max: z.union([z.number(), text(20)]).optional(),
   message: text(300).optional(),
 });
-const formField = z.object({ fieldId: ref, label: text(200).optional(), help: text(2_000).optional(), required: z.boolean().optional(), showIf: filterInput.optional(), validate: formValidation.optional() });
+const formField = z.object({ fieldId: ref, label: text(200).optional(), help: text(2_000).optional(), required: z.boolean().optional(), showIf: filterInput.optional(), validate: formValidation.optional(), choicesFrom: z.object({ fieldId: ref, matchFieldId: ref }).optional() });
+const formCheck = z.object({ formula: z.string().trim().min(1).max(2_000), message: z.string().trim().min(1).max(300) });
 const formSet = z.object({ fieldId: ref, value: z.unknown(), when: filterInput.optional() });
 const formAccess = z.discriminatedUnion("kind", [z.object({ kind: z.literal("public") }), z.object({ kind: z.literal("members") }), z.object({ kind: z.literal("group"), groupId: id })]);
 export const formConfigInput = z.object({
@@ -105,6 +106,7 @@ export const formConfigInput = z.object({
   description: text(5_000).optional(),
   fields: z.array(formField).max(200),
   set: z.array(formSet).max(50).optional(),
+  checks: z.array(formCheck).max(20).optional(),
   submitLabel: text(50).optional(),
   successMessage: text(5_000).optional(),
   redirectUrl: z.url({ protocol: /^https?$/ }).max(2_000).optional(),

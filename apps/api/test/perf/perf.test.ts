@@ -9,6 +9,7 @@ import { loadSnapshot } from "../../src/modules/budget/snapshot";
 import { ensureFixedTables } from "../../src/modules/registry/fixed.service";
 import { ADMIN, cookieFor, createUser, resetData, testApp } from "../helpers";
 import { buildSeason, SIZES } from "./dataset";
+import { buildRegistry } from "./registry-dataset";
 
 // How fast the server answers, on a season of a made-up size (`dataset.ts`). Run it with `pnpm bench` before and after a change of the
 // structure of the server (docs/prestazioni.md): it prints, for each page that does real work, how long it takes and whether the answer is
@@ -114,15 +115,16 @@ afterAll(async () => {
   if (process.env.BENCH_SAVE) writeFileSync(FILE, JSON.stringify({ ...baseline, ...now }, null, 2) + "\n");
 });
 
-const get = async (url: string) => {
-  const reply = await api.app.inject({ method: "GET", url, headers: { cookie } });
+/** A page as the admin sees it, or as somebody else (`as`: their cookie; "" for nobody signed in). */
+const get = async (url: string, as = cookie) => {
+  const reply = await api.app.inject({ method: "GET", url, headers: as ? { cookie: as } : {} });
   if (reply.statusCode !== 200) throw new Error(`${url} answered ${reply.statusCode}: ${reply.body.slice(0, 200)}`);
   return reply.body;
 };
 
 /** A write, whose answer is not compared (it has new ids and versions): a page reads its data again after it, which is measured above. */
-const send = async (method: "PATCH" | "POST", url: string, payload: object) => {
-  const reply = await api.app.inject({ method, url, headers: { cookie }, payload });
+const send = async (method: "PATCH" | "POST" | "PUT", url: string, payload: object, as = cookie) => {
+  const reply = await api.app.inject({ method, url, headers: as ? { cookie: as } : {}, payload });
   if (reply.statusCode >= 300) throw new Error(`${method} ${url} answered ${reply.statusCode}: ${reply.body.slice(0, 200)}`);
   return reply.json();
 };
@@ -143,6 +145,41 @@ async function measureWrites(): Promise<Results> {
   };
 }
 
+/**
+ * REGISTRY on a table of people like the team's (`registry-dataset.ts`): made after the pages above, so that their answers stay the
+ * same as before it was measured. Read as the admin, as a member through the rules, and a public form as nobody.
+ */
+async function measureRegistry(people: number): Promise<Results> {
+  const bench = await buildRegistry(people, send);
+  const member = await cookieFor((await createUser({ email: bench.memberEmail, role: "viewer" })).id);
+  const list = (query: string) => `/api/registry/tables/People/records?${query}`;
+  const where = encodeURIComponent("(State,eq,Active Member)");
+  const pages: [string, string, string?][] = [
+    ["registry: people, the first 100", list("limit=100")],
+    ["registry: people, 1000", list("limit=1000")],
+    ["registry: people, filtered", list(`where=${where}&limit=100`)],
+    ["registry: people, searched", list("q=Surname12&limit=100")],
+    ["registry: people, sorted by a formula", list(`sort=${encodeURIComponent("-Full Name")}&limit=100`)],
+    ["registry: people, grouped", list("groupBy=State&limit=100")],
+    ["registry: a person", `/api/registry/tables/People/records/${bench.personId}`],
+    ["registry: the table of people", "/api/registry/tables/People"],
+    ["registry: people, a member through the rules", list("limit=100"), member],
+    ["registry: a public form", "/api/registry/public/forms/join", ""],
+  ];
+  const results: Results = {};
+  for (const [name, url, as] of pages) results[name] = await measure(() => get(url, as), (text) => text);
+  const unstable = () => String(Math.random());
+  let n = 0;
+  results["registry save: a cell of a person"] = await measure(() => send("PATCH", `/api/registry/tables/People/records/${bench.personId}`, { fields: { "Info 20": `Changed ${++n}` } }), unstable);
+  const project = bench.projectIds[0]!;
+  results["registry save: a public form sent"] = await measure(
+    () => send("POST", "/api/registry/public/forms/join", { answers: { Name: "Bench", Surname: "Person", Email: `sent${++n}@team.test`, Area: [project.area], Projects: [project.id] } }, ""),
+    unstable,
+  );
+  results["registry: import check of every person"] = await measure(() => send("POST", "/api/registry/tables/People/import", { csv: bench.csv, mode: "upsert", keys: ["Email"], dryRun: true }), unstable);
+  return results;
+}
+
 function report(scale: string, results: Results) {
   const old = baseline[scale] ?? {};
   const rows = Object.entries(results).map(([name, r]) => {
@@ -151,7 +188,7 @@ function report(scale: string, results: Results) {
     const same = !before ? "" : r.hash === "unstable" || before.hash === "unstable" ? "(unstable)" : r.hash === before.hash ? "same answer" : "DIFFERENT ANSWER";
     return `${name.padEnd(40)} ${String(r.medianMs).padStart(9)} ms  p95 ${String(r.p95Ms).padStart(9)}  ${String(Math.round(r.bytes / 1024)).padStart(6)} KB  ${change.padStart(6)}  ${same}`;
   });
-  console.log(`\n=== ${scale} (${SIZES[scale]!.lines} lines, ${SIZES[scale]!.entries} movements, ${SIZES[scale]!.items} items) ===\n${rows.join("\n")}\n`);
+  console.log(`\n=== ${scale} (${SIZES[scale]!.lines} lines, ${SIZES[scale]!.entries} movements, ${SIZES[scale]!.items} items, ${SIZES[scale]!.people} people) ===\n${rows.join("\n")}\n`);
 }
 
 describe.skipIf(!process.env.BENCH)("how fast the server answers", () => {
@@ -167,6 +204,7 @@ describe.skipIf(!process.env.BENCH)("how fast the server answers", () => {
       results["calculation: snapshot of the season"] = await measure(() => loadSnapshot(), (snapshot) => inAnyOrder(snapshot));
       for (const page of PAGES) results[page.name] = await measure(() => get(page.url), (text) => text);
       Object.assign(results, await measureWrites());
+      Object.assign(results, await measureRegistry(SIZES[scale]!.people));
       now[scale] = results;
       report(scale, results);
       // the pages must at least answer something that is not nothing

@@ -4112,3 +4112,14 @@ select.input:disabled,
   text-transform: uppercase;
   color: var(--text-sub);
 }
+
+/* the save of the settings of a view: its sections are separate panels, the one button stays in sight at the bottom */
+.view-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--space-s) 0;
+  background: var(--bg-null);
+  border-top: 1px solid var(--stroke-soft);
+  align-items: center;
+}

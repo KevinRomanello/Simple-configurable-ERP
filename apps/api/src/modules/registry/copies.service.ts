@@ -35,7 +35,7 @@ export async function duplicateView(viewId: number, name?: string) {
     return made!.id;
   });
   const after = openRegistry(await loadRegistry(db, [table.id]));
-  return viewOut(after.view(id)!);
+  return viewOut(after.view(id)!, after.fieldsOf(table.id));
 }
 
 /** POST /registry/fields/:id/duplicate: the same type and options, and (stored types) the same values. */

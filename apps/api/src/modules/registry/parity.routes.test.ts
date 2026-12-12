@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN, createUser, resetData, testApp } from "../../../test/helpers";
+import { today as teamToday } from "../../core/today";
 import { loadUser } from "../../platform/users/users.service";
 import { registryWrite, saveRecords } from "./registry.write";
 
@@ -98,8 +99,9 @@ describe("the data API of NocoDB", () => {
   it("the where of NocoDB with quotes, ~not, sub-operators of dates and isWithin", async () => {
     await schema();
     ok(await api.post("/api/registry/tables/People/fields", { name: "Joined", type: "date" }), 201);
-    const today = new Date().toISOString().slice(0, 10);
-    const old = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
+    // "today" is the team's day (Europe/Rome), as the server reads it: the UTC day differs after midnight
+    const today = teamToday();
+    const old = new Date(new Date(`${today}T12:00:00Z`).getTime() - 40 * 86_400_000).toISOString().slice(0, 10);
     const ids = (await api.get("/api/registry/tables/People/records?sort=Name")).body.records.map((r: any) => r.id);
     ok(await api.patch("/api/registry/tables/People/records", [{ id: ids[0], fields: { Joined: today } }, { id: ids[1], fields: { Joined: old } }]));
     const names = async (where: string) => ok(await api.get(`/api/registry/tables/People/records?sort=Name&where=${encodeURIComponent(where)}`)).records.map((r: any) => r.fields.Name);
@@ -142,7 +144,7 @@ describe("the fields of NocoDB", () => {
     ok(await api.post("/api/registry/tables/People/fields", { name: "Since", type: "date", options: { default: "today" } }), 201);
     ok(await api.patch("/api/registry/fields/" + ok(await api.get("/api/registry/tables/People")).fields.find((f: any) => f.name === "State").id, { options: { default: "Waiting" } }));
     const made = ok(await api.post("/api/registry/tables/People/records", { fields: { Name: "Nuovo" } }), 201);
-    expect(made.fields).toMatchObject({ State: "Waiting", Since: new Date().toISOString().slice(0, 10) });
+    expect(made.fields).toMatchObject({ State: "Waiting", Since: teamToday() });
     expect((await api.post("/api/registry/tables/People/fields", { name: "Code", type: "text", unique: true, options: { default: "A" } })).body.error).toMatch(/unique field cannot have a default/);
     expect((await api.post("/api/registry/tables/People/fields", { name: "Odd", type: "select", options: { choices: [{ name: "A" }], default: "B" } })).body.error).toMatch(/Default value/);
 

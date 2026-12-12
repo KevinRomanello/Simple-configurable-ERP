@@ -8,7 +8,7 @@ import { registry, type RegField, type RegTable, type RegView, type Webhook, typ
 import { Button, IconButton } from "../../core/Button";
 import { Chips } from "../../core/Chips";
 import { DraftNote } from "../../core/DraftNote";
-import { DataTable, Field, FormPanel, Panel, RowAction, Table, TableScroll, type Column } from "../../core/ui";
+import { DataTable, Field, FormPanel, Panel, RowAction, Table, TableScroll, Tabs, type Column } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { useLabels } from "../../platform/labels";
 import { paletteColor } from "../../core/palette";
@@ -437,6 +437,26 @@ interface NewViewDraft {
 }
 
 function ViewsTab({ table, view }: { table: RegTable; view: RegView | undefined }) {
+  const [adding, setAdding] = useState(false);
+  const [, setParams] = useSearchParams();
+  const views = table.views.filter((v) => v.type !== "form");
+  return (
+    <>
+      <Panel title="Views" actions={<Button small icon={faPlus} onClick={() => setAdding(true)}>New view</Button>}>
+        {adding && (
+          <RowAction loose eyebrow="New view" title={`In ${table.name}`} onClose={() => setAdding(false)}>
+            <NewView table={table} onDone={() => setAdding(false)} />
+          </RowAction>
+        )}
+        {/* the view to change: tabs, as the cuts of a page (GANTT's EXPECTED and ACTUAL) */}
+        <Tabs label="The view to change" value={String(view?.id ?? "")} onChange={(picked) => setParams({ view: picked })} tabs={views.map((v) => ({ key: String(v.id), label: `${v.config.folder ? `${v.config.folder} › ` : ""}${v.name}` }))} />
+      </Panel>
+      {view && <ViewSettings key={`${view.id}:${JSON.stringify([view.name, view.slug, view.config])}`} table={table} view={view} />}
+    </>
+  );
+}
+
+function NewView({ table, onDone }: { table: RegTable; onDone: () => void }) {
   const act = useAction();
   const [initial] = useState<NewViewDraft>({ name: "", type: "grid", by: "", until: "" });
   const [form, setForm, saved] = useDraft<NewViewDraft>(`registry:new-view:${table.id}`, initial);
@@ -453,19 +473,13 @@ function ViewsTab({ table, view }: { table: RegTable; view: RegView | undefined 
       : type === "calendar" || type === "timeline" ? { dateField: Number(by), ...(type === "timeline" && until ? { endDateField: Number(until) } : {}) }
       : type === "map" ? { geoField: Number(by) }
       : {};
-    if (await act(() => registry.createView(table.id, { name, type, config }))) saved.discard();
+    if (await act(() => registry.createView(table.id, { name, type, config }))) {
+      saved.discard();
+      onDone();
+    }
   };
-  const [, setParams] = useSearchParams();
-  const views = table.views.filter((v) => v.type !== "form");
   return (
-    <>
-      {views.length > 1 && (
-        <Field label="The view to change" htmlFor="settings-view">
-          <SearchSelect id="settings-view" className="input small" value={String(view?.id ?? "")} onChange={(picked) => setParams({ view: picked })} choices={[...views.map((v) => ({ value: String(v.id), label: `${v.config.folder ? `${v.config.folder} › ` : ""}${v.name}` }))]} />
-        </Field>
-      )}
-      {view && <ViewSettings key={`${view.id}:${JSON.stringify([view.name, view.slug, view.config])}`} table={table} view={view} />}
-      <FormPanel title="New view" submitLabel="Add view" canSubmit={name.trim() !== "" && (!["kanban", "calendar", "timeline", "map"].includes(type) || by !== "")} onSubmit={add} onCancel={() => saved.leave(() => {})}>
+    <FormPanel title="New view" submitLabel="Add view" layout="stack" canSubmit={name.trim() !== "" && (!["kanban", "calendar", "timeline", "map"].includes(type) || by !== "")} onSubmit={add} onCancel={() => saved.leave(onDone)}>
         <DraftNote draft={saved} />
         <Field label="Name" htmlFor="new-view-name"><input id="new-view-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Kind" htmlFor="new-view-kind">
@@ -496,8 +510,7 @@ function ViewsTab({ table, view }: { table: RegTable; view: RegView | undefined 
             <SearchSelect id="new-view-cover" className="input small" value={String(by)} onChange={(picked) => setBy(picked)} choices={[{ value: "", label: "None" }, ...pictures.map((f) => ({ value: String(f.id), label: f.name }))]} />
           </Field>
         )}
-      </FormPanel>
-    </>
+    </FormPanel>
   );
 }
 
@@ -529,32 +542,76 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
   const rules: ColorRule[] = config.colors ?? [];
   const setRule = (i: number, rule: ColorRule | null) => setConfig({ ...config, colors: rule === null ? rules.filter((_, k) => k !== i) : rules.map((r, k) => (k === i ? rule : r)) });
   const locked = view.config.locked === true;
+  const kindSettings = view.type === "map" || view.type === "kanban" || view.type === "calendar" || view.type === "timeline";
   return (
-    <Panel
-      title={`The view ${view.name}`}
-      actions={
-        <>
-          <IconButton icon={faClone} label="Duplicate the view" onClick={() => act(() => registry.duplicateView(view.id))} />
-          <IconButton icon={faTrash} label="Delete the view" danger onClick={() => window.confirm(`Delete the view ${view.name}?`) && act(() => registry.deleteView(view.id))} />
-        </>
-      }
-    >
-      <div className="stack tight">
-        <DraftNote draft={saved} name={view.name} />
-        {locked && <p className="hint">The view is locked: to change it, untick "Locked" and save (in the same save it may change).</p>}
-        <Field label="Name" htmlFor="view-name"><input id="view-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <div className="form-grid">
+    <>
+      <Panel
+        title={`The view ${view.name}`}
+        actions={
+          <>
+            <IconButton icon={faClone} label="Duplicate the view" onClick={() => act(() => registry.duplicateView(view.id))} />
+            <IconButton icon={faTrash} label="Delete the view" danger onClick={() => window.confirm(`Delete the view ${view.name}?`) && act(() => registry.deleteView(view.id))} />
+          </>
+        }
+      >
+        <div className="stack tight">
+          <DraftNote draft={saved} name={view.name} />
+          {locked && <p className="hint">The view is locked: to change it, untick "Locked" and save (in the same save it may change).</p>}
+          <div className="form-grid">
+            <Field label="Name" htmlFor="view-name"><input id="view-name" className="input small" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Folder" htmlFor="view-folder"><input id="view-folder" className="input small" placeholder="none" value={config.folder ?? ""} onChange={(e) => setConfig({ ...config, folder: e.target.value || undefined })} /></Field>
+          </div>
           <Field label="What it is for" htmlFor="view-description"><input id="view-description" className="input small" value={config.description ?? ""} onChange={(e) => setConfig({ ...config, description: e.target.value || undefined })} /></Field>
-          <Field label="Folder" htmlFor="view-folder"><input id="view-folder" className="input small" placeholder="none" value={config.folder ?? ""} onChange={(e) => setConfig({ ...config, folder: e.target.value || undefined })} /></Field>
+          <label className="checkbox">
+            <input type="checkbox" checked={config.menu === true} onChange={(e) => setConfig({ ...config, menu: e.target.checked || undefined })} />
+            In the menu, by its name, as a page of its own
+          </label>
+          <label className="checkbox">
+            <input type="checkbox" checked={config.locked === true} onChange={(e) => setConfig({ ...config, locked: e.target.checked })} />
+            Locked: nobody changes its filter, fields and columns until it is unlocked here
+          </label>
         </div>
-        {view.type === "map" && (
-          <Field label="Coordinates" htmlFor="view-geo">
-            <SearchSelect id="view-geo" className="input small" value={String(config.geoField ?? "")} onChange={(picked) => setConfig({ ...config, geoField: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "geodata").map((f) => ({ value: String(f.id), label: f.name }))]} />
-          </Field>
-        )}
-        <Field label="Which records"><FilterEditor idPrefix="view-filter" fields={table.fields} filter={config.filter} onChange={(filter) => setConfig({ ...config, filter })} /></Field>
-        {/* the pin beside a field keeps its column still (a view of before keeps its first `frozen` ones until one is pinned here) */}
-        <Field label="Fields shown, and the ones that stay still">
+      </Panel>
+
+      {kindSettings && (
+        <Panel title={view.type === "kanban" ? "Columns of the board" : view.type === "map" ? "Places" : "Dates"}>
+          <div className="form-grid">
+            {view.type === "map" && (
+              <Field label="Coordinates" htmlFor="view-geo">
+                <SearchSelect id="view-geo" className="input small" value={String(config.geoField ?? "")} onChange={(picked) => setConfig({ ...config, geoField: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "geodata").map((f) => ({ value: String(f.id), label: f.name }))]} />
+              </Field>
+            )}
+            {view.type === "kanban" && (
+              <Field label="Columns by" htmlFor="view-by">
+                <SearchSelect id="view-by" className="input small" value={String(groupLevels(config.groupBy)[0] ?? "")} onChange={(picked) => setConfig({ ...config, groupBy: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "select").map((f) => ({ value: String(f.id), label: f.name }))]} />
+              </Field>
+            )}
+            {(view.type === "calendar" || view.type === "timeline") && (
+              <Field label={view.type === "calendar" ? "Date" : "From"} htmlFor="view-date">
+                <SearchSelect id="view-date" className="input small" value={String(config.dateField ?? "")} onChange={(picked) => setConfig({ ...config, dateField: Number(picked) })} choices={[...table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
+              </Field>
+            )}
+            {view.type === "timeline" && (
+              <Field label="To" htmlFor="view-until">
+                <SearchSelect id="view-until" className="input small" value={String(config.endDateField ?? "")} onChange={(picked) => setConfig({ ...config, endDateField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "One day" }, ...table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
+              </Field>
+            )}
+            {view.type === "timeline" && (
+              <Field label="Arrows to the records that come after (a gantt)" htmlFor="view-deps">
+                <SearchSelect id="view-deps" className="input small" value={String(config.dependencyField ?? "")} onChange={(picked) => setConfig({ ...config, dependencyField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "None" }, ...table.fields.filter((f) => f.type === "link" && f.options.tableId === table.id).map((f) => ({ value: String(f.id), label: f.name }))]} />
+              </Field>
+            )}
+          </div>
+        </Panel>
+      )}
+
+      <Panel title="Which records">
+        <FilterEditor idPrefix="view-filter" fields={table.fields} filter={config.filter} onChange={(filter) => setConfig({ ...config, filter })} />
+      </Panel>
+
+      {/* the pin beside a field keeps its column still (a view of before keeps its first `frozen` ones until one is pinned here) */}
+      <Panel title="Columns" help="Tick the fields the view shows; the pin keeps a column still while the others scroll.">
+        <div className="stack tight">
           <FieldsChooser
             fields={table.fields}
             hidden={config.hidden ?? []}
@@ -562,94 +619,83 @@ function ViewSettings({ table, view }: { table: RegTable; view: RegView }) {
             pinned={config.pinned ?? (config.order ?? table.fields.map((f) => f.id)).filter((id) => !(config.hidden ?? []).includes(id)).slice(0, config.frozen ?? 0)}
             onPin={(pinned) => setConfig({ ...config, pinned, frozen: undefined })}
           />
-        </Field>
-        {view.type === "kanban" && (
-          <Field label="Columns by" htmlFor="view-by">
-            <SearchSelect id="view-by" className="input small" value={String(groupLevels(config.groupBy)[0] ?? "")} onChange={(picked) => setConfig({ ...config, groupBy: Number(picked) })} choices={[...table.fields.filter((f) => f.type === "select").map((f) => ({ value: String(f.id), label: f.name }))]} />
-          </Field>
-        )}
-        {(view.type === "calendar" || view.type === "timeline") && (
-          <Field label={view.type === "calendar" ? "Date" : "From"} htmlFor="view-date">
-            <SearchSelect id="view-date" className="input small" value={String(config.dateField ?? "")} onChange={(picked) => setConfig({ ...config, dateField: Number(picked) })} choices={[...table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
-          </Field>
-        )}
-        {view.type === "timeline" && (
-          <Field label="To" htmlFor="view-until">
-            <SearchSelect id="view-until" className="input small" value={String(config.endDateField ?? "")} onChange={(picked) => setConfig({ ...config, endDateField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "One day" }, ...table.fields.filter((f) => DATE_TYPES.includes(f.type)).map((f) => ({ value: String(f.id), label: f.name }))]} />
-          </Field>
-        )}
-        {view.type === "timeline" && (
-          <Field label="Arrows to the records that come after (a gantt)" htmlFor="view-deps">
-            <SearchSelect id="view-deps" className="input small" value={String(config.dependencyField ?? "")} onChange={(picked) => setConfig({ ...config, dependencyField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "None" }, ...table.fields.filter((f) => f.type === "link" && f.options.tableId === table.id).map((f) => ({ value: String(f.id), label: f.name }))]} />
-          </Field>
-        )}
-        {view.type === "grid" && (
-          <div className="form-grid">
-            <Field label="Rows" htmlFor="view-height">
-              <SearchSelect id="view-height" className="input small" value={String(config.rowHeight ?? "short")} onChange={(picked) => setConfig({ ...config, rowHeight: picked as NonNullable<typeof config.rowHeight> })} choices={[{ value: "short", label: "Short" }, { value: "medium", label: "Medium" }, { value: "tall", label: "Tall" }, { value: "extra", label: "Extra" }]} />
-            </Field>
-          </div>
-        )}
-        <Field label="Colour of the records" htmlFor="view-color-by">
-          <SearchSelect id="view-color-by" className="input small" value={String(config.colorBy ?? "")} onChange={(picked) => setConfig({ ...config, colorBy: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "By rules only" }, ...choiceFields.map((f) => ({ value: String(f.id), label: `The colour of the choice in ${f.name}` }))]} />
-        </Field>
-        {rules.map((rule, i) => (
-          <div key={i} className="rule stack tight">
-            <div className="inline-form">
-              <input type="color" aria-label="Colour" value={rule.color} onChange={(e) => setRule(i, { ...rule, color: e.target.value.toUpperCase() })} />
-              <span>for the records where</span>
-              <IconButton icon={faTrash} label="Remove the colour" danger onClick={() => setRule(i, null)} />
+          {view.type === "grid" && (
+            <div className="form-grid">
+              <Field label="Rows" htmlFor="view-height">
+                <SearchSelect id="view-height" className="input small" value={String(config.rowHeight ?? "short")} onChange={(picked) => setConfig({ ...config, rowHeight: picked as NonNullable<typeof config.rowHeight> })} choices={[{ value: "short", label: "Short" }, { value: "medium", label: "Medium" }, { value: "tall", label: "Tall" }, { value: "extra", label: "Extra" }]} />
+              </Field>
             </div>
-            <FilterEditor idPrefix={`view-color-${i}`} fields={table.fields} filter={rule.filter} onChange={(filter) => setRule(i, { ...rule, filter })} />
-          </div>
-        ))}
-        <div><Button small variant="ghost" icon={faPlus} onClick={() => setConfig({ ...config, colors: [...rules, { color: "#E8F0FE", filter: { join: "and", items: [] } }] })}>Add a colour</Button></div>
-        {view.type === "gallery" && (
-          <Field label="Picture" htmlFor="view-cover">
-            <SearchSelect id="view-cover" className="input small" value={String(config.coverField ?? "")} onChange={(picked) => setConfig({ ...config, coverField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "None" }, ...table.fields.filter((f) => f.type === "attachment").map((f) => ({ value: String(f.id), label: f.name }))]} />
-          </Field>
-        )}
-        {table.isPeople && (
-          <label className="checkbox">
-            <input type="checkbox" checked={config.group === true} onChange={(e) => setConfig({ ...config, group: e.target.checked })} />
-            A group: the people in this view get the rules of this group, and may get a role of the ERP (Settings › Registry)
-          </label>
-        )}
-        {!table.fixed && (
-          <label className="checkbox">
-            <input type="checkbox" checked={config.shared === true} onChange={(e) => setConfig({ ...config, shared: e.target.checked })} />
-            Public: anybody with the address reads these records, with the fields shown only (the website)
-          </label>
-        )}
-        {config.shared && (
-          <>
-            <Field label="Address" htmlFor="view-slug"><input id="view-slug" className="input small" placeholder="members" value={slug} onChange={(e) => setSlug(e.target.value)} /></Field>
-            <label className="checkbox">
-              <input type="checkbox" checked={config.sharedDownload === true} onChange={(e) => setConfig({ ...config, sharedDownload: e.target.checked })} />
-              Who opens it may download the records (CSV)
-            </label>
-            <Field label={view.config.hasPassword && password === undefined ? "Password (it has one: type a new one to change it)" : "Password (optional)"} htmlFor="view-password">
-              <span className="inline-form">
-                <input id="view-password" className="input small" type="password" autoComplete="new-password" value={password ?? ""} onChange={(e) => setPassword(e.target.value)} />
-                {view.config.hasPassword && <Button small variant="ghost" onClick={() => setPassword(null)}>No password</Button>}
-              </span>
-              <span className="hint">Sent in the header X-View-Password, never in the address.</span>
+          )}
+        </div>
+      </Panel>
+
+      <Panel title="Colours" actions={<Button small variant="ghost" icon={faPlus} onClick={() => setConfig({ ...config, colors: [...rules, { color: "#E8F0FE", filter: { join: "and", items: [] } }] })}>Add a colour</Button>}>
+        <div className="stack tight">
+          <div className="form-grid">
+            <Field label="Colour of the records" htmlFor="view-color-by">
+              <SearchSelect id="view-color-by" className="input small" value={String(config.colorBy ?? "")} onChange={(picked) => setConfig({ ...config, colorBy: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "By rules only" }, ...choiceFields.map((f) => ({ value: String(f.id), label: `The colour of the choice in ${f.name}` }))]} />
             </Field>
-          </>
-        )}
-        {publicUrl && <span className="hint">Public address: <a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></span>}
-        {/* used less than the rest: last, by the button that saves them */}
-        <label className="checkbox">
-          <input type="checkbox" checked={config.locked === true} onChange={(e) => setConfig({ ...config, locked: e.target.checked })} />
-          Locked: nobody changes its filter, fields and columns until it is unlocked here
-        </label>
-        <label className="checkbox">
-          <input type="checkbox" checked={config.menu === true} onChange={(e) => setConfig({ ...config, menu: e.target.checked || undefined })} />
-          In the menu, by its name, as a page of its own
-        </label>
-        <div><Button small onClick={save}>Save the view</Button></div>
+            {view.type === "gallery" && (
+              <Field label="Picture" htmlFor="view-cover">
+                <SearchSelect id="view-cover" className="input small" value={String(config.coverField ?? "")} onChange={(picked) => setConfig({ ...config, coverField: picked ? Number(picked) : undefined })} choices={[{ value: "", label: "None" }, ...table.fields.filter((f) => f.type === "attachment").map((f) => ({ value: String(f.id), label: f.name }))]} />
+              </Field>
+            )}
+          </div>
+          {rules.map((rule, i) => (
+            <div key={i} className="rule stack tight">
+              <div className="inline-form">
+                <input type="color" aria-label="Colour" value={rule.color} onChange={(e) => setRule(i, { ...rule, color: e.target.value.toUpperCase() })} />
+                <span>for the records where</span>
+                <IconButton icon={faTrash} label="Remove the colour" danger onClick={() => setRule(i, null)} />
+              </div>
+              <FilterEditor idPrefix={`view-color-${i}`} fields={table.fields} filter={rule.filter} onChange={(filter) => setRule(i, { ...rule, filter })} />
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      {(table.isPeople || !table.fixed) && (
+        <Panel title="Sharing">
+          <div className="stack tight">
+            {table.isPeople && (
+              <label className="checkbox">
+                <input type="checkbox" checked={config.group === true} onChange={(e) => setConfig({ ...config, group: e.target.checked })} />
+                A group: the people in this view get the rules of this group, and may get a role of the ERP (Settings › Registry)
+              </label>
+            )}
+            {!table.fixed && (
+              <label className="checkbox">
+                <input type="checkbox" checked={config.shared === true} onChange={(e) => setConfig({ ...config, shared: e.target.checked })} />
+                Public: anybody with the address reads these records, with the fields shown only (the website)
+              </label>
+            )}
+            {config.shared && (
+              <>
+                <Field label="Address" htmlFor="view-slug"><input id="view-slug" className="input small" placeholder="members" value={slug} onChange={(e) => setSlug(e.target.value)} /></Field>
+                <label className="checkbox">
+                  <input type="checkbox" checked={config.sharedDownload === true} onChange={(e) => setConfig({ ...config, sharedDownload: e.target.checked })} />
+                  Who opens it may download the records (CSV)
+                </label>
+                <Field label={view.config.hasPassword && password === undefined ? "Password (it has one: type a new one to change it)" : "Password (optional)"} htmlFor="view-password">
+                  <span className="inline-form">
+                    <input id="view-password" className="input small" type="password" autoComplete="new-password" value={password ?? ""} onChange={(e) => setPassword(e.target.value)} />
+                    {view.config.hasPassword && <Button small variant="ghost" onClick={() => setPassword(null)}>No password</Button>}
+                  </span>
+                  <span className="hint">Sent in the header X-View-Password, never in the address.</span>
+                </Field>
+              </>
+            )}
+            {publicUrl && <span className="hint">Public address: <a href={publicUrl} target="_blank" rel="noreferrer">{publicUrl}</a></span>}
+          </div>
+        </Panel>
+      )}
+
+      {/* one save for every section, always in sight */}
+      <div className="inline-form view-save">
+        <Button small onClick={save}>Save the view</Button>
+        {saved.dirty && <span className="muted">Changes not saved yet</span>}
       </div>
-    </Panel>
+    </>
   );
 }
 
@@ -674,7 +720,7 @@ function AccessTab({ table }: { table: RegTable }) {
   };
   return (
     <Panel title="Who sees and changes this table" actions={<Button small icon={faPlus} onClick={() => setRules([...rules, { who: { kind: "everyone" }, level: "read" }])}>Add a rule</Button>} help={<>
-        The admins of the ERP always manage everything. The rules add up: the highest level wins; a field is seen if one rule shows it. Without rules, only the admins see the table.
+        The admins of the ERP always manage everything. The rules add up: the highest level wins; a field is seen if one rule shows it. A rule with "Only the records where" holds on those records alone: it reads and changes them, it never adds new ones (forms do). Without rules, only the admins see the table.
         {groups.length === 0 && " There are no groups yet: a group is a view of the people table marked as a group."}
       </>}>
       <DraftNote draft={saved} name="The access rules" />
@@ -685,6 +731,9 @@ function AccessTab({ table }: { table: RegTable }) {
             <Chips label="Level" value={r.level} onChange={(level) => update(i, { level })} options={LEVELS} />
             <IconButton icon={faTrash} label="Remove the rule" danger onClick={() => setRules(rules.filter((_, k) => k !== i))} />
           </div>
+          <Field label="Only the records where (empty: all of them)">
+            <FilterEditor idPrefix={`access-where-${i}`} fields={table.fields} filter={r.where} onChange={(where) => update(i, { where: where.items.length > 0 ? where : undefined })} />
+          </Field>
           <Field label="Fields they see"><FieldsChooser fields={table.fields} hidden={r.hidden ?? []} onChange={(hidden) => update(i, { hidden })} /></Field>
           {r.level !== "read" && (
             <Field label="Fields they may change">

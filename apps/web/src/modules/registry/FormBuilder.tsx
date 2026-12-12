@@ -96,7 +96,8 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
   const drag = useDragOrder(form.fields.map((q) => q.fieldId), (ids) => set({ fields: ids.map((id) => form.fields.find((q) => q.fieldId === id)!) }));
 
   const save = async () => {
-    const config = { form };
+    // a cascade without its field, or a check without its formula, is not kept
+    const config = { form: { ...form, fields: form.fields.map((q) => (q.choicesFrom && !q.choicesFrom.matchFieldId ? { ...q, choicesFrom: undefined } : q)), checks: form.checks?.filter((c) => c.formula.trim() !== "") } };
     const done = view ? await act(() => registry.updateView(view.id, { name, slug, config })) : await act(() => registry.createView(table.id, { name, type: "form", slug, config }));
     if (done) {
       saved.discard();
@@ -178,6 +179,9 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
             ) : (
               i > 0 && <div><Button small variant="ghost" onClick={() => question(i, { showIf: { join: "and", items: [] } })}>Show only if…</Button></div>
             )}
+            {field?.type === "link" && i > 0 && (
+              <Cascade table={table} linkTableId={field.options.tableId!} earlier={form.fields.slice(0, i).map((x) => x.fieldId)} value={q.choicesFrom} onChange={(choicesFrom) => question(i, { choicesFrom })} />
+            )}
           </div>
         );
       })}
@@ -217,6 +221,19 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
       })}
       {settable.length > 0 && <div><Button small variant="ghost" icon={faPlus} onClick={() => set({ set: [...(form.set ?? []), { fieldId: settable[0]!.id, value: "" }] })}>Add a value</Button></div>}
 
+      <div className="panel-title">
+        <h3>Checks of the answers together</h3>
+        <Info label="About the checks">A formula on the fields, as in a formula field: {"{End} >= {Start}"}, {"OR({Member} = FALSE(), {Number} != \"\")"}. When it gives false the answers are refused, with the message.</Info>
+      </div>
+      {(form.checks ?? []).map((c, i) => (
+        <div key={i} className="inline-form">
+          <input className="input small mono" aria-label="Formula" placeholder="{End} >= {Start}" value={c.formula} onChange={(e) => set({ checks: (form.checks ?? []).map((x, k) => (k === i ? { ...x, formula: e.target.value } : x)) })} />
+          <input className="input small" aria-label="Message" placeholder="What to say when it is false" value={c.message} onChange={(e) => set({ checks: (form.checks ?? []).map((x, k) => (k === i ? { ...x, message: e.target.value } : x)) })} />
+          <IconButton icon={faTrash} label="Remove the check" danger onClick={() => set({ checks: (form.checks ?? []).filter((_, k) => k !== i) })} />
+        </div>
+      ))}
+      <div><Button small variant="ghost" icon={faPlus} onClick={() => set({ checks: [...(form.checks ?? []), { formula: "", message: "" }] })}>Add a check</Button></div>
+
       <div className="form-grid">
         <Field label="Button" htmlFor="form-submit"><input id="form-submit" className="input small" placeholder="Submit" value={form.submitLabel ?? ""} onChange={(e) => set({ submitLabel: e.target.value || undefined })} /></Field>
         <Field label="Open from" htmlFor="form-opens"><input id="form-opens" className="input small" type="date" value={form.opensOn ?? ""} onChange={(e) => set({ opensOn: e.target.value || undefined })} /></Field>
@@ -233,6 +250,24 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
         <label className="checkbox"><input type="checkbox" checked={form.blankAfter ?? false} onChange={(e) => set({ blankAfter: e.target.checked || undefined })} /> After sending, a blank form in five seconds (a kiosk)</label>
       </div>
     </FormPanel>
+  );
+}
+
+/** The choices of a link question that depend on an earlier answer: the records whose field holds that answer (Area, then its Projects). */
+function Cascade({ table, linkTableId, earlier, value, onChange }: { table: RegTable; linkTableId: number; earlier: number[]; value: FormField["choicesFrom"]; onChange: (v: FormField["choicesFrom"]) => void }) {
+  const linked = useQuery({ queryKey: ["registry-table", linkTableId], queryFn: () => registry.table(linkTableId), enabled: value !== undefined });
+  if (!value) return <div><Button small variant="ghost" onClick={() => onChange({ fieldId: earlier[earlier.length - 1]!, matchFieldId: 0 })}>Choices depend on an answer…</Button></div>;
+  const parent = table.fields.find((f) => f.id === value.fieldId);
+  // a link answer is matched by a link to the same table; any other answer by a value
+  const matching = (linked.data?.fields ?? []).filter((f) => (parent?.type === "link" ? f.type === "link" && f.options.tableId === parent.options.tableId : !["link", "button", "attachment"].includes(f.type)));
+  return (
+    <div className="inline-form">
+      <span>Only the records of {linked.data?.name ?? "…"} whose</span>
+      <SearchSelect className="input small" label="Field of the linked table" value={String(value.matchFieldId || "")} onChange={(picked) => onChange({ ...value, matchFieldId: Number(picked) })} choices={[{ value: "", label: "Choose…" }, ...matching.map((f) => ({ value: String(f.id), label: f.name }))]} />
+      <span>holds the answer to</span>
+      <SearchSelect className="input small" label="Question" value={String(value.fieldId)} onChange={(picked) => onChange({ fieldId: Number(picked), matchFieldId: 0 })} choices={earlier.map((id) => ({ value: String(id), label: table.fields.find((f) => f.id === id)?.name ?? `#${id}` }))} />
+      <IconButton icon={faTrash} label="All the records again" onClick={() => onChange(undefined)} />
+    </div>
   );
 }
 

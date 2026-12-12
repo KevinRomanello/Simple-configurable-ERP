@@ -6,6 +6,7 @@ export * from "./csv";
 export * from "./filter";
 export * from "./form";
 export * from "./formula";
+export * from "./pattern";
 export * from "./query";
 export * from "./template";
 export * from "./types";

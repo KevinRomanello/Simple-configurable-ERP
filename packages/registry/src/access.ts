@@ -63,14 +63,24 @@ export function viewerFor(reg: Registry, user: { id: number; email: string; isAd
   return { userId: user.id, email: user.email.toLowerCase(), isAdmin: user.isAdmin, personId, groups: groupsOf(reg, personId), fixed: user.fixed };
 }
 
-function appliesEverywhere(rule: AccessRule, viewer: Viewer): boolean {
+/** A rule that holds record by record: on one's own records, or only on the records of its filter. */
+export const perRecord = (rule: AccessRule) => rule.who.kind === "self" || rule.where !== undefined;
+
+/** Whether the viewer is who a rule of everybody or of a group speaks of. */
+function isWho(rule: AccessRule, viewer: Viewer): boolean {
   if (rule.who.kind === "everyone") return viewer.userId !== null;
   if (rule.who.kind === "group") return viewer.groups.includes(rule.who.groupId);
   return false;
 }
 
+const appliesEverywhere = (rule: AccessRule, viewer: Viewer) => !perRecord(rule) && isWho(rule, viewer);
+
 function appliesTo(reg: Registry, table: Table, rule: AccessRule, viewer: Viewer, record: RecordRow): boolean {
-  if (rule.who.kind !== "self") return appliesEverywhere(rule, viewer);
+  if (rule.where) {
+    const env = { today: reg.snapshot.today, peopleTableId: reg.snapshot.settings.peopleTableId, me: { email: viewer.email, personId: viewer.personId } };
+    if (!matches(reg, record, rule.where, env)) return false;
+  }
+  if (rule.who.kind !== "self") return isWho(rule, viewer);
   if (viewer.personId === null) return false;
   if (rule.who.linkFieldId === undefined) return table.id === reg.snapshot.settings.peopleTableId && record.id === viewer.personId;
   const link = reg.field(rule.who.linkFieldId);
@@ -86,8 +96,8 @@ function combine(reg: Registry, table: Table, rules: AccessRule[], viewer: Viewe
   const visible = new Set<number>();
   const writable = new Set<number>();
   for (const rule of rules) {
-    // a rule on one's own records cannot manage the whole table
-    const ruleLevel: AccessLevel = rule.who.kind === "self" && rule.level === "manage" ? "edit" : rule.level;
+    // a rule on some records only cannot manage the whole table
+    const ruleLevel: AccessLevel = perRecord(rule) && rule.level === "manage" ? "edit" : rule.level;
     if (level === null || RANK[ruleLevel] > RANK[level]) level = ruleLevel;
     const hidden = new Set(rule.hidden ?? []);
     const readOnly = new Set(rule.readOnly ?? []);
@@ -124,5 +134,5 @@ export function recordPermission(reg: Registry, table: Table, record: RecordRow,
 /** Whether somebody can see at least some of the records of a table (to list it in the menu). */
 export function canSeeTable(reg: Registry, table: Table, viewer: Viewer): boolean {
   if (table.fixed) return viewer.fixed?.[table.id] !== undefined;
-  return viewer.isAdmin || table.access.some((r) => (r.who.kind === "self" ? viewer.personId !== null : appliesEverywhere(r, viewer)));
+  return viewer.isAdmin || table.access.some((r) => (r.who.kind === "self" ? viewer.personId !== null : isWho(r, viewer)));
 }

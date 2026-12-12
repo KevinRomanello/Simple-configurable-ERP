@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { today } from "./today";
 
@@ -29,3 +31,15 @@ describe("today", () => {
     }
   });
 });
+
+describe("the day of today in the code", () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.ts$/.test(e.name) ? [join(dir, e.name)] : []));
+
+  it("is never the UTC day (tests too): between midnight and one o'clock it is yesterday's", () => {
+    const utcDay = /new Date\(\)\.toISOString\(\)\.slice\(0, ?10\)|Date\.now\(\)[^;\n]*\.toISOString\(\)\.slice\(0, ?10\)/;
+    const offenders = [join(__dirname, ".."), join(__dirname, "../../test")].flatMap(files).filter((f) => utcDay.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});
+

@@ -115,20 +115,18 @@ export function SortEditor({ fields, sorts, onChange }: { fields: RegField[]; so
 
 /** The fields to show, ticked; with `onPin`, a pin beside each keeps its column still when the grid scrolls sideways. */
 export function FieldsChooser({ fields, hidden, onChange, pinned, onPin }: { fields: RegField[]; hidden: number[]; onChange: (hidden: number[]) => void; pinned?: number[]; onPin?: (pinned: number[]) => void }) {
-  // with many fields, a search and «all» or «none» of the ones found (People has more than sixty)
+  // a search, and «all» or «none» of the fields found: the same in views, access rules and forms
   const [q, setQ] = useState("");
   const found = q.trim() ? fields.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase())) : fields;
   const shown = fields.filter((f) => !hidden.includes(f.id)).length;
   return (
     <div className="stack tight">
-      {fields.length > 12 && (
-        <div className="inline-form">
-          <input className="input small" type="search" placeholder="Find a field" aria-label="Find a field" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button small variant="ghost" onClick={() => onChange(hidden.filter((id) => !found.some((f) => f.id === id)))}>Show all</Button>
-          <Button small variant="ghost" onClick={() => onChange([...new Set([...hidden, ...found.map((f) => f.id)])])}>Hide all</Button>
-          <span className="muted">{shown} of {fields.length} shown</span>
-        </div>
-      )}
+      <div className="inline-form">
+        <input className="input small" type="search" placeholder="Find a field" aria-label="Find a field" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Button small variant="ghost" onClick={() => onChange(hidden.filter((id) => !found.some((f) => f.id === id)))}>Select all</Button>
+        <Button small variant="ghost" onClick={() => onChange([...new Set([...hidden, ...found.map((f) => f.id)])])}>Select none</Button>
+        <span className="muted">{shown} of {fields.length} selected</span>
+      </div>
       <div className="checks">
         {found.map((f) => (
           <span key={f.id} className="field-check">

@@ -1,6 +1,52 @@
-# Prestazioni: come si misurano e a che punto siamo
+# Prestazioni: obiettivi, requisiti, misure e cosa manca
 
-**Stato: fatto il 26 novembre 2026** (passo G0 della fase G, [moduli-architettura.md](moduli-architettura.md)). La fase G sposta molto codice e fa passare dalle funzioni quello che oggi sono query dirette: questo documento è il modo di dire, con numeri, che **non è diventato più lento e non è cambiata nessuna risposta**.
+Questo è **il** documento delle prestazioni: in testa gli obiettivi, i requisiti con il loro stato e i risultati in breve; sotto (§1–§7) come si misura, i numeri completi e la storia delle misure. La sicurezza ha il suo: [sicurezza.md](sicurezza.md).
+
+**Stato:** il benchmark del server c'è dal 26 novembre 2026 (passo G0 della fase G, [moduli-architettura.md](moduli-architettura.md)), nato per dire con numeri che spostare il codice **non lo ha reso più lento e non ha cambiato nessuna risposta**. Aggiornato al 13 dicembre 2026.
+
+## Obiettivi
+
+- **Nessuna attesa che si senta** nel lavoro di tutti i giorni: aprire una pagina, salvare una casella, cercare, filtrare.
+- **Reggere la crescita**: la squadra di oggi, e cinque volte tanto (più stagioni, più movimenti, più persone in REGISTRY), senza riscrivere niente.
+- **Nessun numero diverso per andare più veloci**: ogni ottimizzazione deve dare le stesse risposte, al centesimo.
+- **Sapere invece di indovinare**: si corregge solo ciò che una misura mostra lento.
+
+## Requisiti e stato
+
+Tempi del **server** (mediana, sul computer di sviluppo, §1). «Reale»: i dati di una stagione della squadra; «stress»: cinque volte tanto (§2). Le soglie sono una proposta del 13 dicembre 2026, da cambiare se la squadra la pensa diversamente.
+
+| # | Requisito | Stato | Ultima misura |
+| --- | --- | --- | --- |
+| R1 | Ogni pagina del budget, della tesoreria e dell'inventario: **< 100 ms** alla taglia reale, **< 300 ms** allo stress | rispettato | massimo 36 ms reale (analisi dei fornitori), 231 ms stress (PENDING, componenti) (§3) |
+| R2 | Ogni salvataggio: **< 50 ms** alla taglia reale | rispettato | budget e tesoreria 1–4 ms (§3); REGISTRY 33 ms una casella, 25 ms un modulo pubblico inviato (§8). Allo stress REGISTRY sale a 143 e 108 ms: da tenere d'occhio |
+| R3 | Un cambio fatto per la velocità **non cambia nessuna risposta** | rispettato | ogni corsa confronta l'impronta delle risposte con la baseline (§2) |
+| R4 | Una modifica non rende una pagina più lenta del **10% e di 1 ms** insieme | regola | §5 |
+| R5 | REGISTRY, una tabella di persone come quella della squadra (circa 700 record, 70 campi, collegamenti, lookup, formule, regole per righe): elenco, filtro e ricerca **< 100 ms** reale, **< 500 ms** a cinque volte tanto | rispettato | reale 15–34 ms, stress 57–117 ms (§8) |
+| R6 | Un modulo pubblico: aprirlo e inviarlo **< 100 ms** alla taglia reale | rispettato | 9 e 25 ms (§8) |
+| R7 | Import di REGISTRY: 1.000 righe **< 5 s** | rispettato | il controllo di 700 righe 14 ms, di 3.500 righe 66 ms, dopo la correzione del §8 (prima 48 e 794 ms) |
+| R8 | Nel browser, nessun blocco **> 100 ms** salvando una casella o scrivendo nella ricerca | rispettato | registro di cassa 0–63 ms (§7); ricerca nella griglia di REGISTRY (642 righe, 67 colonne) 84 ms in modalità sviluppo (§8) |
+| R9 | JavaScript della prima pagina **< 250 KB** gzip | rispettato | 176 KB (§7) |
+
+## Risultati in breve
+
+- Il **server** del budget, della tesoreria e dell'inventario è dentro i requisiti con margine: alla taglia reale tutto sotto i 50 ms. Quasi tutto il tempo delle pagine del budget è la lettura e il calcolo dello snapshot della stagione (24 ms su 29), che cresce in modo lineare (§4).
+- Il **sito** era il collo di bottiglia e lo è stato corretto il 30 novembre 2026: righe che si ridisegnano solo se cambiano, pagine caricate quando si aprono (§7).
+- **REGISTRY** (misurato dal 13 dicembre 2026, §8) è dentro i requisiti. Il costo fisso è leggere e calcolare in memoria le tabelle che servono a ogni richiesta: 10 ms alla taglia reale, 46 ms allo stress, anche per un record solo. Cresce in modo lineare. L'import cresceva come righe × record ed è stato corretto.
+
+## Cosa c'è e cosa no
+
+| C'è | Non c'è (ancora) |
+| --- | --- |
+| benchmark del server su una stagione inventata a due taglie, con baseline e confronto delle risposte (§1–§3); REGISTRY con una tabella di persone, regole, un modulo pubblico e un import (§8) | |
+| la regola per le modifiche grandi (§5) | il benchmark in CI: si lancia a mano, perché i tempi dipendono dal computer |
+| le misure del sito nel registro di cassa (§7) e nella griglia di REGISTRY (§8, in modalità sviluppo) | il sito compilato per la produzione su REGISTRY; il telefono |
+| | più richieste insieme (pochi utenti: per ora non serve) |
+| | misure sul server vero (non c'è ancora) |
+
+## Cosa si fa adesso
+
+1. ~~Aggiungere REGISTRY al benchmark~~ e ~~la sua griglia nel browser~~: fatti il 13 dicembre 2026 (§8); corretto l'import.
+2. Da tenere d'occhio, senza correggere finché restano dentro i requisiti: il salvataggio di una casella di REGISTRY allo stress (143 ms, perché rilegge tutta la tabella), la ricerca allo stress (117 ms), i salti lunghi nella griglia (blocchi fino a 111 ms in modalità sviluppo; da rimisurare sul sito compilato).
 
 ## 1. Come si lancia
 
@@ -166,3 +212,42 @@ Il server non era il collo di bottiglia, il sito sì: CASH REGISTER con i suoi 8
 - Aprire la pagina resta come prima: disegna 815 righe. Se un anno ne avesse qualche migliaio, la mossa dopo è disegnare solo le righe in vista, ma Download e la ricerca del browser leggono la tabella intera.
 - Provato e **scartato**: icone disegnate a mano al posto di Font Awesome (−15% sul salvataggio in sviluppo; non vale cambiare 30 punti del sito).
 - Il pezzo più grande è la griglia (AG Grid, 322 KB gzip): arriva solo con le pagine del budget e le tabelle del registro delle anagrafiche.
+
+## 8. REGISTRY (13 dicembre 2026)
+
+**Cosa si misura.** `apps/api/test/perf/registry-dataset.ts` fa, dopo le pagine e i salvataggi di sempre (così le loro risposte non cambiano), una tabella di persone come quella della squadra: Areas (10), Projects (50, collegati alle aree), People con circa 70 campi (scelte, scelte multiple, due collegamenti, un lookup, una formula, un rollup, una data, un numero, 55 testi), 700 persone alla taglia reale e 3.500 allo stress, con i loro collegamenti. Le tabelle, i campi, le viste e le regole passano dall'API; i record sono scritti direttamente, con date fisse (così due corse danno le stesse risposte). Le regole di accesso sono di tutti i tipi: per gruppo con campi nascosti, solo sui record di un filtro, sul proprio record. C'è un modulo pubblico con una cascata e un controllo con formula.
+
+**I numeri** (mediana, ms, corsa del 13 dicembre 2026 salvata nella baseline e confermata da una seconda corsa: 90 risposte uguali)
+
+| Pagina | reale | stress |
+| --- | ---: | ---: |
+| le prime 100 persone | 17 | 64 |
+| 1.000 persone | 33 | 85 |
+| filtrate (`where`) | 17 | 65 |
+| cercate | 25 | 113 |
+| ordinate per una formula | 17 | 69 |
+| raggruppate | 17 | 65 |
+| una persona | 10 | 46 |
+| la tabella (campi e viste) | 10 | 46 |
+| le prime 100, lette da un membro con le regole | 15 | 57 |
+| un modulo pubblico | 9 | 43 |
+| salvare una casella | 33 | 142 |
+| inviare il modulo pubblico | 25 | 108 |
+| controllo dell'import di tutte le persone | 14 | 66 |
+
+**Cosa se ne ricava.**
+- Tutto è dentro i requisiti R5–R7. Le regole costano poco: un membro che legge con le regole (15 ms) non va più piano dell'admin (17 ms).
+- C'è un **costo fisso**: ogni richiesta legge le tabelle che servono e calcola in memoria (lo dice il disegno di REGISTRY, [anagrafiche-architettura.md](anagrafiche-architettura.md)). Una persona sola costa quanto la tabella intera: 10 ms reale, 46 ms stress. Cresce in modo lineare con le persone.
+- **Salvare una casella** costa di più (33 ms reale, 142 ms stress) perché rilegge la tabella prima e dopo la modifica. È il primo punto da guardare se le tabelle crescono molto.
+
+**Corretto: l'import.** Per ogni riga del file l'import cercava il record con la stessa chiave in tutti i record (e il record collegato per nome in tutta la tabella collegata): il lavoro cresceva come righe × record, 48 ms per 700 righe e 794 ms per 3.500. Ora l'indice delle chiavi e dei nomi si fa una volta (`importCsv` in `records.service.ts`): 14 e 66 ms, con gli stessi risultati (le prove dell'import passano).
+
+**Nel browser** (la tabella di persone vera di sviluppo, 642 righe e 67 campi, a 1440 px, **in modalità sviluppo**, che è 2–3 volte più lenta del sito compilato, §7):
+- aprire la tabella: due blocchi di 83 e 119 ms, la prima volta (compreso il caricamento della griglia);
+- scrivere nella ricerca: un blocco di 84 ms;
+- saltare di 900 pixel alla volta in verticale e di 500 in orizzontale: blocchi da 63 a 111 ms. È più duro di uno scorrimento vero (ogni salto disegna righe tutte nuove). La griglia disegna solo le colonne in vista (12 su 67).
+
+Non misurati: il sito compilato per la produzione su REGISTRY, il telefono, il salvataggio di una casella nel browser (avrebbe cambiato i dati veri).
+
+**Da sapere sulla baseline.** La corsa reale crea l'utente «membro» delle prove di REGISTRY, che resta nell'elenco degli utenti della corsa stress (`core: users` allo stress lo comprende). La baseline è registrata così: si confronta solo lanciando le due taglie in fila.
+

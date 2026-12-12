@@ -1,4 +1,4 @@
-import { atLeast, canSeeTable, isFilter, recordPermission, tablePermission, viewerFor, type AccessLevel, type Condition, type Field, type Filter, type Permission, type RecordRow, type Registry, type Table, type Viewer } from "@erp/registry";
+import { atLeast, canSeeTable, isFilter, perRecord, recordPermission, tablePermission, viewerFor, type AccessLevel, type Condition, type Field, type Filter, type Permission, type RecordRow, type Registry, type Table, type Viewer } from "@erp/registry";
 import { eq, sql } from "drizzle-orm";
 import { forbidden, invalid, notFound } from "../../core/errors";
 import { db } from "../../db/client";
@@ -67,7 +67,7 @@ export function visibleRecords(reg: Registry, table: Table, viewer: Viewer): Rec
 export function visibleFields(reg: Registry, table: Table, viewer: Viewer): Field[] {
   const whole = tablePermission(reg, table, viewer).visible;
   const extra = new Set<number>();
-  if (table.access.some((r) => r.who.kind === "self")) {
+  if (table.access.some(perRecord)) {
     for (const r of visibleRecords(reg, table, viewer)) for (const id of recordPermission(reg, table, r, viewer).visible) extra.add(id);
   }
   return reg.fieldsOf(table.id).filter((f) => whole.has(f.id) || extra.has(f.id));

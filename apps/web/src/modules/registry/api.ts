@@ -153,8 +153,10 @@ export interface FormQuestion {
   required: boolean;
   showIf?: Filter;
   validate?: FormConfig["fields"][number]["validate"];
+  /** A cascade: the choices that match the answer to another question (each choice says what it is matched by, `keys`). */
+  choicesFrom?: FormConfig["fields"][number]["choicesFrom"];
   options: FieldOptions;
-  choices?: LinkedRef[];
+  choices?: (LinkedRef & { keys?: string[] })[];
 }
 
 export interface PublicForm {

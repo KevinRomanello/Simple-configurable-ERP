@@ -1,5 +1,5 @@
 import {
-  AGGREGATE_FNS, atLeast, fromText, groupLevels, isComputed, isStored, matches, normalizeValue, openRegistry, parseCsv, parseWhere, recordColor, recordPermission, runQuery, tablePermission,
+  AGGREGATE_FNS, atLeast, fromText, groupLevels, isComputed, isStored, matches, normalizeValue, openRegistry, parseCsv, parseWhere, perRecord, recordColor, recordPermission, runQuery, tablePermission,
   textOf, toCsv, WhereError, type AggregateFn, type Field, type Filter, type RecordRow, type Registry, type Sort, type Table, type View, type Viewer,
 } from "@erp/registry";
 import { and, desc, eq, or, sql } from "drizzle-orm";
@@ -197,7 +197,7 @@ export async function listNames(tableRef: string | number, viewRef?: string) {
 
 export function needReadable(reg: Registry, table: Table, viewer: Viewer) {
   if (visibleRecords(reg, table, viewer).length === 0 && !atLeast(tablePermission(reg, table, viewer).level, "read")) {
-    if (!table.access.some((r) => r.who.kind === "self") && !viewer.isAdmin) throw forbidden("You cannot see this table");
+    if (!table.access.some(perRecord) && !viewer.isAdmin) throw forbidden("You cannot see this table");
   }
 }
 
@@ -534,8 +534,32 @@ export async function importCsv(tableRef: string | number, input: z.infer<typeof
   const keys = keyNames.map((name) => fieldOf(reg, table, name));
   if (input.mode === "upsert" && (keys.length === 0 || keys.some((k) => !columns.includes(k)))) throw invalid("Upsert needs key columns that are in the file");
   // the same value, whatever the case and the spaces around it
-  const same = (a: unknown, b: unknown) => textOf(a).trim().toLowerCase() === textOf(b).trim().toLowerCase();
+  const norm = (v: unknown) => textOf(v).trim().toLowerCase();
+  const same = (a: unknown, b: unknown) => norm(a) === norm(b);
   const records = reg.recordsOf(table.id);
+  // the records by the value of each key, made once: looking each row up in every record grew as rows × records
+  const byKey = new Map(keys.map((key) => {
+    const index = new Map<string, (typeof records)[number]>();
+    for (const r of records) {
+      const k = norm(reg.value(r, key));
+      if (!index.has(k)) index.set(k, r); // the first one, as a search in order finds
+    }
+    return [key.id, index] as const;
+  }));
+  // the records a link may name, by name and by id, made once per linked table
+  const linkTargets = new Map<number, Map<string, number>>();
+  const targetsOf = (tableId: number) => {
+    let index = linkTargets.get(tableId);
+    if (!index) {
+      index = new Map();
+      for (const t of reg.recordsOf(tableId)) {
+        const name = reg.display(t.id).toLowerCase();
+        if (!index.has(name)) index.set(name, t.id);
+      }
+      linkTargets.set(tableId, index);
+    }
+    return index;
+  };
 
   const errors: { row: number; message: string }[] = [];
   const changes: RecordChange[] = [];
@@ -548,11 +572,13 @@ export async function importCsv(tableRef: string | number, input: z.infer<typeof
       if (!field) return;
       let raw = fromText(field.type, cells[i] ?? "");
       if (field.type === "link" && Array.isArray(raw)) {
-        const targets = reg.recordsOf(field.options.tableId ?? 0);
+        const tableId = field.options.tableId ?? 0;
+        const targets = targetsOf(tableId);
         raw = raw.map((name) => {
-          const found = targets.find((t) => reg.display(t.id).toLowerCase() === String(name).toLowerCase() || String(t.id) === String(name));
+          // by name first, as before; else by id
+          const found = targets.get(String(name).toLowerCase()) ?? (reg.record(Number(name))?.tableId === tableId ? Number(name) : undefined);
           if (!found) errors.push({ row, message: `${field.name}: no record called "${String(name)}"` });
-          return found?.id ?? 0;
+          return found ?? 0;
         }).filter((id) => id !== 0);
       }
       if (field.type === "user" && Array.isArray(raw)) {
@@ -571,7 +597,7 @@ export async function importCsv(tableRef: string | number, input: z.infer<typeof
     let existing: (typeof records)[number] | undefined;
     for (const key of keys) {
       if (textOf(values.get(key.id)).trim() === "") continue;
-      existing = records.find((r) => same(reg.value(r, key), values.get(key.id)));
+      existing = byKey.get(key.id)!.get(norm(values.get(key.id)));
       if (existing) break;
     }
     if (existing) {

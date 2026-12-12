@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
-  formClosedReason, matches, normalizeValue, openRegistry, planSubmission, runQuery, textOf, toCsv,
+  choiceKeys, formClosedReason, matches, normalizeValue, offeredRecords, openRegistry, planSubmission, runQuery, textOf, toCsv,
   type Field, type FormConfig, type RecordRow, type Registry, type Table, type View, type Viewer,
 } from "@erp/registry";
 import { eq, sql } from "drizzle-orm";
@@ -62,7 +62,8 @@ export async function createPersonalLink(viewId: number, recordId: number, days:
   const record = reg.record(recordId);
   if (!record || record.tableId !== table.id) throw notFound("Record");
   needRecord(reg, table, record, viewerOf(reg), "edit");
-  const expires = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  // counted from the team's day, the one the link is checked against (not the UTC day, a day behind after midnight)
+  const expires = new Date(Date.parse(`${reg.snapshot.today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
   const text = `${viewId}.${recordId}.${expires}`;
   const token = `${text}.${sign(await linkSecret(), text)}`;
   return { path: `/forms/${view.slug}?t=${token}`, token, expires };
@@ -115,14 +116,18 @@ async function questions(reg: Registry, form: FormConfig, viewer: Viewer) {
   return form.fields.flatMap((q) => {
     const field = reg.field(q.fieldId);
     if (!field) return [];
+    // a link offers the records of its limiting view; in a cascade each carries what it is matched by, for the page to filter as the answers change
+    const match = q.choicesFrom ? reg.field(q.choicesFrom.matchFieldId) : undefined;
     const choices =
       field.type === "link"
-        ? reg.recordsOf(field.options.tableId ?? 0).map((r) => ({ id: r.id, name: reg.display(r.id) })).sort((a, b) => a.name.localeCompare(b.name, "it"))
+        ? offeredRecords(reg, { fieldId: q.fieldId }, field, null, filterEnv(reg, viewer))
+            .map((r) => ({ id: r.id, name: reg.display(r.id), ...(match ? { keys: choiceKeys(reg, r, match) } : {}) }))
+            .sort((a, b) => a.name.localeCompare(b.name, "it"))
         : field.type === "user"
           ? users
           : undefined;
     const { default: _default, ...options } = field.options;
-    return [{ fieldId: field.id, name: field.name, type: field.type, label: q.label ?? field.name, help: q.help ?? field.description, required: q.required ?? field.required, showIf: q.showIf, validate: q.validate, options, choices }];
+    return [{ fieldId: field.id, name: field.name, type: field.type, label: q.label ?? field.name, help: q.help ?? field.description, required: q.required ?? field.required, showIf: q.showIf, validate: q.validate, choicesFrom: q.choicesFrom, options, choices }];
   });
 }
 

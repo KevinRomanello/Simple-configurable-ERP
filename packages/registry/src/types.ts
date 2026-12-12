@@ -116,6 +116,8 @@ export interface AccessRule {
   level: AccessLevel;
   hidden?: number[];
   readOnly?: number[];
+  /** Only the records that match (as the filter of a view): the rule then holds record by record, like `self`. */
+  where?: Filter;
 }
 
 export interface Table {
@@ -230,6 +232,15 @@ export interface FormField {
   /** Shown (and kept) only when the answers so far match. */
   showIf?: Filter;
   validate?: FormValidation;
+  /** A link question that offers only the records whose `matchFieldId` (a field of the linked table) holds the answer to question `fieldId` (Area, then its Projects). */
+  choicesFrom?: { fieldId: number; matchFieldId: number };
+}
+
+/** A check of the answers together: a formula on the fields of the table; the answers are refused, with `message`, when it gives false. */
+export interface FormCheck {
+  /** Saved with ids (`{#12}`), shown with names. */
+  formula: string;
+  message: string;
 }
 
 /** A value the form writes by itself on submit: fixed, or "today", "now", "@me"; only when `when` matches, if given. */
@@ -249,6 +260,7 @@ export interface FormConfig {
   description?: string;
   fields: FormField[];
   set?: FormSet[];
+  checks?: FormCheck[];
   submitLabel?: string;
   successMessage?: string;
   redirectUrl?: string;

@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import {
   atLeast, canBeName, canSeeTable, dropFields, fieldProblem, filterFields, formulaRefs, fromText, groupLevels, groupViews, isComputed, isStored, matches, normalizeValue,
-  openRegistry, parseFormula, recordPermission, showExpression, storeExpression, tablePermission, textOf, FormulaError,
+  openRegistry, parseFormula, recordPermission, showExpression, slowPattern, storeExpression, tablePermission, textOf, FormulaError,
   type AccessRule, type Field, type FieldOptions, type FieldType, type Filter, type Registry, type Table, type View, type ViewConfig,
 } from "@erp/registry";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -75,7 +75,7 @@ export async function getTable(tableRef: string | number) {
     writable: fields.filter((f) => permission.writable.has(f.id)).map((f) => f.id),
     fields: fields.map((f) => fieldOut(reg, f)),
     // a form for a group is listed for who manages the table only; the others reach it from the menu of forms
-    views: reg.viewsOf(table.id).filter((v) => v.type !== "form" || manages).map((v) => viewOut(v)),
+    views: reg.viewsOf(table.id).filter((v) => v.type !== "form" || manages).map((v) => viewOut(v, reg.fieldsOf(table.id))),
     access: manages ? table.access : undefined,
     /** A table of the site, and the page its records are changed in. */
     fixed: table.fixed !== undefined,
@@ -84,8 +84,10 @@ export async function getTable(tableRef: string | number) {
 }
 
 /** A view as the site and the API describe it: the hash of the password of a shared view stays here. */
-export function viewOut(v: View) {
+export function viewOut(v: View, fields: { id: number; name: string }[] = []) {
   const { sharedPassword, ...config } = v.config;
+  // the checks of a form are read with the names of the fields
+  if (config.form?.checks) config.form = { ...config.form, checks: config.form.checks.map((c) => ({ ...c, formula: showExpression(c.formula, fields) })) };
   return { id: v.id, name: v.name, type: v.type, position: v.position, slug: v.slug, config: { ...config, hasPassword: sharedPassword !== undefined } };
 }
 
@@ -143,6 +145,8 @@ function accessFrom(reg: Registry, table: Table, rules: z.infer<typeof updateTab
     const readOnly = ids(rule.readOnly);
     if (hidden?.length) out.hidden = hidden;
     if (readOnly?.length) out.readOnly = readOnly;
+    const where = rule.where ? filterFrom(reg, table, rule.where, null) : undefined;
+    if (where && where.items.length > 0) out.where = where;
     return out;
   });
 }
@@ -324,6 +328,15 @@ export async function updateField(fieldId: number, patch: z.infer<typeof updateF
   return { ...fieldOut(after, after.field(fieldId)!), lostValues: lost };
 }
 
+/** The fields a check of a form reads. */
+function checkRefs(formula: string): number[] {
+  try {
+    return formulaRefs(parseFormula(formula)).map((r) => Number(r.slice(1)));
+  } catch {
+    return [];
+  }
+}
+
 /** What still uses a field (so it cannot go), or null. */
 function usedBy(reg: Registry, field: Field, pair: number[]): string | null {
   const name = (f: Field) => `${reg.table(f.tableId)?.name ?? "?"} › ${f.name}`;
@@ -342,6 +355,12 @@ function usedBy(reg: Registry, field: Field, pair: number[]): string | null {
   for (const t of reg.snapshot.tables) {
     if (t.primaryFieldId !== null && pair.includes(t.primaryFieldId)) return `the name of the records of ${t.name}`;
     if (t.access.some((r) => r.who.kind === "self" && r.who.linkFieldId !== undefined && pair.includes(r.who.linkFieldId))) return `the rules of ${t.name}`;
+    if (t.access.some((r) => filterFields(r.where).some((id) => pair.includes(id)))) return `the rules of ${t.name}`;
+  }
+  for (const v of reg.snapshot.views) {
+    const form = v.config.form;
+    if (form?.fields.some((q) => q.choicesFrom && pair.includes(q.choicesFrom.matchFieldId))) return `the form ${v.name}`;
+    if (form?.checks?.some((c) => checkRefs(c.formula).some((id) => pair.includes(id)))) return `the checks of the form ${v.name}`;
   }
   if (reg.snapshot.settings.emailFieldId !== null && pair.includes(reg.snapshot.settings.emailFieldId)) return "the settings of the registry (the email of the people)";
   return null;
@@ -369,7 +388,10 @@ function configWithout(config: ViewConfig, gone: number[]): ViewConfig {
   if (config.form) {
     out.form = {
       ...config.form,
-      fields: config.form.fields.filter((q) => !gone.includes(q.fieldId)).map((q) => (q.showIf ? { ...q, showIf: dropFields(q.showIf, gone) } : q)),
+      fields: config.form.fields
+        .filter((q) => !gone.includes(q.fieldId))
+        .map((q) => (q.showIf ? { ...q, showIf: dropFields(q.showIf, gone) } : q))
+        .map((q) => (q.choicesFrom && gone.includes(q.choicesFrom.fieldId) ? { ...q, choicesFrom: undefined } : q)),
       set: config.form.set?.filter((s) => !gone.includes(s.fieldId)).map((s) => (s.when ? { ...s, when: dropFields(s.when, gone) } : s)),
     };
   }
@@ -509,18 +531,43 @@ function configFrom(reg: Registry, table: Table, type: View["type"], input: Conf
         } catch {
           throw invalid(`${field.name}: the pattern of the answers is not a valid regular expression`);
         }
+        const slow = slowPattern(q.validate.pattern);
+        if (slow) throw invalid(`${field.name}: ${slow}`);
       }
     }
     config.form = {
       ...f,
-      fields: f.fields.map((q) => ({ ...q, fieldId: id(q.fieldId), showIf: filter(q.showIf) })),
+      fields: f.fields.map((q) => ({ ...q, fieldId: id(q.fieldId), showIf: filter(q.showIf), choicesFrom: q.choicesFrom && cascadeOf(reg, table, fieldIds, id(q.fieldId), q.choicesFrom) })),
       set: f.set?.map((s) => ({ ...s, fieldId: id(s.fieldId), when: filter(s.when) })),
+      checks: f.checks?.length ? f.checks.map((c) => ({ message: c.message, formula: checkFormula(reg, table, c.formula) })) : undefined,
     } as ViewConfig["form"];
   }
   // a filter of a view may only use fields of its table
   for (const fid of filterFields(config.filter)) if (reg.field(fid)?.tableId !== table.id) throw invalid("The filter uses a field of another table");
   checkKind(reg, type, config);
   return config;
+}
+
+/** A cascade of a link question: it depends on another question, and a field of the linked table holds that answer. */
+function cascadeOf(reg: Registry, table: Table, asked: number[], questionId: number, input: { fieldId: string | number; matchFieldId: string | number }) {
+  const question = reg.field(questionId)!;
+  if (question.type !== "link") throw invalid(`${question.name}: only a link question has choices that depend on another answer`);
+  const parent = fieldOf(reg, table, input.fieldId);
+  if (parent.id === question.id || !asked.includes(parent.id)) throw invalid(`${question.name}: its choices depend on another question of this form`);
+  const match = fieldOf(reg, reg.table(question.options.tableId ?? 0)!, input.matchFieldId);
+  if ((parent.type === "link") !== (match.type === "link") || (parent.type === "link" && match.options.tableId !== parent.options.tableId)) {
+    throw invalid(`${question.name}: ${match.name} does not hold the answers to ${parent.name}`);
+  }
+  return { fieldId: parent.id, matchFieldId: match.id };
+}
+
+/** A check of a form, saved with the ids of the fields. */
+function checkFormula(reg: Registry, table: Table, formula: string): string {
+  try {
+    return storeExpression(formula, reg.fieldsOf(table.id));
+  } catch (error) {
+    throw invalid(error instanceof FormulaError ? `Check: ${error.message}` : "A check cannot be read");
+  }
 }
 
 /** What a kind of view cannot do without: the date of a calendar or a timeline, the choice of a kanban. */
@@ -543,7 +590,7 @@ export async function createView(tableRef: string | number, input: z.infer<typeo
     return row!.id;
   });
   const [row] = await db.select().from(regView).where(eq(regView.id, id));
-  return viewOut({ ...row!, type: row!.type as View["type"], config: row!.config as ViewConfig });
+  return viewOut({ ...row!, type: row!.type as View["type"], config: row!.config as ViewConfig }, reg.fieldsOf(table.id));
 }
 
 /** PATCH /registry/views/:id */
@@ -563,7 +610,7 @@ export async function updateView(viewId: number, patch: z.infer<typeof updateVie
     w.touched.add(table.id);
   });
   const [row] = await db.select().from(regView).where(eq(regView.id, viewId));
-  return viewOut({ ...row!, type: row!.type as View["type"], config: row!.config as ViewConfig });
+  return viewOut({ ...row!, type: row!.type as View["type"], config: row!.config as ViewConfig }, reg.fieldsOf(table.id));
 }
 
 async function refuseIfGroupUsed(reg: Registry, viewId: number) {

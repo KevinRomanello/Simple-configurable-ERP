@@ -44,7 +44,7 @@ Le stime sono mie e non misurate: **S** ≈ 1 ora, **M** ≈ 2 ore, **L** ≈ 3�
 | A2 | **Ruoli per area** (`admin`, `pm` per area, `viewer`) | M | **fatto**, applicati nel server e provati |
 | A3 | **Storico delle modifiche** (`audit_log`, trigger del database) | M | **fatto**: lo vedono admin e pm |
 | A4 | **Configurazione di produzione**: immagine a più stadi, `docker-compose.prod.yml`, server web con HTTPS, migrazioni automatiche, segreti da file | M | **fatto** il 27 ottobre 2026 e provato in locale ([rilascio.md](rilascio.md)); resta da provare su un server con un dominio vero |
-| A5 | **Backup e ripristino** provato, con istruzioni scritte | M | vedi §5.6 |
+| A5 | **Backup e ripristino** provato, con istruzioni scritte | M | **script e procedura fatti** il 13 dicembre 2026 ([backup.md](backup.md)); restano l'attivazione sul server e il primo ripristino completo |
 | A6 | **Integrazione continua** (GitHub Actions): tipi, test, compilazione dell'immagine a ogni modifica | S | **fatto**: `.github/workflows/ci.yml`, vedi [ci.md](ci.md) (da vedere girare al primo push) |
 | A7 | **Anagrafiche dietro il proxy di IT** ([anagrafiche.md](anagrafiche.md), §8.3 e §12) | S | **la nostra parte è fatta** (22 novembre 2026); a IT resta una regola per indirizzo, che si mette in qualsiasi proxy (in OAuth2-Proxy è `--skip-auth-route`): lasciar passare **senza il login** questi indirizzi.<br>• `/forms/` — la pagina dei moduli (i candidati non hanno un account);<br>• `/assets/` — i file del sito che quella pagina carica (senza, la pagina resta bianca);<br>• `/api/registry/public/` — i moduli pubblici e le viste pubbliche: qui l'API non riconosce nessuno e Caddy toglie l'intestazione della mail;<br>• `/ext/` — l'ingresso dei servizi con un token (n8n, il bot, eagle-api): `https://<erp>/ext/registry/…` arriva all'API come `/api/registry/…`, senza l'intestazione della mail, quindi passa solo con `Authorization: Bearer erp_…`.<br><br>Per la **vista mappa** il server dell'ERP deve poter uscire in HTTPS verso `tile.openstreetmap.org`, perché i pezzi della mappa li scarica lui; senza, la mappa mostra i punti senza lo sfondo.<br><br>Tutto il resto (il sito, `/api/`) resta dietro il login, e tutte queste richieste continuano ad arrivare da un indirizzo di `PROXY_IPS`. Provato con un Caddy vero e un'API finta: su `/ext/` e sui pubblici la mail tolta, il token arriva. Le immagini di produzione includono già `packages/registry` |
 
@@ -173,12 +173,16 @@ Per ogni rilascio:
 
 ### 5.6 Backup e ripristino
 
+**Dal 13 dicembre 2026 ci sono gli script e la procedura: [backup.md](backup.md)** (copia notturna cifrata e ricontrollata, copia fuori dal server, avviso, prova di ripristino, ripristino completo). Qui sotto il ragionamento di partenza.
+
 - **Cosa**: una copia completa del database (`pg_dump`) ogni notte, compressa e **cifrata**, copiata **fuori dal server** (altro servizio di storage, per esempio uno storage compatibile S3 o un altro computer). Una copia sullo stesso server non è un backup.
 - **Quanto si tiene**: 30 copie giornaliere e 12 mensili.
 - **La prova**: una volta al mese si ripristina l'ultima copia in un database temporaneo e si controlla che le pagine mostrino i numeri attesi. **Un backup mai provato non è un backup.**
 - Il ripristino è documentato in un runbook (da scrivere con la messa online).
 
 ### 5.7 Sicurezza: la lista
+
+**Dal 13 dicembre 2026 la sicurezza ha il suo documento, [sicurezza.md](sicurezza.md)**: obiettivi, requisiti con il loro stato, prove e cosa manca. Qui sotto resta la lista storica del 20 ottobre 2026.
 
 - [x] Login con Google ristretto al dominio del team; cookie `HttpOnly`, `Secure` (con https), `SameSite=Lax`; JWT di 24 ore (da provare con le credenziali vere). **Oppure**, dietro il proxy di IT: header `X-Email` accettato solo da `PROXY_IPS`, api e db senza porte pubbliche, controllo dell'`Origin` sulle scritture ([accesso-e-storico.md](accesso-e-storico.md), §12).
 - [x] Ruoli applicati **nel server** (`canWrite`), mai solo nascondendo bottoni nell'interfaccia; provati con test.

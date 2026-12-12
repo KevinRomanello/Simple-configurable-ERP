@@ -297,6 +297,20 @@ describe("permissions", () => {
     // only the admins make tables
     expect((await luca.post("/api/registry/tables", { name: "Mine" })).status).toBe(403);
   });
+
+  it("a rule only on some records: the group sees and edits the records of its filter, nothing else", async () => {
+    const t = await teamSchema();
+    const { members } = await peopleSettings(t);
+    const saved = ok(await api.patch("/api/registry/tables/People", { access: [{ who: { kind: "group", groupId: members.id }, level: "edit", where: { join: "and", items: [{ field: "State", op: "eq", value: "Active Member" }] } }] }));
+    const state = t.people.fields.find((f: any) => f.name === "State");
+    expect(saved.access[0].where.items[0].field).toBe(state.id);
+    const luca = api.as({ email: "luca@team.test", role: "viewer" });
+    expect(ok(await luca.get("/api/registry/tables/People/records")).records.map((r: any) => r.id)).toEqual([t.anna.id]);
+    ok(await luca.patch(`/api/registry/tables/People/records/${t.anna.id}`, { fields: { Surname: "Bianchini" } }));
+    expect((await luca.get(`/api/registry/tables/People/records/${t.sara.id}`)).status).toBe(404);
+    // a rule on some records adds none: new records come from the forms
+    expect((await luca.post("/api/registry/tables/People/records", { fields: { Name: "New" } })).status).toBe(403);
+  });
 });
 
 describe("forms", () => {
@@ -325,6 +339,33 @@ describe("forms", () => {
     const [entry] = await db.select().from(auditLog).where(and(eq(auditLog.tableName, "reg_record"), eq(auditLog.rowId, created.id)));
     expect(entry?.actorId).toBeNull();
     expect(form.slug).toBe("apply");
+  });
+
+  it("a cascade offers the projects of the area chosen; a check of the answers together refuses with its message", async () => {
+    const t = await teamSchema();
+    ok(await api.post("/api/registry/tables", { name: "Projects" }), 201);
+    ok(await api.post("/api/registry/tables/Projects/fields", { name: "Area", type: "link", options: { tableId: "Areas", multiple: false }, inverseName: "Projects" }), 201);
+    const [car, board] = ok(await api.post("/api/registry/tables/Projects/records", [{ fields: { Name: "Car", Area: [t.sw.id] } }, { fields: { Name: "Board", Area: [t.hw.id] } }]), 201);
+    ok(await api.post("/api/registry/tables/People/fields", { name: "Project", type: "link", options: { tableId: "Projects", multiple: false } }), 201);
+    const fields = [{ fieldId: "Name" }, { fieldId: "Area" }, { fieldId: "Project", choicesFrom: { fieldId: "Area", matchFieldId: "Area" } }];
+    const bad = await api.post("/api/registry/tables/People/views", { name: "Wrong", type: "form", slug: "wrong", config: { form: { access: { kind: "public" }, mode: "create", fields: [{ fieldId: "Name", choicesFrom: { fieldId: "Area", matchFieldId: "Area" } }, { fieldId: "Area" }] } } });
+    expect(bad.body.error).toContain("only a link question");
+    // a pattern that could block the server (ReDoS) is refused when the form is saved
+    const slow = await api.post("/api/registry/tables/People/views", { name: "Slow", type: "form", slug: "slow", config: { form: { access: { kind: "public" }, mode: "create", fields: [{ fieldId: "Name", validate: { pattern: "^([a-z]+)*$" } }] } } });
+    expect(slow.body.error).toContain("A repetition inside a repetition");
+    const view = ok(await api.post("/api/registry/tables/People/views", { name: "Join", type: "form", slug: "join", config: { form: { access: { kind: "public" }, mode: "create", fields, checks: [{ formula: "LEN({Name}) > 2", message: "Write the whole name" }] } } }), 201);
+    expect(view.config.form.checks[0].formula).toBe("LEN({Name}) > 2");
+    const nobody = api.anonymous();
+    const page = ok(await nobody.get("/api/registry/public/forms/join"));
+    expect(page.questions[2].choices).toEqual([{ id: board.id, name: "Board", keys: [String(t.hw.id)] }, { id: car.id, name: "Car", keys: [String(t.sw.id)] }]);
+    const wrong = await nobody.post("/api/registry/public/forms/join", { answers: { Name: "Giulia", Area: [t.sw.id], Project: [board.id] } });
+    expect(wrong.body.details[0].message).toContain("is not a choice for the answer to Area");
+    const short = await nobody.post("/api/registry/public/forms/join", { answers: { Name: "Gi", Area: [t.sw.id], Project: [car.id] } });
+    expect(short.body.details[0].message).toBe("Write the whole name");
+    ok(await nobody.post("/api/registry/public/forms/join", { answers: { Name: "Giulia", Area: [t.sw.id], Project: [car.id] } }));
+    // what a cascade or a check reads cannot be deleted
+    const projectArea = ok(await api.get("/api/registry/tables/Projects")).fields.find((f: any) => f.name === "Area");
+    expect((await api.del(`/api/registry/fields/${projectArea.id}`)).body.error).toContain("Join");
   });
 
   it("members update their own record; a personal link opens one record; a group picks from a view", async () => {

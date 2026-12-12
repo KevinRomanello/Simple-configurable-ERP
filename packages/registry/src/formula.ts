@@ -8,6 +8,7 @@
 import { addTime, dayText, formatTime, holidaysOf, parseTime, startOf, timeDiff, timeOf, unitOf, weekday, weekdayIndex, weekNumber, workday, workdayDiff } from "./datetime";
 import { md5, sha256, sha512 } from "./hash";
 import { roundTo } from "./values";
+import { slowPattern } from "./pattern";
 
 export type FormulaValue = string | number | boolean | null | FormulaValue[];
 
@@ -324,6 +325,9 @@ function numbers(args: FormulaValue[]): number[] {
 /** A pattern of the person who wrote the formula; a long one is refused, a broken one gives an empty value. */
 function pattern(source: string, flags = ""): RegExp {
   if (source.length > 500) throw new FormulaError("The pattern is too long");
+  // the pattern may come from a value (even one typed in a public form): one that could block the server is not run
+  const slow = slowPattern(source);
+  if (slow) throw new FormulaError(slow);
   try {
     return new RegExp(source, flags);
   } catch {

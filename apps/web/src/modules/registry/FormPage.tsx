@@ -119,6 +119,27 @@ function shown(q: FormQuestion, answers: Record<string, unknown>, questions: For
   return check(q.showIf);
 }
 
+/** The choices of a link question: in a cascade, only the ones that hold the answer it depends on (as the server checks it). */
+function choicesOf(q: FormQuestion, answers: Record<string, unknown>, questions: FormQuestion[]): FormQuestion["choices"] {
+  if (!q.choicesFrom || !q.choices) return q.choices;
+  const parent = questions.find((x) => x.fieldId === q.choicesFrom!.fieldId);
+  const v = answers[String(q.choicesFrom.fieldId)];
+  const keys = (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]).map((x) => (parent?.type === "link" ? String(x) : String(x).trim().toLowerCase()));
+  return q.choices.filter((c) => c.keys?.some((k) => keys.includes(k)));
+}
+
+/** The answers with one changed, and the cascades below it kept to the choices still offered (in order: a chain follows). */
+function withAnswer(answers: Record<string, unknown>, fieldId: number, value: unknown, questions: FormQuestion[]): Record<string, unknown> {
+  let next = { ...answers, [String(fieldId)]: value };
+  for (const q of questions) {
+    if (!q.choicesFrom || q.type !== "link") continue;
+    const offered = new Set((choicesOf(q, next, questions) ?? []).map((c) => c.id));
+    const current = next[String(q.fieldId)];
+    if (Array.isArray(current) && current.some((id) => !offered.has(id as number))) next = { ...next, [String(q.fieldId)]: current.filter((id) => offered.has(id as number)) };
+  }
+  return next;
+}
+
 function FormBody({ form, slug, token, prefill, signedIn }: { form: PublicForm; slug: string; token?: string; prefill: URLSearchParams; signedIn: boolean }) {
   const start = startingAnswers(form, prefill);
   // only a new record keeps a draft: a form that changes one starts from its values
@@ -229,9 +250,12 @@ function FormBody({ form, slug, token, prefill, signedIn }: { form: PublicForm; 
                 field={q}
                 disabled={form.prefill === "lock" && prefilled(q)}
                 value={q.type === "link" ? ((answers[String(q.fieldId)] as number[] | undefined) ?? []).map((id) => q.choices?.find((c) => c.id === id) ?? { id, name: `#${id}` }) : answers[String(q.fieldId)]}
-                choices={q.choices}
-                onChange={(v) => setAnswers({ ...answers, [String(q.fieldId)]: v })}
+                choices={choicesOf(q, answers, form.questions)}
+                onChange={(v) => setAnswers(withAnswer(answers, q.fieldId, v, form.questions))}
               />
+            )}
+            {q.choicesFrom && (choicesOf(q, answers, form.questions) ?? []).length === 0 && (
+              <span className="hint">{[undefined, null, ""].includes(answers[String(q.choicesFrom.fieldId)] as string) || (answers[String(q.choicesFrom.fieldId)] as unknown[] | undefined)?.length === 0 ? `Answer ${form.questions.find((x) => x.fieldId === q.choicesFrom!.fieldId)?.label ?? "the question above"} first.` : "Nothing to choose for that answer."}</span>
             )}
             {problemOf(q) && <span className="hint error">{problemOf(q)}</span>}
           </Field>

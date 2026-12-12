@@ -4,7 +4,7 @@ import { fieldProblem } from "./checks";
 import { openRegistry, withDraft } from "./compute";
 import { parseCsv, toCsv } from "./csv";
 import { dropFields, matches, resolveDay } from "./filter";
-import { formClosedReason, planSubmission } from "./form";
+import { formClosedReason, offeredRecords, planSubmission } from "./form";
 import { runQuery } from "./query";
 import { field, teamRegistry } from "./testing";
 import type { ConditionOp, Filter, FormConfig } from "./types";
@@ -238,6 +238,18 @@ describe("permissions", () => {
     expect(recordPermission(certs, certTable, certs.record(20)!, anna).level).toBe("edit");
     expect(recordPermission(certs, certTable, certs.record(20)!, viewerFor(certs, { id: 5, email: "luca.verdi@team.test", isAdmin: false })).level).toBeNull();
   });
+
+  it("a rule only on the records of its filter holds record by record, and never manages the table", () => {
+    const reg = openRegistry(withRules([{ who: { kind: "group", groupId: 3 }, level: "manage", where: { join: "and", items: [{ field: f.state.id, op: "eq", value: "Active Member" }] } }]));
+    const sara = viewerFor(reg, { id: 6, email: "sara.neri@team.test", isAdmin: false });
+    const luca = viewerFor(reg, { id: 5, email: "luca.verdi@team.test", isAdmin: false });
+    const table = reg.table(PEOPLE)!;
+    expect(canSeeTable(reg, table, sara)).toBe(true);
+    expect(canSeeTable(reg, table, luca)).toBe(false);
+    expect(tablePermission(reg, table, sara).level).toBeNull();
+    expect(recordPermission(reg, table, reg.record(10)!, sara).level).toBe("edit");
+    expect(recordPermission(reg, table, reg.record(11)!, sara).level).toBeNull();
+  });
 });
 
 describe("forms", () => {
@@ -297,6 +309,27 @@ describe("forms", () => {
     const form: FormConfig = { access: { kind: "members" }, mode: "create", fields: [{ fieldId: f.certDate.id, required: true }], set: [{ fieldId: f.member.id, value: "@me" }] };
     const luca = { ...anonymous, viewer: { userId: 5, email: "luca.verdi@team.test", isAdmin: false, personId: 11, groups: [1] } };
     expect(planSubmission(snapshot, certTable, form, { [f.certDate.id]: "2026-11-01" }, null, luca)).toEqual({ ok: true, changes: { [f.certDate.id]: "2026-11-01", [f.member.id]: [11] } });
+  });
+
+  it("a cascade offers only the records of the earlier answer, and refuses the others", () => {
+    const certArea = field(3, "Area", "link", { tableId: 1, multiple: false });
+    const snap = { ...snapshot, fields: [...snapshot.fields, certArea] };
+    const certTable = reg.table(3)!;
+    const member = { fieldId: f.member.id, choicesFrom: { fieldId: certArea.id, matchFieldId: f.area.id } };
+    const form: FormConfig = { access: { kind: "public" }, mode: "create", fields: [{ fieldId: certArea.id }, member] };
+    const env = { today: "2026-11-21", peopleTableId: 2, me: { email: null, personId: null } };
+    expect(offeredRecords(openRegistry(snap), member, f.member, ["2"], env).map((r) => r.id)).toEqual([12]);
+    const wrong = planSubmission(snap, certTable, form, { [certArea.id]: [2], [f.member.id]: [10] }, null, anonymous);
+    expect(wrong.ok).toBe(false);
+    if (!wrong.ok) expect(wrong.errors[0]!.message).toContain("is not a choice for the answer to Area");
+    expect(planSubmission(snap, certTable, form, { [certArea.id]: [1], [f.member.id]: [10] }, null, anonymous).ok).toBe(true);
+  });
+
+  it("a check of the answers together refuses them, with its message, where its formula is false", () => {
+    const certTable = reg.table(3)!;
+    const form: FormConfig = { access: { kind: "public" }, mode: "create", fields: [{ fieldId: f.validity.id }], checks: [{ formula: `{#${f.validity.id}} > 0`, message: "The validity must be more than zero days" }] };
+    expect(planSubmission(snapshot, certTable, form, { [f.validity.id]: -1 }, null, anonymous)).toEqual({ ok: false, errors: [{ fieldId: null, message: "The validity must be more than zero days" }] });
+    expect(planSubmission(snapshot, certTable, form, { [f.validity.id]: 30 }, null, anonymous).ok).toBe(true);
   });
 
   it("opens and closes on the days given", () => {

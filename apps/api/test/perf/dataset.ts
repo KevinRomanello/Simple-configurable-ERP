@@ -32,12 +32,14 @@ export interface Size {
   /** The movements of the register of the team's money. */
   entries: number;
   items: number;
+  /** The people of the registry (a table like the team's, about seventy fields: `registry-dataset.ts`). */
+  people: number;
 }
 
 /** What the benchmark measures: about a thousand lines is what a season of the team is expected to be; five times that is the stress. */
 export const SIZES: Record<string, Size> = {
-  real: { lines: 1000, entries: 2500, items: 500 },
-  stress: { lines: 5000, entries: 12500, items: 2500 },
+  real: { lines: 1000, entries: 2500, items: 500, people: 700 },
+  stress: { lines: 5000, entries: 12500, items: 2500, people: 3500 },
 };
 
 /** Fills the empty database (the seed season, the areas, the team fund and the lists already there) with a season of the given size. */
