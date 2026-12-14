@@ -145,7 +145,7 @@ function TableView({ table }: { table: RegTable }) {
         sortable: false,
         cellRenderer: (p: ICellRendererParams<RegRecord>) => p.data && <IconButton icon={faArrowUpRightFromSquare} label="Open the record" onClick={() => setOpen(p.data!.id)} />,
       },
-      ...shownFields.map((f, index): ColDef<RegRecord> => {
+      ...shownFields.map((f): ColDef<RegRecord> => {
         const editable = !locked && writable.has(f.id) && GRID_EDITABLE.includes(f.type);
         return {
           colId: String(f.id),

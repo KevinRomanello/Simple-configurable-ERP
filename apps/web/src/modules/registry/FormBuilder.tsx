@@ -162,8 +162,8 @@ function FormEditor({ table, view, onDone }: { table: RegTable; view: RegView | 
                 )}
                 {["number", "rating", "duration", "date", "datetime"].includes(field?.type ?? "") && (
                   <>
-                    <input className="input small" aria-label="At least" placeholder={field?.type.startsWith("date") ? "from (today)" : "min"} value={String(q.validate.min ?? "")} onChange={(e) => question(i, { validate: { ...q.validate, min: e.target.value === "" ? undefined : isNaN(Number(e.target.value)) ? e.target.value : Number(e.target.value) } })} />
-                    <input className="input small" aria-label="At most" placeholder={field?.type.startsWith("date") ? "until" : "max"} value={String(q.validate.max ?? "")} onChange={(e) => question(i, { validate: { ...q.validate, max: e.target.value === "" ? undefined : isNaN(Number(e.target.value)) ? e.target.value : Number(e.target.value) } })} />
+                    <input className="input small" aria-label="At least" placeholder={field?.type.startsWith("date") ? "from (today)" : "min"} value={String(q.validate.min ?? "")} onChange={(e) => question(i, { validate: { ...q.validate, min: e.target.value === "" ? undefined : Number.isNaN(Number(e.target.value)) ? e.target.value : Number(e.target.value) } })} />
+                    <input className="input small" aria-label="At most" placeholder={field?.type.startsWith("date") ? "until" : "max"} value={String(q.validate.max ?? "")} onChange={(e) => question(i, { validate: { ...q.validate, max: e.target.value === "" ? undefined : Number.isNaN(Number(e.target.value)) ? e.target.value : Number(e.target.value) } })} />
                   </>
                 )}
                 <input className="input small" aria-label="Message" placeholder="What to say when it is wrong" value={q.validate.message ?? ""} onChange={(e) => question(i, { validate: { ...q.validate, message: e.target.value || undefined } })} />

@@ -73,7 +73,6 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
   const [file, setFile] = useState("");
   const [read, setRead] = useState<SheetRead | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [year, setYear] = useState<number | undefined>();
   const [outside, setOutside] = useState<Outside>("skip");
   const [mode, setMode] = useState<"add" | "replace">("add");
   const [updateChanged, setUpdateChanged] = useState(false);
@@ -91,7 +90,6 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
     try {
       const found = await treasuryApi.previewCashImport(bodyOf(sheet, chosenYear, treatOutside, mapped));
       setPreview(found);
-      setYear(found.year);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The check failed");
     } finally {

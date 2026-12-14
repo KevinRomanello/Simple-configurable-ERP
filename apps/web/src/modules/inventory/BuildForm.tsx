@@ -11,7 +11,7 @@ import { fieldSetter, useDraft } from "../../core/useDraft";
 import { Button } from "../../core/Button";
 import { DraftNote } from "../../core/DraftNote";
 import { MakeDefaultsFields } from "./MakeDefaultsFields";
-import { Column, DataTable, Field, FormPanel } from "../../core/ui";
+import { type Column, DataTable, Field, FormPanel } from "../../core/ui";
 import { useProjects } from "./projects";
 import { SearchSelect } from "../../core/SearchSelect";
 

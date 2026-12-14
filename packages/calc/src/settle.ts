@@ -82,7 +82,7 @@ export function settleLine(
   const net = netCents(figures.quantityMilli, figures.unitCostE4);
   return gift || figures.sponsorType === "total"
     ? settleTotal(figures, net, gift ?? funds[0]!, balances, settings)
-    : settleShares(figures, net, funds, balances, settings);
+    : settleShares(figures, net, funds, balances);
 }
 
 /** A sponsor that covers the whole net: one share that carries only the VAT. */
@@ -188,7 +188,6 @@ function settleShares(
   net: number,
   funds: FundInput[],
   balances: FundBalances,
-  settings: Settings,
 ): Settlement {
   let remaining = net;
   let complete = true;

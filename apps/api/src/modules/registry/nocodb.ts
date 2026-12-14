@@ -120,7 +120,7 @@ function defaultOf(field: NocoField): unknown {
 }
 
 /** A value of a record of NocoDB as the registry takes it (before normalizeValue); people by their email. */
-function valueOf(field: NocoField, raw: unknown, users: Map<string, number> = new Map()): unknown {
+function nocoValue(field: NocoField, raw: unknown, users: Map<string, number> = new Map()): unknown {
   if (raw === null || raw === undefined) return null;
   switch (field.type) {
     case "User":
@@ -337,7 +337,7 @@ async function importWith(options: NocoImportOptions): Promise<NocoImportReport>
       const fields: Record<string, unknown> = {};
       for (const f of stored) {
         const ours = fieldById.get(ourField.get(f.id)!)!;
-        const value = valueOf(f, r.fields[f.title], users);
+        const value = nocoValue(f, r.fields[f.title], users);
         const checked = normalizeValue({ ...ours, tableId, unique: ours.unique }, value);
         if (checked.ok) fields[String(ours.id)] = checked.value;
         else if (value !== null) warn(`${t.title} #${r.id} › ${f.title}: ${checked.error}: left empty`);

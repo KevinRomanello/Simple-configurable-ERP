@@ -5,7 +5,7 @@
 # Only the folders listed in COPY go in (never fonti/, database copies or .env), because these
 # images are uploaded to a registry.
 FROM node:24-slim AS base
-RUN npm install -g pnpm@12.14.0
+RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 # The manifests first: the dependency layers are rebuilt only when they change.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./

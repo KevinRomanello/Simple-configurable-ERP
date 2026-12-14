@@ -1,10 +1,10 @@
-import { faCopy, faTrash } from "@fortawesome/free-solid-svg-icons";
+
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { platformApi } from "../../platform/api";
 import { registry, type RoleChange, type RoleSync } from "./api";
-import { Button, IconButton } from "../../core/Button";
-import { Field, FormPanel, Loading, Panel, Table, TableScroll } from "../../core/ui";
+import { Button, } from "../../core/Button";
+import { Field, Loading, Panel, Table, TableScroll } from "../../core/ui";
 import { useAction } from "../../core/useAction";
 import { SearchSelect } from "../../core/SearchSelect";
 

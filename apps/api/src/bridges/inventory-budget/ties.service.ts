@@ -5,6 +5,7 @@ import { anyOf } from "../../core/sql";
 import { itemMakeProject, movementProject, receiptLine } from "../../db/schema/inventory-budget";
 import { lineCars } from "../../modules/budget/budget.public";
 import { movementsByIds, type MovementTie } from "../../modules/inventory/inventory.public";
+import { readTogether } from "../../core/tx";
 
 // What the three tables of the bridge say (docs/inventario.md): the purchase of the budget a receipt completes, the project a movement was for,
 // and the project «Make new» starts from. What the inventory and the budget ask of the bridge is answered from here (the contract file wires it).
@@ -12,10 +13,11 @@ import { movementsByIds, type MovementTie } from "../../modules/inventory/invent
 /** The ties of these movements, or of every movement (two small tables: read whole when every movement is asked for). */
 export async function tiesOf(reader: Db, movementIds?: number[]): Promise<MovementTie[]> {
   if (movementIds !== undefined && movementIds.length === 0) return [];
-  const [projects, lines] = await Promise.all([
-    reader.select({ movementId: movementProject.movementId, projectId: movementProject.projectId }).from(movementProject).where(movementIds === undefined ? undefined : anyOf(movementProject.movementId, movementIds)),
-    reader.select({ movementId: receiptLine.movementId, lineId: receiptLine.lineId }).from(receiptLine).where(movementIds === undefined ? undefined : anyOf(receiptLine.movementId, movementIds)),
-  ]);
+  const [projects, lines] = await readTogether(
+    reader,
+    () => reader.select({ movementId: movementProject.movementId, projectId: movementProject.projectId }).from(movementProject).where(movementIds === undefined ? undefined : anyOf(movementProject.movementId, movementIds)),
+    () => reader.select({ movementId: receiptLine.movementId, lineId: receiptLine.lineId }).from(receiptLine).where(movementIds === undefined ? undefined : anyOf(receiptLine.movementId, movementIds)),
+  );
   const ties = new Map<number, MovementTie>();
   const of = (movementId: number) => ties.get(movementId) ?? ties.set(movementId, { movementId, projectId: null, lineId: null }).get(movementId)!;
   for (const p of projects) of(p.movementId).projectId = p.projectId;

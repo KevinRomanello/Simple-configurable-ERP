@@ -13,7 +13,8 @@
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts",
     "db:roles": "tsx --env-file-if-exists=../../.env src/db/roles.ts",
     "db:seed-demo": "tsx --env-file-if-exists=../../.env src/db/seed-demo.ts",
-    "db:seed-registry": "tsx --env-file-if-exists=../../.env src/db/seed-registry.ts"
+    "db:seed-registry": "tsx --env-file-if-exists=../../.env src/db/seed-registry.ts",
+    "coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

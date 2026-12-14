@@ -32,7 +32,7 @@ export function isEmptyValue(value: unknown): boolean {
 const noNul = (text: string) => !text.includes("\u0000");
 
 function titleCase(text: string): string {
-  return text.toLowerCase().replace(/(^|[\s'’\-])(\p{L})/gu, (_m, sep: string, letter: string) => sep + letter.toUpperCase());
+  return text.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, sep: string, letter: string) => sep + letter.toUpperCase());
 }
 
 function asText(raw: unknown): string | null {

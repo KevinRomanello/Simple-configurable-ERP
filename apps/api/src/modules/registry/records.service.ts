@@ -1,6 +1,6 @@
 import {
   AGGREGATE_FNS, atLeast, fromText, groupLevels, isComputed, isStored, matches, normalizeValue, openRegistry, parseCsv, parseWhere, perRecord, recordColor, recordPermission, runQuery, tablePermission,
-  textOf, toCsv, WhereError, type AggregateFn, type Field, type Filter, type RecordRow, type Registry, type Sort, type Table, type View, type Viewer,
+  textOf, WhereError, type AggregateFn, type Field, type Filter, type RecordRow, type Registry, type Sort, type Table, type View, type Viewer,
 } from "@erp/registry";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { z } from "zod";

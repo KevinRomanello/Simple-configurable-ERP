@@ -1,0 +1,81 @@
+// The linter (Biome, docs/ci.md): the rules that find bugs stop the build; the style rules the code does not follow on purpose are off,
+// each with its reason; the ones to review screen by screen are warnings. typescript-eslint is not used: it needs TypeScript < 6.1.
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"files": {
+		"includes": [
+			"apps/*/src/**",
+			"apps/*/test/**",
+			"apps/e2e/tests/**",
+			"packages/*/src/**",
+			"tools/*/src/**",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/coverage",
+			"!**/reports"
+		]
+	},
+	"formatter": { "enabled": false },
+	"assist": { "enabled": false },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"nursery": {
+				// a promise nobody waits for: its error is lost
+				"noFloatingPromises": "error",
+				// off: it takes Fastify's async plugins (which Fastify waits for) for mistakes
+				"noMisusedPromises": "off"
+			},
+			"style": {
+				// off: with noUncheckedIndexedAccess, `list[i]!` after a check is how the code says "it is there"
+				"noNonNullAssertion": "off",
+				// off: CSS written section by section, in the order of the page
+				"noDescendingSpecificity": "off",
+				"useTemplate": "off"
+			},
+			"suspicious": {
+				// off: the tests read JSON answers as any
+				"noExplicitAny": "off",
+				// off: lists that never reorder (rows of a form, rules) use their index as key
+				"noArrayIndexKey": "off",
+				// off: forEach((x) => set.add(x)) returns a value nobody reads
+				"useIterableCallbackReturn": "off",
+				// off: it takes the functions called fit (to fit a size) for Jasmine's focused tests
+				"noFocusedTests": "off",
+				// off: `Promise<(() => void) | void>` is how a hook says it may give back a function or nothing
+				"noConfusingVoidType": "off"
+			},
+			"complexity": {
+				// off: the full screen and the grid need !important against the styles of the grid library
+				"noImportantStyles": "off",
+				"noCommaOperator": "off",
+				"useOptionalChain": "off",
+				"useLiteralKeys": "off",
+				"useMathMinMax": "off",
+				"noUselessFragments": "off",
+				"noUselessLoneBlockStatements": "off"
+			},
+			"performance": {
+				"noAccumulatingSpread": "off"
+			},
+			"correctness": {
+				// to review: effects list on purpose only what should run them again (docs/collaudo.md, the linter)
+				"useExhaustiveDependencies": "warn"
+			},
+			"a11y": {
+				// off: the first box of a form is focused on purpose, as the person opens it to type
+				"noAutofocus": "off",
+				// to review screen by screen (docs/collaudo.md, the linter): the browser tests with axe find no serious problem
+				"useSemanticElements": "warn",
+				"noStaticElementInteractions": "warn",
+				"useKeyWithClickEvents": "warn",
+				"noSvgWithoutTitle": "warn",
+				"useFocusableInteractive": "warn",
+				"noNoninteractiveElementToInteractiveRole": "warn",
+				"useAriaPropsSupportedByRole": "warn",
+				"noAriaHiddenOnFocusable": "warn"
+			}
+		}
+	}
+}

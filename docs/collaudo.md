@@ -11,9 +11,10 @@ Questo documento dice **come si controlla che l'app non abbia difetti** (i livel
 | Sito | `apps/web/src/**/*.test.ts` | formattazione, permessi, parole degli errori di accesso, messaggi di errore, **download** (valori veri da testo, unioni di celle, nomi dei fogli e dei file), **nuova riga del budget** (cosa si manda per EXPECTED, ACTUAL o tutte e due), **ordinamento** (vuoti in fondo, numeri nel testo, tre stati del clic, comparazione della griglia), dimensioni dei file e le tre caselle di pericolosità, **numeri dei parametri** (`10k`, `4k7`, `100nF` letti e mostrati esatti) e cosa manda il modulo di un articolo con un tipo, **modifica di una voce del budget dal telefono** (cosa si manda, numeri esatti, più fondi non toccati), la **macchina** nei moduli di una voce, le **pagine TOTAL** (scelte, righe per progetto, confronto), la **lettura del foglio della tesoreria** (fogli inventati e, se c'è in `fonti/`, quello vero), l'**ordinamento del registro** (ogni colonna, i vuoti in fondo, le colonne di un conto), il **prezzo con l'IVA** nelle bozze e nelle richieste delle righe | 185 (184 senza il foglio vero) |
 | Importer | `tools/import-xlsx/src/*.test.ts` | dal foglio allo snapshot | 3 (4 con il foglio vero) |
 | Riconciliazione | `pnpm reconcile` (e `-- --db`) | il motore contro 1.995 valori salvati dal foglio reale | 1.995 confronti |
+| Browser, automatiche | `apps/e2e/tests/*.spec.ts` (Playwright, dal 13 dicembre 2026), in Chrome, Firefox, Safari (WebKit) e su un telefono | ogni pagina del menù si apre senza errori; cosa vedono un viewer, un User di un'area e un admin nel budget; un progetto aggiunto dalla pagina; una cella della griglia salvata, tenuta dopo un ricaricamento e annullata con Ctrl+Z; un movimento del registro di cassa; un CSV controllato e importato in REGISTRY; un modulo pubblico con le scelte a cascata; l'accessibilità (axe) di sei pagine e di un modulo pubblico | 29 (16 in Chrome, 6 in Firefox, 6 in Safari, 1 sul telefono) |
 | Browser, a mano | nel browser, come admin, capo area e sola lettura | clic veri nella griglia, tendine, form, conflitti tra due schede, sessione scaduta, tutte le pagine | vedi §4 |
 
-Gira tutto in CI a ogni modifica, tranne la riconciliazione e il giro nel browser.
+Gira tutto in CI a ogni modifica, tranne la riconciliazione e il giro nel browser a mano.
 
 ## 2. Difetti trovati il 20 ottobre 2026 e corretti
 
@@ -900,4 +901,100 @@ Il registro dimostrativo, l'account e il token di prova sono stati tolti dopo la
 **13 dicembre 2026: ReDoS, ingressi aperti, passata ASVS** ([sicurezza.md](sicurezza.md), S24, S35, S36 e §6). `slowPattern` (`packages/registry/src/pattern.ts`) rifiuta i pattern che possono bloccare il server, nei controlli dei moduli (al salvataggio e all'invio) e nelle funzioni `REGEX_*` delle formule (anche quando il pattern viene da un valore). Nuovo `open-doors.routes.test.ts`: moduli pubblici, viste pubbliche e token attaccati, e il limite di invii dei moduli pubblici (c'era, senza una prova). La passata su ASVS livello 1, capitolo per capitolo, è in sicurezza.md §6.
 - **Prove:** motore delle anagrafiche 73 (3 nuove), API 716 (3 saltati; nuove: 5 degli ingressi aperti, il pattern rifiutato al salvataggio).
 - **Trovato e non da correggere:** le viste pubbliche ignorano i parametri dell'indirizzo, quindi non si può filtrare su un campo nascosto per indovinarlo.
+
+**13 dicembre 2026: le prove nel browser** ([ci.md](ci.md), job 2; [avvio.md](avvio.md)). Nuovo pacchetto `apps/e2e` con Playwright (la sola dipendenza nuova). Le prove fanno partire da sole un'API e un sito su un database tutto loro, `erp_e2e`, preparato con gli stessi passi dei test dell'API (`TEST_DB` in `apps/api/test/db-urls.ts`, controllato perché sia un nome semplice). Chi entra è detto dall'intestazione del proxy di accesso (`X-Email`), come in produzione. Cinque prove: ogni pagina del menù dell'admin si apre; viewer, User di un'area e admin nel budget; il modulo pubblico con la cascata, compilato e salvato.
+- **Prove:** 5 passate dal Mac in circa 40 secondi; l'API 716 dopo il cambio di `TEST_DB`.
+- **Sbagliato e corretto mentre le scrivevo:** pensavo che il viewer non vedesse Settings, invece Settings è di tutti (lì si sceglie l'aspetto del sito); la prova guarda Users, che è solo di chi gestisce gli utenti.
+- **Non coperto:** i salvataggi nelle griglie del budget e del registro di cassa, il telefono, Firefox e Safari.
+
+## Quanto coprono le prove (13 dicembre 2026)
+
+`pnpm coverage` lancia le prove di ogni pacchetto misurando quanto codice toccano (`@vitest/coverage-v8`): **righe** eseguite e **rami** (ogni `if`, ogni `?:`, presi in tutte e due le direzioni). Il rapporto di ogni pacchetto è in `<pacchetto>/coverage/index.html`. Gira anche in CI al posto di `pnpm test`.
+
+| Pacchetto | Righe | Rami | Soglia (righe / rami) |
+| --- | ---: | ---: | --- |
+| motore di calcolo (`packages/calc`) | 99,9% | 92,6% | 99 / 92 |
+| motore di REGISTRY (`packages/registry`) | 98,0% | 91,3% | 97 / 91 |
+| API (`apps/api`) | 94,6% | 81,0% | 94 / 80 |
+| sito (`apps/web`) | 43,7% | 44,1% | 43 / 43 |
+
+**Le soglie sono la copertura di oggi**: una modifica che aggiunge codice senza prove la fa scendere e la CI si ferma. Si alzano quando si aggiungono prove, mai si abbassano senza dire perché.
+
+**Cosa resta fuori dalla misura:** gli script che si lanciano a mano e non sono l'app (`main.ts`, migrazioni, ruoli, i seed, l'import da NocoDB) e l'importer del foglio (si usa una volta; lo controlla la riconciliazione, §1). Il sito è basso perché le sue prove unitarie toccano le funzioni, non le pagine: le pagine le provano le prove nel browser (Playwright), che questa misura non conta.
+
+**Dove sono i buchi** (rami non presi, i file più scoperti):
+- motore di REGISTRY: `checks.ts` (le regole che controllano un campo prima di salvarlo, 51% dei rami), `compute.ts` (63%), `filter.ts` (68%);
+- API: `webhooks.service.ts` (56% delle righe), `registry.undo.ts` (39% dei rami), `openapi.service.ts` (46% dei rami);
+- motore di calcolo: quasi niente (un ramo in `vatReport.ts`).
+
+Il prossimo passo (la *mutation testing*) dice anche quali delle righe coperte sono **davvero controllate** da una prova, non solo eseguite.
+
+## Quanto sono buone le prove (13 dicembre 2026)
+
+La copertura dice quali righe le prove **eseguono**, non se **controllano** il risultato. La *mutation testing* lo misura: Stryker cambia il codice apposta, una piccola modifica alla volta (un `>` diventa `>=`, un `+` diventa `-`, una condizione diventa sempre vera), lancia le prove e guarda se almeno una fallisce. Una modifica che passa inosservata («sopravvissuta») è un punto dove un errore vero non sarebbe visto. Il punteggio è la parte di modifiche notate.
+
+Gira sui due motori puri (`packages/calc`, `packages/registry`): `pnpm mutation`, configurazione in `stryker.config.json` di ogni motore, rapporto in `reports/mutation/index.html`. In CI ogni lunedì (`.github/workflows/mutation.yml`), non a ogni push: dura qualche minuto. Sull'API non gira: ogni modifica rilancerebbe le prove con il database, ore per corsa.
+
+| Motore | Modifiche | Punteggio, prima | Punteggio, dopo le prove nuove | Minimo (`break`) |
+| --- | ---: | ---: | ---: | ---: |
+| calcolo | 2.919 | 84,5% | 85,7% | 85 |
+| REGISTRY | 6.563 | 62,9% | 81,3% (13 dicembre 2026, sera) | 80 |
+
+**Cosa hanno trovato, e le prove aggiunte:**
+- `settle.ts` (come una spesa si divide fra i fondi): nessuna prova si accorgeva se il lordo di una riga coperta da uno sponsor diventava netto **meno** IVA, se il saldo di uno sponsor non scendeva dopo una spesa, o se il fondo della squadra veniva trattato come uno sponsor. Sette prove nuove (lo sponsor che copre tutto il netto, il prezzo scritto con l'IVA pagato da uno sponsor e poi dal fondo della squadra, il fondo della squadra): 71% → 81%.
+- `budget.ts`: l'ordine dei progetti di un'area e il segno di area derivata non erano controllati: 67% → 95%.
+- `access.ts` (i permessi di REGISTRY): l'admin che vede tutti i campi, le tabelle del sito, la regola più alta che vince in qualunque ordine, il `manage` di un gruppo, chi non è entrato, un'email con spazi e maiuscole: 69% → 88% (`access.test.ts`).
+- `pattern.ts` (ReDoS): ripetizioni scritte con `\d+` o `{2,}`, le classi di caratteri, i messaggi: 58% → 68%.
+
+**Cosa resta, e perché il motore di REGISTRY è basso.** Delle modifiche sopravvissute di REGISTRY molte sono in formule, valori, filtri e calcoli (`formula.ts`, `values.ts`, `filter.ts`, `compute.ts`, `checks.ts`): quelle parti sono provate soprattutto dalle prove dell'API (il confronto con NocoDB, centinaia di casi), che Stryker qui non conta. Una parte delle sopravvissute è **equivalente**: la modifica non cambia il risultato (in `budget.ts` il filtro delle righe per area è ridondante, perché le righe si prendono già per progetto; in `pattern.ts` alcuni dettagli della lettura delle classi). Il prossimo lavoro è portare nel motore, come prove unitarie, i casi delle formule e dei filtri che oggi vivono solo nelle prove dell'API, e alzare il minimo man mano.
+
+## Le prove con input generati (13 dicembre 2026)
+
+Invece di un esempio scelto a mano, una regola che deve valere **per ogni input**: fast-check genera centinaia o migliaia di casi e, se uno la rompe, lo riduce al più piccolo e lo stampa. Sono in `packages/calc/src/properties.test.ts` e `packages/registry/src/properties.test.ts`, e girano con le altre prove (anche in CI).
+
+| Motore | La regola | Casi per corsa |
+| --- | --- | ---: |
+| calcolo | un arrotondamento non sbaglia mai di più di mezzo centesimo, e un importo negativo si arrotonda come il positivo | 100 |
+| calcolo | un lordo diviso in netto e IVA, a qualunque aliquota, torna esattamente lo stesso lordo | 100 |
+| calcolo | una riga pagata da qualunque insieme di fondi (sponsor con o senza tetto, il fondo della squadra, prezzo con o senza IVA): le quote sommano al netto e all'IVA della riga, il saldo di ogni sponsor scende esattamente di quanto ha pagato, solo l'ultimo fondo può restare corto | 100 |
+| calcolo | il totale di un'area è la somma delle sue righe, fase per fase | 100 |
+| calcolo | aggiungere e togliere gli stessi giorni riporta allo stesso giorno, in tutto il secolo | 100 |
+| REGISTRY | un CSV esportato e reimportato dà le stesse celle (virgole, virgolette, a capo, spazi) | 100 |
+| REGISTRY | un valore già pulito non cambia se si pulisce di nuovo (testi, email, telefoni, date, scelte, numeri, caselle) | 1.000 |
+| REGISTRY | con qualunque regola di accesso: un campo modificabile è sempre visibile e mai calcolato, un record dà almeno ciò che dà la tabella, solo una regola sull'intera tabella la gestisce | 300 |
+| REGISTRY | un filtro con NOT dà sempre il contrario dello stesso filtro, su ogni record | 500 |
+| REGISTRY | un pattern accettato da `slowPattern` non è mai lento, nemmeno su un testo fatto per quasi corrispondere | 2.000 |
+
+**Cosa hanno trovato.** La prova sui pattern ha trovato un buco vero nel controllo contro il ReDoS ([sicurezza.md](sicurezza.md), S24): `(a?a?)+a$` era giudicato sicuro, e su 20 caratteri tiene fermo il server 73 secondi. Il controllo contava come ripetizioni solo `*`, `+` e `{…}`; dentro un gruppo ripetuto anche una parte facoltativa (`?`) lascia riconoscere lo stesso testo in moltissimi modi. Corretto in `pattern.ts`, con il caso fra le prove; poi 8.000 pattern generati in quattro corse, nessuno lento. Le altre regole hanno retto al primo colpo. Il punteggio della *mutation testing* sale di poco (calcolo 85,7% → 85,9%, con `money.ts` al 100%; REGISTRY 63,9% → 64,2%): queste prove controllano regole d'insieme, non ogni ramo, e il loro valore è nei casi che nessuno avrebbe scritto a mano.
+
+**Una lezione sul generatore.** Con testi a caso la prova sui pattern passava sempre, anche **senza** il controllo: testi casuali non costruiscono quasi mai le forme pericolose. Prima di fidarsi di una prova così si guarda che sappia fallire: con una piccola grammatica (atomi, ripetizioni, gruppi, scelte) e il controllo tolto trova un pattern lento in poche centinaia di tentativi; con il controllo, nessuno.
+
+**13 dicembre 2026, dopo: più prove nel browser** ([ci.md](ci.md), job 2). Nuove prove: il budget (un progetto aggiunto dalla pagina; la quantità di una riga cambiata nella griglia, tenuta dopo un ricaricamento, poi annullata con Ctrl+Z), il registro di cassa (un movimento aggiunto dal modulo, ancora lì dopo un ricaricamento), l'import di REGISTRY (un CSV scelto dal computer, controllato e poi importato) e l'**accessibilità** con axe (le regole WCAG 2.2 A e AA) su HOME, due aree del budget, TO PAY, REGISTRY, Settings e un modulo pubblico: nessun problema grave o critico. Le prove girano in Chrome; quelle che non creano dati con nomi fissi anche in Firefox e Safari (WebKit), e il giro delle pagine su un telefono (Pixel 7). L'unica dipendenza nuova è `@axe-core/playwright`.
+- **Prove:** 29 passate in circa 2 minuti dal Mac.
+- **Sbagliato e corretto mentre le scrivevo:** Ctrl+Z non annullava perché Playwright, su un Mac, preme ⌘ per `ControlOrMeta`, mentre il browser della prova dice di essere Chrome su Windows e il sito aspetta Ctrl; ora la prova sceglie il tasto da ciò che dice il browser (⌘ in Safari).
+- **Da sapere sull'accessibilità:** axe non riesce a calcolare il contrasto dei colori su questi sfondi (lo dà come «da controllare»), quindi il contrasto resta un controllo a mano ([stile-interfaccia.md](stile-interfaccia.md)). Una corsa di prova ha confermato che axe lavora davvero: 24–29 regole superate per pagina.
+- **Non coperto:** Safari e Firefox sul telefono, i salvataggi nella griglia del registro di cassa (lì il movimento è aggiunto dal modulo), il trascinamento delle colonne.
+
+**13 dicembre 2026, dopo: il backup provato in CI** ([backup.md](backup.md), [ci.md](ci.md), job 3). `tools/backup/full-check.sh` rifà tutto il percorso del giorno in cui il database si perde, su un database che si può buttare: backup, prova di ogni mese, database cancellato e ripristinato dalla copia, permessi dell'utente dell'API rifatti, confronto tabella per tabella, una lettura come utente dell'API. Il ripristino completo, prima solo scritto, ora è provato a ogni modifica.
+- **Prove dal Mac**, su un database a parte (un altro Postgres sulla porta 5433, poi cancellato; quello di sviluppo non toccato, controllato): 60 tabelle con le stesse righe dopo il ripristino. La prova fallisce se i permessi non vengono rifatti, e non parte senza `ALLOW_DROP=yes`.
+
+**13 dicembre 2026, dopo: il motore di REGISTRY provato caso per caso** ([collaudo.md](collaudo.md), «Quanto sono buone le prove»). Prove nuove nel motore, a tabella, scritte da ciò che la *mutation testing* trovava non controllato e dalle regole del codice (non copiando i risultati): ogni operatore dei filtri e ogni periodo di `within` (`filter.test.ts`), ogni tipo di campo con i valori tenuti e quelli rifiutati (`values.test.ts`), ogni regola sulla descrizione di un campo (`checks.test.ts`), riepiloghi, lookup, ordine, ricerca, nomi e collegamenti di un record in scrittura (`compute.test.ts`), le funzioni delle formule e il numero dei loro argomenti (`formula-cases.test.ts`).
+- **Punteggio** del motore di REGISTRY 64,2% → **75,9%** (filtri 53% → 82%, valori 70% → 88%, controlli dei campi 40% → 77%, calcoli 46% → 74%, formule 66% → 75%); il minimo della corsa settimanale sale a 75. Copertura 91% → 97% delle righe e 74% → 86% dei rami, soglie alzate.
+- **Prove:** motore di REGISTRY 90 → 504.
+- **Corretti i miei attesi, non il codice** (che segue NocoDB): la durata `1:30.5` è 1 h 30 min 5 s (il punto separa anche i secondi); `LOG(base, valore)` ha la base per prima e con un argomento è il logaritmo naturale; `DATETIME_DIFF(a, b)` è a − b; `WEEKDAY` conta da lunedì = 0; `INT` tronca verso lo zero; una formula che non si può calcolare (divisione per zero) è vuota.
+- **Poi, la sera:** anche le date delle formule (`datetime.test.ts`: formati Day.js, lettura con un formato, unità, differenze, inizi, settimane, giorni lavorativi), la sintassi `where` di NocoDB (`where.test.ts`: ogni nome di operatore, le parole delle date, virgolette, gruppi, errori), le interrogazioni (`query.test.ts`: ogni riepilogo, ordinamento, ricerca, gruppi, pagine, colore) e i moduli (`form.test.ts`: valori speciali, controlli delle risposte, predefiniti, obbligatori, vista che limita le scelte). Punteggio **81,3%** (date 60% → 86%, `where` 66% → 83%, interrogazioni 62% → 84%, moduli 65% → 84%); copertura 98% delle righe e 91% dei rami; minimi alzati a 80 e a 97 / 91. Prove del motore di REGISTRY: 744. Corretti di nuovo solo i miei attesi: un `where` fatto di un solo gruppo (`btw`, `~not`) è quel gruppo, senza un altro intorno.
+- **Resta sotto l'80%:** `formula.ts` (75%), `compute.ts` (74%), `checks.ts` (77%), `template.ts` (78%), `pattern.ts` (69%, in parte modifiche equivalenti); le sopravvissute che restano sono in buona parte equivalenti o in rami che solo l'API esercita.
+
+**13 dicembre 2026, sera: quattro migliorie piccole.**
+- **Query insieme su una sola connessione.** I test stampavano 26 volte l'avviso di `pg` «Calling client.query() when the client is already executing a query», che con `pg` 9 diventerà un errore: in nove funzioni che possono girare dentro una transazione (registro di cassa, inventario, ponti) tre o più letture partivano insieme con `Promise.all` sulla sola connessione della transazione. Nuovo `readTogether` in `core/tx.ts`: insieme sul pool, una dopo l'altra in una transazione (le pagine restano veloci come prima, leggono dal pool). Avvisi: 26 → 0. `test/no-pg-queue.ts` fa fallire un file di prove che lo causa di nuovo (provato con una transazione che manda quattro query insieme). `pg` avvisa solo dalla terza query in coda: con due non si vedeva.
+- **I log in produzione** si ruotano: 5 file da 10 MB per contenitore (`docker-compose.prod.yml`).
+- **Il controllo dei tipi** copre anche `apps/api/test` (benchmark e aiutanti) e `apps/e2e` (nuovo `tsconfig.json` e lo script `typecheck`, che `pnpm typecheck` e la CI lanciano). Ha trovato quattro cose vere, corrette: un array senza tipo nel generatore del benchmark, il tipo delle intestazioni in `who.ts`, due risposte dell'API usate senza tipo.
+- **Il contrasto dei colori** del testo della pagina e del testo sul giallo, calcolato dai token in `theme/tokens.test.ts` (prima solo le etichette): tutte le coppie sopra 4,5:1.
+- **Prove:** API 716 (3 saltati) dal Mac con il controllo nuovo; sito 355; prove nel browser in Chrome 16. Nei contenitori di sviluppo le configurazioni ora sono montate dal computer (vedi sotto), quindi il controllo vale anche lì.
+
+**13 dicembre 2026, sera, dopo: il linter, i contenitori, pnpm.**
+- **Il linter** (Biome, `biome.jsonc`, `pnpm lint`, in CI): alla prima corsa circa 1.600 segnalazioni, quasi tutte scelte di stile che il progetto fa apposta (spente con il motivo scritto). Corretti i **17 errori**: quattro `navigate()` di react-router (che ora restituisce una promessa) senza `void`; sei nomi che coprivano quelli di JavaScript (`valueOf`, `escape`); due pulsanti senza `type` (dentro un modulo lo avrebbero inviato); un elemento JSX in una lista senza `key`; due `let` senza tipo; due assegnazioni dentro un'espressione nelle prove. E il codice morto che ha trovato: 11 import, uno stato scritto e mai letto (`CashImport.tsx`), due aiutanti mai usati nelle prove dell'inventario, cinque parametri mai letti. **Restano come avvisi**, da rivedere schermata per schermata: 37 di accessibilità (elementi cliccabili che non sono pulsanti, icone senza titolo…; axe nelle prove nel browser non trova problemi gravi) e 46 dipendenze degli effetti React, molte volute. Due regole sperimentali di Biome davano solo falsi allarmi e sono spente: `noMisusedPromises` (i plugin asincroni di Fastify) e `noFocusedTests` (le funzioni chiamate `fit`).
+- **I contenitori di sviluppo**: le configurazioni montate dal computer; all'avvio API e sito confrontano il lockfile del computer con quello dell'immagine e, se è diverso, stampano un avviso con il comando da lanciare (provato: con le dipendenze di oggi l'avviso compare, sito e API rispondono).
+- **pnpm** 12.14.0 → 12.29.0 (`package.json`, i Dockerfile, la CI, i documenti): il lockfile resta valido, `install --frozen-lockfile` passa, l'audit dà sempre un solo avviso moderato, le tre immagini si costruiscono.
+- **Prove:** motore 303, REGISTRY 744, API 716 (3 saltati), sito 355, importer 5; tutti i controlli dei tipi; linter 0 errori.
 

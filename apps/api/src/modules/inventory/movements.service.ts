@@ -88,7 +88,7 @@ export async function receiveIn(
   priced: { prices: UnitPricesE4; make: { brand: string | null; model: string | null } | null },
 ) {
   await assertCarExists(tx, input.carSeasonId);
-  let item;
+  let item: typeof inventoryItem.$inferSelect | undefined;
   if (input.newItem) {
     item = await insertItem(tx, input.newItem);
   } else {

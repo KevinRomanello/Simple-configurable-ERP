@@ -8,5 +8,6 @@ Le cose decise o chieste ma non ancora fatte, in un posto solo. Le **decisioni**
 | **Le etichette colorate: ciò che resta** (i menù ancora di sistema e qualche prova nel browser) | un menù di sistema non mostra colori | [etichette.md](etichette.md), «Da finire» |
 | **L'import del foglio nuovo della tesoreria** (quello con la colonna Forma) | «Import from Excel» legge solo il foglio con un gruppo di colonne per conto | `cashSheet.ts`; prima va scelto quale vista tenere ([da-decidere.md](da-decidere.md), D15) |
 | **REGISTRY interfaccia di tutto il database** (deciso il 1° dicembre 2026; Movements e Budget lines si vedono): le altre tabelle, le colonne aggiunte, i collegamenti | ogni cambio di struttura della tesoreria oggi chiede codice | [registry-tabelle-fisse.md](registry-tabelle-fisse.md), §1bis e §8 |
-| **Prove automatiche nel browser** | la lacuna più grande del collaudo, e l'interfaccia è cambiata molto | [collaudo.md](collaudo.md), §3 |
 | **DESIGN.md** (`/impeccable document`) | scrivere il sistema di design adesso che è stabile | [stile-interfaccia.md](stile-interfaccia.md), [PRODUCT.md](../PRODUCT.md) |
+
+Fatte il 13 dicembre 2026 e tolte da qui: le prove automatiche nel browser (29, in Chrome, Firefox, Safari e un telefono, con l'accessibilità: [collaudo.md](collaudo.md)).

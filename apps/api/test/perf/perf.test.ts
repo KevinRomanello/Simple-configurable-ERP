@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ALL_ACTIVE, contracts, definePort } from "../../src/core/contracts";
 import { ownerDb, ownerPool } from "../../src/db/owner";

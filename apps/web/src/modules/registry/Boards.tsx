@@ -449,14 +449,14 @@ export function MapView({ table, view, records, onOpen }: { table: RegTable; vie
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) activate(false);
     };
-    const escape = (e: KeyboardEvent) => {
+    const onEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") activate(false);
     };
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", escape);
+    window.addEventListener("keydown", onEscape);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", escape);
+      window.removeEventListener("keydown", onEscape);
     };
   }, [active]);
 

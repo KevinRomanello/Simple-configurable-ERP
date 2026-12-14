@@ -17,7 +17,10 @@ function exactRound(n: bigint, d: bigint): bigint {
 /** A small deterministic random generator, so a failure can be reproduced. */
 function generator(seed: number) {
   let state = seed;
-  const unit = () => ((state = (state * 1664525 + 1013904223) % 4294967296), state / 4294967296);
+  const unit = () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
   return { unit, int: (lo: number, hi: number) => lo + Math.floor(unit() * (hi - lo + 1)) };
 }
 

@@ -214,3 +214,67 @@ describe("a fund with no ceiling", () => {
     expect(p!.shortCents).toBe(0);
   });
 });
+
+// Cases the mutation testing found unchecked (docs/collaudo.md, «Quanto sono buone le prove»): changing the code here did not fail a test.
+describe("a sponsor that covers the whole net", () => {
+  const fund = sponsorFund(2, { name: "Covers" });
+
+  it("pays only the VAT out of its balance, and the line costs the team nothing", () => {
+    const s = build([fund], [contract(1, 2, 5000)], [figures(1, 1000, { fundIds: [2], sponsorType: "total" })]);
+    const [p] = estimates(s);
+    expect(p!.amounts).toEqual({ netCents: 100_000, vatCents: 22_000, grossCents: 122_000, sponsorCents: 100_000, outflowCents: 22_000, complete: true });
+    expect(p!.shares).toEqual([{ fundId: 2, fundName: "Covers", netCents: 0, vatCents: 22_000, teamPaysVat: false, drawnCents: 22_000, shortCents: 0 }]);
+    expect(p!.teamVatCents).toBe(0);
+    expect(fundSummary(s, "estimate")[0]!.leftCents).toBe(478_000); // 5 000.00 less the VAT it paid
+  });
+
+  it("with no VAT rate the line is incomplete and has no VAT", () => {
+    const [p] = estimates(build([sponsorFund(2, { vatRate: null })], [contract(1, 2, 5000)], [figures(1, 1000, { fundIds: [2], sponsorType: "total" })]));
+    expect(p!.amounts).toMatchObject({ vatCents: 0, complete: false });
+  });
+
+  it("on a price typed with the VAT, draws that VAT", () => {
+    const s = build([fund], [contract(1, 2, 5000)], [figures(1, 0, { fundIds: [2], sponsorType: "total", unitGrossE4: 12_200_000 })]);
+    const [p] = estimates(s);
+    expect(p!.amounts).toEqual({ netCents: 100_000, vatCents: 22_000, grossCents: 122_000, sponsorCents: 100_000, outflowCents: 22_000, complete: true });
+    expect(p!.shares[0]).toMatchObject({ teamPaysVat: false, drawnCents: 22_000 });
+    expect(fundSummary(s, "estimate")[0]!.leftCents).toBe(478_000);
+  });
+
+  it("the team's fund marked as covering it: the team pays the VAT at the rate of the line, nothing is drawn", () => {
+    const [p] = estimates(build([], [], [figures(1, 1000, { fundIds: [1], sponsorType: "total", vatRate: 10 })]));
+    expect(p!.amounts).toMatchObject({ vatCents: 10_000, sponsorCents: 100_000, complete: true });
+    expect(p!.shares[0]).toMatchObject({ teamPaysVat: true, drawnCents: 0 });
+    expect(p!.teamVatCents).toBe(10_000);
+  });
+});
+
+describe("a price typed with the VAT, paid from the funds", () => {
+  it("a sponsor's fund pays it all, VAT included, and is short of what it does not have", () => {
+    const s = build([sponsorFund(2)], [contract(1, 2, 500)], [figures(1, 0, { fundIds: [2], unitGrossE4: 12_200_000 })]);
+    const [p] = estimates(s);
+    expect(p!.shares).toEqual([{ fundId: 2, fundName: "Sponsor 2", netCents: 100_000, vatCents: 22_000, teamPaysVat: false, drawnCents: 122_000, shortCents: 72_000 }]);
+    expect(fundSummary(s, "estimate")[0]!.leftCents).toBe(-72_000);
+  });
+
+  it("the team's fund pays what a sponsor cannot, at the rate of the line, and its VAT is the team's", () => {
+    const s = build([sponsorFund(2)], [contract(1, 2, 500)], [figures(1, 0, { fundIds: [2, 1], unitGrossE4: 12_200_000 })]);
+    const [p] = estimates(s);
+    expect(p!.shares.map((x) => [x.fundId, x.netCents, x.vatCents, x.drawnCents, x.teamPaysVat])).toEqual([
+      [2, 40_984, 9_016, 50_000, false], // all its 500.00, VAT inside
+      [1, 59_016, 12_984, 59_016, true], // the rest: the team pays the net now and the VAT on its deadline
+    ]);
+    expect(p!.amounts).toMatchObject({ grossCents: 122_000, outflowCents: 122_000 });
+    expect(p!.teamVatCents).toBe(12_984);
+    expect(p!.teamFundCents).toBe(59_016);
+  });
+});
+
+describe("the team's fund", () => {
+  it("pays the net, the team pays the VAT, and no balance moves", () => {
+    const [p] = estimates(build([], [], [figures(2, 500, { fundIds: [1], vatRate: 22 })]));
+    expect(p!.shares).toEqual([{ fundId: 1, fundName: "Team's fund", netCents: 100_000, vatCents: 22_000, teamPaysVat: true, drawnCents: 100_000, shortCents: 0 }]);
+    expect(p!.teamVatCents).toBe(22_000);
+    expect(p!.teamFundCents).toBe(100_000);
+  });
+});

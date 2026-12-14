@@ -1,7 +1,7 @@
 import { faImage, faPen, faPlus, faRotateLeft, faTrash, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { inventoryApi, type MovementBody } from "./api";
 import type { BomLine } from "../../core/calcTypes";
@@ -130,7 +130,7 @@ export function ItemPage() {
   const placeKey = (p: StockPlace) => `${p.location}\u0000${p.spot}`;
 
   const remove = async () => {
-    if (window.confirm(`Delete "${item.name}"?`) && (await act(() => inventoryApi.deleteItem(itemId)))) navigate("/inventory");
+    if (window.confirm(`Delete "${item.name}"?`) && (await act(() => inventoryApi.deleteItem(itemId)))) void navigate("/inventory");
   };
   const pick = async (file: File | undefined) => {
     if (!file) return;

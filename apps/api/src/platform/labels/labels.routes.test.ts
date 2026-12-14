@@ -15,15 +15,15 @@ const viewer: Person = { email: "viewer@team.test", role: "viewer" };
 type Value = { key: string; ref: string; name: string | null; color: string | null };
 const kind = async (name: string): Promise<{ fixed: boolean; values: Value[] } | undefined> =>
   (await api.get("/api/labels")).body.kinds.find((k: { kind: string }) => k.kind === name);
-const valueOf = async (name: string, key: string) => (await kind(name))!.values.find((v) => v.key === key);
+const labelValue = async (name: string, key: string) => (await kind(name))!.values.find((v) => v.key === key);
 
 describe("reading the labels", () => {
   it("gives the states with the names and colours they start with, and every entry of a list with its colour", async () => {
-    expect(await valueOf("arrival", "ordered")).toEqual({ key: "ordered", ref: "ordered", name: "Pending", color: "amber" });
-    expect(await valueOf("payment", "due")).toEqual({ key: "due", ref: "due", name: "To pay", color: "amber" });
+    expect(await labelValue("arrival", "ordered")).toEqual({ key: "ordered", ref: "ordered", name: "Pending", color: "amber" });
+    expect(await labelValue("payment", "due")).toEqual({ key: "due", ref: "due", name: "To pay", color: "amber" });
     // the register starts with the colours of the sheet (migration 0049): a Voce pale when it is money in, strong when it is a cost
     expect((await kind("cash-method"))!.values.map((v) => [v.ref, v.color])).toEqual([["1", "deep-green"], ["2", "deep-blue"], ["3", "green"], ["4", "blue"], ["5", "red"]]);
-    expect([await valueOf("voce", "1"), await valueOf("voce", "18")].map((v) => v?.color)).toEqual(["violet", "deep-violet"]);
+    expect([await labelValue("voce", "1"), await labelValue("voce", "18")].map((v) => v?.color)).toEqual(["violet", "deep-violet"]);
     // the priorities of the old sheet are red, orange and green; the rows hold their names
     expect((await kind("priority"))!.values.map((v) => [v.ref, v.color])).toEqual([["High", "red"], ["Medium", "amber"], ["Low", "green"]]);
   });
@@ -31,10 +31,10 @@ describe("reading the labels", () => {
   it("gives an entry nobody coloured one to start with: the same at every reading, another one for the entry after it", async () => {
     await api.post("/api/treasury/methods", { name: "Satispay" });
     await api.post("/api/treasury/methods", { name: "Assegno" });
-    const [satispay, assegno] = [await valueOf("cash-method", "6"), await valueOf("cash-method", "7")];
+    const [satispay, assegno] = [await labelValue("cash-method", "6"), await labelValue("cash-method", "7")];
     expect(satispay!.color).not.toBeNull();
     expect(assegno!.color).not.toBe(satispay!.color);
-    expect(await valueOf("cash-method", "6")).toEqual(satispay);
+    expect(await labelValue("cash-method", "6")).toEqual(satispay);
   });
 
   it("is for everybody who signs in, and leaves the names of a list to the list (a viewer does not see the register)", async () => {
@@ -70,33 +70,33 @@ describe("changing a label", () => {
   it("changes the name and the colour of a state, one at a time, and back to what they start with", async () => {
     await api.put("/api/labels/arrival/ordered", { name: "Waiting" });
     await api.put("/api/labels/arrival/ordered", { color: "pink" });
-    expect(await valueOf("arrival", "ordered")).toMatchObject({ name: "Waiting", color: "pink" });
+    expect(await labelValue("arrival", "ordered")).toMatchObject({ name: "Waiting", color: "pink" });
     await api.put("/api/labels/arrival/ordered", { color: null });
-    expect(await valueOf("arrival", "ordered")).toMatchObject({ name: "Waiting", color: "amber" });
+    expect(await labelValue("arrival", "ordered")).toMatchObject({ name: "Waiting", color: "amber" });
     await api.put("/api/labels/arrival/ordered", { name: null });
-    expect(await valueOf("arrival", "ordered")).toMatchObject({ name: "Pending", color: "amber" });
+    expect(await labelValue("arrival", "ordered")).toMatchObject({ name: "Pending", color: "amber" });
   });
 
   it("takes the colour of an entry away, which is not the one it starts with", async () => {
     await api.put("/api/labels/cash-method/1", { color: null });
-    expect((await valueOf("cash-method", "1"))!.color).toBeNull();
+    expect((await labelValue("cash-method", "1"))!.color).toBeNull();
     await api.put("/api/labels/category/1", { color: null });
-    expect((await valueOf("category", "1"))!.color).toBeNull();
+    expect((await labelValue("category", "1"))!.color).toBeNull();
     await api.put("/api/labels/category/1", {}); // nothing to change
-    expect((await valueOf("category", "1"))!.color).toBeNull();
+    expect((await labelValue("category", "1"))!.color).toBeNull();
   });
 
   it("takes the strong tone of a colour too", async () => {
     expect((await api.put("/api/labels/voce/1", { color: "deep-teal" })).status).toBe(204);
-    expect((await valueOf("voce", "1"))!.color).toBe("deep-teal");
+    expect((await labelValue("voce", "1"))!.color).toBe("deep-teal");
   });
 
   it("follows the category that is renamed, and is not told any more when it is deleted", async () => {
     await api.put("/api/labels/category/2", { color: "violet" });
     await api.patch("/api/settings/categories/2", { name: "Machining" });
-    expect(await valueOf("category", "2")).toEqual({ key: "2", ref: "Machining", name: null, color: "violet" });
+    expect(await labelValue("category", "2")).toEqual({ key: "2", ref: "Machining", name: null, color: "violet" });
     await api.del("/api/settings/categories/2");
-    expect(await valueOf("category", "2")).toBeUndefined();
+    expect(await labelValue("category", "2")).toBeUndefined();
   });
 
   it("refuses a colour that is not one of the palette, a value that is not there, and the name of a list", async () => {
@@ -117,6 +117,6 @@ describe("changing a label", () => {
     expect(row).toMatchObject({ table: "label", action: "insert", label: "label ordered (arrival)" });
     const ids = String(saved.headers["x-change-ids"]).split(",").map(Number);
     expect((await api.post("/api/changes/undo", { ids })).status).toBe(200);
-    expect(await valueOf("arrival", "ordered")).toMatchObject({ color: "amber" });
+    expect(await labelValue("arrival", "ordered")).toMatchObject({ color: "amber" });
   });
 });

@@ -7,7 +7,9 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "coverage": "vitest run --coverage --coverage.include='src/**' --coverage.exclude='**/*.test.*' --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html --coverage.thresholds.lines=97 --coverage.thresholds.branches=91",
+    "mutation": "stryker run"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

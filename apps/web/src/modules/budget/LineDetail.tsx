@@ -1,5 +1,5 @@
 import { faTrash } from "@fortawesome/free-solid-svg-icons";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { budgetApi } from "./api";
 import type { CalcLine, Phase } from "../../core/calcTypes";
 import { Button, IconButton } from "../../core/Button";

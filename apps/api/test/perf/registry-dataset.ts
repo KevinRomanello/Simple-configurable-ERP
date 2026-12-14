@@ -43,7 +43,7 @@ export async function buildRegistry(people: number, send: Send): Promise<Registr
   await field("People", { name: "Projects Count", type: "rollup", options: { linkFieldId: "Projects", fn: "count" } });
   const entry = await field("People", { name: "Entry Date", type: "date" });
   const score = await field("People", { name: "Score", type: "number" });
-  const info = [];
+  const info: { id: number }[] = [];
   for (let i = 1; i <= INFO_FIELDS; i++) info.push(await field("People", { name: `Info ${i}`, type: "text" }));
   const table = await send("PATCH", "/api/registry/tables/People", { primaryFieldId: full.id });
   const name = table.fields.find((f: { name: string }) => f.name === "Name");

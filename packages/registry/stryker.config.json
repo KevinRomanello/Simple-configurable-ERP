@@ -1,0 +1,36 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation testing (docs/collaudo.md, \u00abQuanto sono buone le prove\u00bb): small changes to the code that a test must notice. The working copy sits two levels below the root of the repository, so that the tsconfig's \"../../tsconfig.base.json\" still finds it; tsconfigFile points at no file on purpose: Stryker would read the tsconfig with an API TypeScript 7 no longer has, only to rewrite paths that Vitest does not need.",
+  "testRunner": "vitest",
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/*.test.ts",
+    "!src/index.ts",
+    "!src/testing.ts"
+  ],
+  "coverageAnalysis": "perTest",
+  "reporters": [
+    "clear-text",
+    "progress",
+    "html",
+    "json"
+  ],
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "thresholds": {
+    "high": 90,
+    "low": 80,
+    "break": 80
+  },
+  "tempDirName": "../../.stryker-tmp-registry",
+  "tsconfigFile": "no-tsconfig-rewrite.json",
+  "plugins": [
+    "../../node_modules/@stryker-mutator/vitest-runner/dist/src/index.js"
+  ]
+}

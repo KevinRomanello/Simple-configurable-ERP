@@ -199,7 +199,11 @@ Nel progetto i test sono di tre tipi, dal più piccolo al più grande:
 2. **Dell'API** (`apps/api`): chiamano l'API vera con `app.inject()` (senza aprire porte) su un **database di prova** `erp_test`, che viene **ricreato da zero a ogni esecuzione** (`test/global-setup.ts`). Non toccano mai i dati di sviluppo. `fileParallelism: false` perché tutti i file condividono quel database.
 3. **La riconciliazione** (`pnpm reconcile`): non è un test automatico ma uno script che confronta il motore con il foglio reale.
 
-**Dove guardare:** `packages/calc/src/*.test.ts`, `apps/api/test/`, `apps/api/vitest.config.ts`.
+**Dove guardare:** `packages/calc/src/*.test.ts`, `apps/api/test/`, `apps/api/vitest.config.ts`. Gli altri strumenti delle prove (copertura, mutation testing, input generati, browser) sono in [collaudo.md](collaudo.md).
+
+## Biome (il linter)
+
+**Biome** legge il codice senza eseguirlo e segnala gli errori che i tipi non vedono: una promessa che nessuno aspetta (il suo errore si perde), un `.only` dimenticato in una prova, un import o una variabile che non serve più. `pnpm lint`, in CI dopo il controllo dei tipi. Le regole sono in `biome.jsonc`, ognuna spenta con il suo motivo. Non usiamo ESLint con typescript-eslint, lo standard: legge i tipi con un'interfaccia di TypeScript che la versione 7 del progetto non ha più (typescript-eslint chiede TypeScript < 6.1). Il formattatore di Biome è spento: riformatterebbe tutto il progetto.
 
 ---
 

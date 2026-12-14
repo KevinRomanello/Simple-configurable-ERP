@@ -42,7 +42,7 @@ export function fieldProblem(snapshot: RegistrySnapshot, field: Field): string |
       if (o.durationFormat !== undefined && !DURATION_FORMATS.includes(o.durationFormat)) return "Unknown duration format";
       return null;
     case "button":
-      return o.url ? formulaProblem(snapshot, field, o.url, byId) : null;
+      return o.url ? formulaProblem(field, o.url, byId) : null;
     case "qrcode":
     case "barcode": {
       const source = byId.get(o.fieldId ?? 0);
@@ -87,7 +87,7 @@ export function fieldProblem(snapshot: RegistrySnapshot, field: Field): string |
       return null;
     }
     case "formula":
-      return formulaProblem(snapshot, field, o.expression ?? "", byId);
+      return formulaProblem(field, o.expression ?? "", byId);
     case "attachment":
       if (o.maxSizeMb !== undefined && (o.maxSizeMb <= 0 || o.maxSizeMb > 50)) return "A file can be at most 50 MB";
       if (o.maxFiles !== undefined && (!Number.isInteger(o.maxFiles) || o.maxFiles < 1 || o.maxFiles > 50)) return "From 1 to 50 files";
@@ -98,7 +98,7 @@ export function fieldProblem(snapshot: RegistrySnapshot, field: Field): string |
 }
 
 /** Why a formula (of a formula field, or the address of a button) cannot be: syntax, unknown fields, a loop. */
-function formulaProblem(snapshot: RegistrySnapshot, field: Field, expression: string, byId: Map<number, Field>): string | null {
+function formulaProblem(field: Field, expression: string, byId: Map<number, Field>): string | null {
   let refs: string[];
   try {
     refs = formulaRefs(parseFormula(expression));

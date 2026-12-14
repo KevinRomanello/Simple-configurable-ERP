@@ -7,6 +7,7 @@ import { auditLog } from "../../db/schema/platform";
 import { cashAccount, cashCategory, cashEntry, cashMethod, cashOpening } from "../../db/schema/treasury";
 import { loadAccounts } from "./accounts.service";
 import { assertCanManageCash } from "./cash.service";
+import { readTogether } from "../../core/tx";
 
 // The lists of the register, kept in Settings: the Voci, the payment methods and the accounts. Like the categories, what is in use
 // cannot be deleted, and renaming needs no care: movements hold the id of a Voce or a method, and the key of an account, which never changes.
@@ -127,9 +128,14 @@ async function lastAccount(reader: Pick<Tx, "select">, direction: "in" | "out"):
 
 /** The accounts in their order, with how many movements and opening balances use each, and which has the newest money in and out. */
 export async function listCashAccounts(reader: Pick<Tx, "select"> = db) {
-  const [accounts, moves, openings, lastIn, lastOut] = await Promise.all([
-    loadAccounts(reader), countByAccount(reader, cashEntry), countByAccount(reader, cashOpening), lastAccount(reader, "in"), lastAccount(reader, "out"),
-  ]);
+  const [accounts, moves, openings, lastIn, lastOut] = await readTogether(
+    reader,
+    () => loadAccounts(reader),
+    () => countByAccount(reader, cashEntry),
+    () => countByAccount(reader, cashOpening),
+    () => lastAccount(reader, "in"),
+    () => lastAccount(reader, "out"),
+  );
   return accounts.map((a) => ({ ...a, usedBy: (moves.get(a.key) ?? 0) + (openings.get(a.key) ?? 0), lastIn: a.key === lastIn, lastOut: a.key === lastOut }));
 }
 

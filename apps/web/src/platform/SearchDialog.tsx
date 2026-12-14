@@ -73,7 +73,7 @@ function FindBox({ onDone }: { onDone: () => void }) {
   const go = (found: Found | undefined) => {
     if (!found) return;
     onDone();
-    navigate(found.to);
+    void navigate(found.to);
   };
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") setAt(Math.min(chosen + 1, all.length - 1));

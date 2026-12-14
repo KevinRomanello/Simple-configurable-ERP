@@ -92,6 +92,8 @@ Tutto resta in `theme/tokens.css` (regola 1 di «Come si applica»). I valori so
 
 **Controllo**: lo strumento `impeccable detect` (contrasti, ombre dure, barre laterali, nero e bianco puri, misure delle etichette) non trova niente su tutto `apps/web/src`; il giro nel browser è in [collaudo.md](collaudo.md) (28 novembre 2026).
 
+**Accessibilità automatica** (13 dicembre 2026): le prove nel browser passano axe (WCAG 2.2 A e AA) su sei pagine e un modulo pubblico, senza problemi gravi ([collaudo.md](collaudo.md)). Il **contrasto** dei colori axe non riesce a calcolarlo su questi sfondi: lo calcola `theme/tokens.test.ts` dai token, in chiaro e in scuro (ogni testo della pagina su ogni sfondo, il testo sul giallo del marchio, le etichette: almeno 4,5:1). Un colore nuovo che non si legge fa fallire le prove.
+
 ## La ristrutturazione (28 novembre 2026)
 
 Dopo il restyling l'utente ha detto: le tabelle **senza le linee verticali non si capiscono**; il budget **senza un riquadro sembra slegato** (nome, freccia, «Add item» staccati); le **spiegazioni** si vedano solo cliccando una ⓘ; e soprattutto che il problema stava **nella struttura delle pagine**, non solo nello stile. Il piano (approvato con «vai», con le quattro proposte: menù con le schede, fasi del budget con «EXPECTED and ACTUAL» di partenza, CASH FLOW e CASH FROM allineati per argomento, ⓘ anche nei moduli) è stato fatto in cinque passi. I principi vengono da [PRODUCT.md](../PRODUCT.md): **prima dove vanno i soldi, poi il dettaglio**; **si lavora dove stanno i dati**; **ognuno trova il suo lavoro**.

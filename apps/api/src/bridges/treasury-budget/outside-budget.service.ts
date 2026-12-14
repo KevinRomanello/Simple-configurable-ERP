@@ -3,6 +3,7 @@ import type { Db } from "../../core/contracts";
 import { cashEntryLine, inflowReceipt } from "../../db/schema/treasury-budget";
 import { getDerivedAreaCategory } from "../../modules/budget/budget.public";
 import { getStatementLayout, outsideBetween } from "../../modules/treasury/treasury.public";
+import { readTogether } from "../../core/tx";
 
 // What the team spends and receives outside the budget, read from the register: the movements the derived area is made of
 // (docs/spese-fuori-budget.md). Nothing is stored; the snapshot asks for it at every reading, through the port `outsideBudgetOf`.
@@ -15,7 +16,7 @@ import { getStatementLayout, outsideBetween } from "../../modules/treasury/treas
 async function outsideEntries(reader: Db, season: { startsOn: string; endsOn: string }): Promise<OutsideEntry[]> {
   const outside = await outsideBetween(reader, { from: season.startsOn, to: season.endsOn });
   // the two tables of the bridge are small (a row for each tie), so they are read whole rather than asked about each movement
-  const [paying, received] = await Promise.all([reader.select({ id: cashEntryLine.entryId }).from(cashEntryLine), reader.select({ id: inflowReceipt.entryId }).from(inflowReceipt)]);
+  const [paying, received] = await readTogether(reader, () => reader.select({ id: cashEntryLine.entryId }).from(cashEntryLine), () => reader.select({ id: inflowReceipt.entryId }).from(inflowReceipt));
   const tied = new Set([...paying, ...received].map((r) => r.id));
   return outside.filter((e) => !tied.has(e.id)).map((e) => ({ on: e.on, voce: e.voce, cents: e.cents }));
 }

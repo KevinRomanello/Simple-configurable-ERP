@@ -4,15 +4,16 @@ import pg from "pg";
 import { ensureAppRole } from "../src/db/app-role";
 import * as schema from "../src/db/schema";
 import { seedBase } from "../src/db/seed-base";
-import { adminUrl, TEST_APP_USER, testOwnerUrl } from "./db-urls";
+import { adminUrl, TEST_APP_USER, TEST_DB, testOwnerUrl } from "./db-urls";
 
 // Runs once before the whole test suite: fresh database, migrations, the API's limited user,
 // base data. All as the owner; the tests themselves run as the limited user.
 export default async function setup() {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
-  await admin.query("drop database if exists erp_test with (force)");
-  await admin.query("create database erp_test");
+  // the name is ours (TEST_DB is erp_test or erp_e2e), never typed by a person
+  await admin.query(`drop database if exists ${TEST_DB} with (force)`);
+  await admin.query(`create database ${TEST_DB}`);
   await admin.end();
 
   const pool = new pg.Pool({ connectionString: testOwnerUrl });

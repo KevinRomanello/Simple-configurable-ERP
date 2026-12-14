@@ -42,3 +42,14 @@ export async function runWrite<T>(actor: User, fn: (tx: Tx) => Promise<T>, optio
   if (saved !== null) noteChange(saved);
   return value;
 }
+
+/**
+ * Reads that do not depend on each other: together on the pool (each takes a connection of its own), one after the other inside a
+ * transaction, whose single connection answers one query at a time (pg 8 queues the extra ones with a warning, pg 9 refuses them).
+ */
+export async function readTogether<T extends unknown[]>(reader: unknown, ...reads: { [K in keyof T]: () => PromiseLike<T[K]> }): Promise<T> {
+  if (reader === db) return (await Promise.all(reads.map((read) => read()))) as T;
+  const out: unknown[] = [];
+  for (const read of reads) out.push(await read());
+  return out as T;
+}

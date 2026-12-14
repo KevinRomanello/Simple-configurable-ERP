@@ -1,4 +1,4 @@
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { parseFlexibleDate } from "@erp/calc";
 import { num, plain, str } from "./cells";
 

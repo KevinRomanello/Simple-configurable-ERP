@@ -32,13 +32,13 @@ beforeEach(async () => {
 const cookiesOf = (headers: Record<string, any>): string[] => [headers["set-cookie"] ?? []].flat();
 const cookieNamed = (headers: Record<string, any>, name: string) =>
   cookiesOf(headers).find((c) => c.startsWith(`${name}=`));
-const valueOf = (setCookie: string) => setCookie.split(";")[0]!;
+const cookieValue = (setCookie: string) => setCookie.split(";")[0]!;
 
 /** Walks the whole sign-in: start, "go to Google", come back with a code. */
 async function signIn(callbackState?: string) {
   const anonymous = api.anonymous();
   const start = await anonymous.get("/api/auth/login");
-  const loginCookie = valueOf(cookieNamed(start.headers, "erp_login")!);
+  const loginCookie = cookieValue(cookieNamed(start.headers, "erp_login")!);
   const state = new URL(start.headers.location).searchParams.get("state")!;
   return anonymous.get(`/api/auth/callback?code=abc&state=${callbackState ?? state}`, { cookie: loginCookie });
 }
@@ -146,24 +146,24 @@ describe("signing in with Google", () => {
     expect(session).toMatch(/Max-Age=86400/i);
     expect(session).not.toMatch(/Secure/i); // the test address is http
 
-    const me = await api.anonymous().withCookie("/api/me", valueOf(session));
+    const me = await api.anonymous().withCookie("/api/me", cookieValue(session));
     expect(me.body).toMatchObject({ email: "newcomer@team.test", name: "New Comer", role: "viewer", areaIds: [] });
   });
 
   it("makes an address listed in ADMIN_EMAILS an admin, and promotes an existing account", async () => {
     identity = { email: "Boss@Team.test", name: "The Boss" };
     const first = await signIn();
-    expect((await api.anonymous().withCookie("/api/me", valueOf(cookieNamed(first.headers, "erp_token")!))).body.role).toBe("admin");
+    expect((await api.anonymous().withCookie("/api/me", cookieValue(cookieNamed(first.headers, "erp_token")!))).body.role).toBe("admin");
 
     await db.update(appUser).set({ role: "viewer" }).where(sql`lower(${appUser.email}) = 'boss@team.test'`);
     const again = await signIn();
-    expect((await api.anonymous().withCookie("/api/me", valueOf(cookieNamed(again.headers, "erp_token")!))).body.role).toBe("admin");
+    expect((await api.anonymous().withCookie("/api/me", cookieValue(cookieNamed(again.headers, "erp_token")!))).body.role).toBe("admin");
   });
 
   it("keeps the account, role and areas of someone who signs in again", async () => {
     await createUser({ email: "newcomer@team.test", role: "pm", areas: ["sw"] });
     const reply = await signIn();
-    const me = await api.anonymous().withCookie("/api/me", valueOf(cookieNamed(reply.headers, "erp_token")!));
+    const me = await api.anonymous().withCookie("/api/me", cookieValue(cookieNamed(reply.headers, "erp_token")!));
     expect(me.body).toMatchObject({ role: "pm" });
     expect(me.body.areaIds).toHaveLength(1);
     expect((await db.select().from(appUser).where(sql`lower(${appUser.email}) = 'newcomer@team.test'`))).toHaveLength(1);
@@ -225,7 +225,7 @@ describe("developer login", () => {
     expect((await dev.anonymous().get("/api/auth/config")).body.devLogin).toBe(true);
     const reply = await dev.anonymous().get("/api/auth/dev-login");
     expect(reply.status).toBe(302);
-    const me = await dev.anonymous().withCookie("/api/me", valueOf(cookieNamed(reply.headers, "erp_token")!));
+    const me = await dev.anonymous().withCookie("/api/me", cookieValue(cookieNamed(reply.headers, "erp_token")!));
     expect(me.body).toMatchObject({ email: "boss@team.test", role: "admin" });
     await dev.app.close();
   });

@@ -24,7 +24,7 @@ const ok = <T = any>(reply: { status: number; body: any }, status = 200): T => {
 async function teamSchema() {
   const areas = ok(await api.post("/api/registry/tables", { name: "Areas", section: "HR" }), 201);
   ok(await api.patch(`/api/registry/fields/${areas.fields[0].id}`, { name: "Tag" }));
-  const people = ok(await api.post("/api/registry/tables", { name: "People", section: "HR" }), 201);
+  ok(await api.post("/api/registry/tables", { name: "People", section: "HR" }), 201);
   const field = async (body: object) => ok(await api.post(`/api/registry/tables/People/fields`, body), 201);
   await field({ name: "Surname", type: "text", options: { transform: "title" } });
   await field({ name: "Email", type: "email", unique: true });

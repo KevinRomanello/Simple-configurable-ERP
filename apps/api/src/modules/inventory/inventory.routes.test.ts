@@ -20,22 +20,6 @@ async function itemWithStock(name = "M3 screw", quantity = "100", extra: object 
   return body.item as { id: number; name: string };
 }
 
-/** A project and a line of the budget that was bought: `quantity` units at `unit` euros net, 22% VAT. */
-async function boughtLine(options: { quantity?: number; unit?: string; item?: string; area?: string; sponsorType?: string } = {}) {
-  const project = (await api.post("/api/budget/projects", { areaCode: options.area ?? "sw", name: "Brakes" })).body;
-  const line = (await api.post(`/api/budget/projects/${project.id}/lines`, { item: options.item ?? "Pressure sensor", category: "Components" })).body;
-  await api.patch(`/api/budget/lines/${line.id}`, {
-    version: 1,
-    figures: {
-      actual: {
-        quantity: options.quantity ?? 10, unitNetCost: options.unit ?? "5", sponsorType: options.sponsorType ?? "none",
-        vatRate: 22, purchaseDate: "2026-10-01",
-      },
-    },
-  });
-  return { project, line };
-}
-const arrivalOf = async (areaCode: string) => (await api.get(`/api/budget/areas/${areaCode}/sheet`)).body.projects[0].lines[0].arrival;
 
 describe("the lists the forms are built from", () => {
   it("offers the locations, the units and which fields each category shows", async () => {

@@ -7,16 +7,18 @@ import { cashEntryLine, inflowReceipt } from "../../db/schema/treasury-budget";
 import { canManageCash, type User } from "../../platform/auth/auth.service";
 import { inflowsByIds, lineLabels, type InflowReceipt } from "../../modules/budget/budget.public";
 import { entriesByIds, type EntryLink } from "../../modules/treasury/treasury.public";
+import { readTogether } from "../../core/tx";
 
 // What the two tables of the bridge say (docs/registro-di-cassa.md, section 5): which movement received which expected inflow, and which
 // payments paid which lines of the budget. What the register and the budget ask of the bridge is answered from here (the contract file wires it).
 
 /** What each movement is tied to: the inflow it received (with its name, from the budget) and the lines it paid (with their item). */
 export async function linksOfEntries(reader: Db): Promise<EntryLink[]> {
-  const [receipts, paid] = await Promise.all([
-    reader.select({ entryId: inflowReceipt.entryId, inflowId: inflowReceipt.inflowId }).from(inflowReceipt),
-    reader.select({ entryId: cashEntryLine.entryId, lineId: cashEntryLine.lineId, amount: cashEntryLine.amount }).from(cashEntryLine).orderBy(asc(cashEntryLine.id)),
-  ]);
+  const [receipts, paid] = await readTogether(
+    reader,
+    () => reader.select({ entryId: inflowReceipt.entryId, inflowId: inflowReceipt.inflowId }).from(inflowReceipt),
+    () => reader.select({ entryId: cashEntryLine.entryId, lineId: cashEntryLine.lineId, amount: cashEntryLine.amount }).from(cashEntryLine).orderBy(asc(cashEntryLine.id)),
+  );
   const inflows = new Map((await inflowsByIds(reader, receipts.map((r) => r.inflowId))).map((i) => [i.id, i.sourceName]));
   const labels = await lineLabels(reader, [...new Set(paid.map((p) => p.lineId))]);
 

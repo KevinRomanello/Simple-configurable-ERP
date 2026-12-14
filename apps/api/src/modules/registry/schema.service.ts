@@ -338,7 +338,7 @@ function checkRefs(formula: string): number[] {
 }
 
 /** What still uses a field (so it cannot go), or null. */
-function usedBy(reg: Registry, field: Field, pair: number[]): string | null {
+function usedBy(reg: Registry, pair: number[]): string | null {
   const name = (f: Field) => `${reg.table(f.tableId)?.name ?? "?"} › ${f.name}`;
   for (const f of reg.snapshot.fields) {
     if (pair.includes(f.id)) continue;
@@ -405,7 +405,7 @@ export async function deleteField(fieldId: number) {
   if (!field) throw notFound("Field");
   const { reg, table, actor } = await managed(field.tableId);
   const pair = field.type === "link" && field.options.inverseId !== undefined ? [field.id, field.options.inverseId] : [field.id];
-  const user = usedBy(reg, field, pair);
+  const user = usedBy(reg, pair);
   if (user) throw conflict(`${field.name} is used by ${user}: change that first`);
   // another module may use it (the roles of the ERP): it says so, the registry does not know it
   const outside = await usedOutside({ fieldIds: pair });

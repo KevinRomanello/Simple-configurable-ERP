@@ -462,7 +462,7 @@ function NewView({ table, onDone }: { table: RegTable; onDone: () => void }) {
   const [form, setForm, saved] = useDraft<NewViewDraft>(`registry:new-view:${table.id}`, initial);
   const { name, type, by, until } = form;
   const setOf = fieldSetter(setForm);
-  const [setName, setType, setBy, setUntil] = [setOf("name"), setOf("type"), setOf("by"), setOf("until")];
+  const [setName, setBy, setUntil] = [setOf("name"), setOf("by"), setOf("until")];
   const dates = table.fields.filter((f) => DATE_TYPES.includes(f.type));
   const choices = table.fields.filter((f) => f.type === "select");
   const pictures = table.fields.filter((f) => f.type === "attachment");

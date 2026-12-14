@@ -1,12 +1,11 @@
 import { areaSheet, computeLines, grossCents, netCents, type AreaSheet, type CalcLine, type Phase } from "@erp/calc";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../../core/contracts";
 import { anyOf } from "../../core/sql";
 import { conflict, forbidden, invalid, notFound } from "../../core/errors";
 import { toScaled } from "../../core/money";
 import { LIMITS } from "../../core/validation";
 import { runWrite, type Tx } from "../../core/tx";
-import { db } from "../../db/client";
 import { budgetLine, fund, lineFigures, lineFund, project, supplier } from "../../db/schema/budget";
 import { area } from "../../db/schema/platform";
 import { loadSnapshot } from "./snapshot";
@@ -255,7 +254,7 @@ async function saveFigures(tx: Tx, lineId: number, phase: Phase, change: Figures
     .values({ lineId, phase, ...values })
     .onConflictDoUpdate({ target: [lineFigures.lineId, lineFigures.phase], set: values })
     .returning({ id: lineFigures.id });
-  if (patch.fundIds !== undefined) await saveFunds(tx, saved!.id, patch.fundIds, phase);
+  if (patch.fundIds !== undefined) await saveFunds(tx, saved!.id, patch.fundIds);
 }
 
 /**
@@ -264,7 +263,7 @@ async function saveFigures(tx: Tx, lineId: number, phase: Phase, change: Figures
  * for a fund that is not enough), a gift only alone (it covers everything) and never a sponsor
  * whose money goes into the bank.
  */
-async function saveFunds(tx: Tx, figuresId: number, ids: number[], phase: Phase) {
+async function saveFunds(tx: Tx, figuresId: number, ids: number[]) {
   const found = ids.length > 0 ? await tx.select().from(fund).where(inArray(fund.id, ids)) : [];
   if (new Set(ids).size !== ids.length) throw invalid("The same fund is chosen twice");
   const chosen = ids.map((id) => {

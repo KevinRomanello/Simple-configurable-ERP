@@ -24,7 +24,11 @@ services:
   api:
     build: .
     restart: unless-stopped
-    command: pnpm --filter @erp/api dev
+    # the dependencies are installed in the image: when the lockfile of the computer is newer, it says to rebuild (docs/avvio.md)
+    command:
+      - sh
+      - -c
+      - cmp -s /host/pnpm-lock.yaml /app/pnpm-lock.yaml || echo "WARNING - the dependencies changed since this image was built, run docker compose up -d --build"; exec pnpm --filter @erp/api dev
     environment:
       # the API's own user (created by `pnpm db:roles`) and the owner of the tables (migrations, seed)
       DATABASE_URL: postgres://erp_app:${APP_DB_PASSWORD:-erp_app_dev_password}@db:5432/${POSTGRES_DB}
@@ -47,6 +51,10 @@ services:
       - ./apps/api/src:/app/apps/api/src
       - ./apps/api/test:/app/apps/api/test
       - ./apps/api/drizzle:/app/apps/api/drizzle
+      # the configurations too, so a change to them counts without rebuilding
+      - ./apps/api/vitest.config.ts:/app/apps/api/vitest.config.ts
+      - ./apps/api/tsconfig.json:/app/apps/api/tsconfig.json
+      - ./pnpm-lock.yaml:/host/pnpm-lock.yaml:ro
       - ./packages/calc/src:/app/packages/calc/src
       - ./packages/registry/src:/app/packages/registry/src
       # the importer runs inside this container (load, reconcile), so it must be live too
@@ -55,7 +63,10 @@ services:
   web:
     build: .
     restart: unless-stopped
-    command: pnpm --filter @erp/web dev
+    command:
+      - sh
+      - -c
+      - cmp -s /host/pnpm-lock.yaml /app/pnpm-lock.yaml || echo "WARNING - the dependencies changed since this image was built, run docker compose up -d --build"; exec pnpm --filter @erp/web dev
     environment:
       API_URL: http://api:3000
     ports:
@@ -65,6 +76,9 @@ services:
     volumes:
       - ./apps/web/src:/app/apps/web/src
       - ./apps/web/index.html:/app/apps/web/index.html
+      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts
+      - ./apps/web/tsconfig.json:/app/apps/web/tsconfig.json
+      - ./pnpm-lock.yaml:/host/pnpm-lock.yaml:ro
       - ./packages/calc/src:/app/packages/calc/src
       - ./packages/registry/src:/app/packages/registry/src
 

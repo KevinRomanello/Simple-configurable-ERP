@@ -59,6 +59,25 @@ describe("areaSheet", () => {
     expect(sheet.total.actual.teamVatCents).toBe(0);
   });
 
+  it("orders the projects by their position, and the older first when two have the same", () => {
+    const shuffled = snapshot({
+      projects: [
+        { id: 7, areaId: 1, name: "Third", ownerName: null, position: 3 },
+        { id: 5, areaId: 1, name: "Second, newer", ownerName: null, position: 2 },
+        { id: 4, areaId: 1, name: "Second, older", ownerName: null, position: 2 },
+        { id: 9, areaId: 1, name: "First", ownerName: null, position: 1 },
+      ],
+    });
+    expect(areaSheet(shuffled, "mt-dmt").projects.map((p) => p.name)).toEqual(["First", "Second, older", "Second, newer", "Third"]);
+  });
+
+  it("says whether the area is worked out from the register (ADMINISTRATION) or written by hand", () => {
+    expect(sheet.area.derived).toBe(false);
+    const withDerived = snapshot();
+    withDerived.areas.push({ id: 9, code: "administration", name: "ADMINISTRATION", position: 9, derived: true });
+    expect(areaSheet(withDerived, "administration").area.derived).toBe(true);
+  });
+
   it("rejects an unknown area", () => {
     expect(() => areaSheet(s, "nope")).toThrow(/Unknown area/);
   });

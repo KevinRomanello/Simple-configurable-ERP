@@ -7,6 +7,7 @@ Stato al 13 dicembre 2026: **gli script ci sono e sono provati sul database di s
 | File | Cosa fa |
 | --- | --- |
 | `tools/backup/backup.sh` | la copia di ogni notte: `pg_dump` dentro il contenitore del database, cifrata con una chiave (AES-256), **ricontrollata** (si decifra e `pg_restore --list` la deve leggere tutta), tenuta qui per 14 giorni e copiata fuori dal server. Se qualcosa va storto si ferma, toglie il file a metà e avvisa |
+| `tools/backup/full-check.sh` | tutto il percorso, su un database che si può buttare: il backup, la prova di ogni mese, poi il database **cancellato** e ripristinato dalla copia come al §5, i permessi dell'utente dell'API rifatti, ogni tabella confrontata con com'era prima e una lettura come utente dell'API. Parte solo con `ALLOW_DROP=yes`; lo usa la CI a ogni modifica ([ci.md](ci.md)). **Mai su un server con dati veri** |
 | `tools/backup/restore-check.sh` | la prova di ogni mese: ripristina una copia (l'ultima, o quella indicata) in un database a parte, `erp_restore_check`, confronta le righe tabella per tabella con il database vero e poi lo cancella. Il database vero è solo letto |
 
 Il database contiene **tutto**: dati, storico, immagini e schede PDF dell'inventario, file di REGISTRY. Un solo `pg_dump` basta.
@@ -74,7 +75,9 @@ Si perdono le modifiche fatte dopo la copia: **al massimo un giorno** con la cop
 - Errori: con la chiave sbagliata la prova si ferma («bad decrypt»); con il database spento il backup si ferma, dice `backup FAILED` e non lascia file a metà.
 - Le copie e la chiave di prova sono state cancellate.
 
-**Non provato:** il ripristino completo del §5 (va fatto la prima volta sul server, al punto 7 del §3), la copia verso uno storage vero, il servizio di avvisi.
+**Il ripristino completo del §5** (13 dicembre 2026, dopo), con `full-check.sh` su un database a parte riempito con i dati di base e quelli dimostrativi: database cancellato, copia ripristinata, `db:migrate` e `db:roles`, 60 tabelle con le stesse righe e l'utente dell'API che legge di nuovo. Provato anche che la prova se ne accorge se i permessi non vengono rifatti («the API's user cannot read») e che senza `ALLOW_DROP=yes` non parte. Gira in CI a ogni modifica.
+
+**Non provato:** la copia verso uno storage vero e il servizio di avvisi (dipendono dal server); il ripristino sul server vero resta il punto 7 del §3, da fare una volta prima di andare online.
 
 ## 7. L'avviso se l'app è giù
 

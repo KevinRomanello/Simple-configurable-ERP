@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import { AppError, forbidden } from "../../core/errors";
 
 // Sign in with Google (OpenID Connect, authorization code flow with PKCE).
@@ -90,7 +90,7 @@ export function createGoogleClient(options: GoogleOptions, deps: GoogleDeps = {}
       const { id_token: idToken } = (await response.json()) as { id_token?: string };
       if (!idToken) throw new AppError(401, "Google sent no identity");
 
-      let claims;
+      let claims: JWTPayload;
       try {
         ({ payload: claims } = await jwtVerify(idToken, keys, { issuer: ISSUERS, audience: options.clientId }));
       } catch {

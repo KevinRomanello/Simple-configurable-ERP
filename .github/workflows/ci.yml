@@ -53,7 +53,7 @@ jobs:
       # The exact pnpm version of package.json ("packageManager"), installed with npm
       # because corepack in some Node versions fails to verify signatures.
       - name: Install pnpm
-        run: npm install -g pnpm@12.14.0
+        run: npm install -g pnpm@12.29.0
 
       - name: Find the pnpm store
         id: pnpm-store
@@ -77,11 +77,90 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
-      - name: Tests (engine, API, importer, web)
-        run: pnpm test
+      # Biome (biome.jsonc): the rules that find bugs stop the build; the ones to review are warnings in the log
+      - name: Lint
+        run: pnpm lint
+
+      # every test, with how much of the code they reach: below the threshold of a package the build stops (docs/collaudo.md)
+      - name: Tests with coverage (engines, API, web)
+        run: pnpm coverage
+
+      - name: Tests of the importer
+        run: pnpm --filter @erp/import-xlsx test
 
       - name: Build the web app
         run: pnpm --filter @erp/web build
+
+  # The browser tests (apps/e2e): the site and the API started on a database of their own, a real Chromium.
+  browser:
+    name: Tests in the browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: erp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp -d erp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_OWNER_URL: postgres://erp:ci_password@localhost:5432/erp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pnpm
+        run: npm install -g pnpm@12.29.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install the browsers (Chromium, Firefox, WebKit)
+        run: pnpm --filter @erp/e2e exec playwright install --with-deps chromium firefox webkit
+      - name: Tests in the browser
+        run: pnpm --filter @erp/e2e e2e
+      # what happened, page by page, when a test fails (open it with "npx playwright show-trace")
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report
+          retention-days: 7
+
+  # The backup scripts (docs/backup.md) on the database of the development stack, filled with the base and demo data: a backup,
+  # the monthly check, then the database dropped and restored from the copy, as on the day it is lost.
+  backup:
+    name: Backup and restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_OWNER_URL: postgres://erp:erp_dev_password@localhost:5432/erp
+      DATABASE_URL: postgres://erp_app:erp_app_dev_password@localhost:5432/erp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pnpm
+        run: npm install -g pnpm@12.29.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: A database, filled
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait db
+          pnpm db:migrate && pnpm db:roles && pnpm db:seed && pnpm db:seed-demo
+      - name: Backup, the monthly check, and the whole way back
+        run: |
+          openssl rand -base64 48 > backup.key
+          mkdir -p offsite
+          ALLOW_DROP=yes BACKUP_KEY_FILE=backup.key BACKUP_COPY='cp "$1" offsite/' SETUP="pnpm db:migrate && pnpm db:roles" ./tools/backup/full-check.sh
 
   image:
     name: Docker image and Compose file

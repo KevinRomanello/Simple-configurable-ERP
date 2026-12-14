@@ -73,7 +73,7 @@ export async function ensureFixedTables(): Promise<void> {
 }
 
 /** The value of a column as the registry holds it: money in euros (it is only shown, never calculated with again). */
-function valueOf(column: FixedColumn, value: unknown): unknown {
+function cellValue(column: FixedColumn, value: unknown): unknown {
   if (value === null || value === undefined || value === "") return undefined;
   return column.kind === "money" ? (value as number) / 100 : value;
 }
@@ -103,7 +103,7 @@ export async function fixedContent(tableId: number, declared: FixedTable, fields
     id: index - tableId * 10_000_000,
     rowId: row.id,
     tableId,
-    data: Object.fromEntries(columns.map(({ column, field }) => [field, valueOf(column, row.values[column.key])])),
+    data: Object.fromEntries(columns.map(({ column, field }) => [field, cellValue(column, row.values[column.key])])),
     version: 1,
     createdAt: never,
     createdBy: null,

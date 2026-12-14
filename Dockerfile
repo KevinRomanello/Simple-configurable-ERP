@@ -3,7 +3,7 @@
 # so edits on the host reload the running container without a rebuild.
 FROM node:24-slim
 
-RUN npm install -g pnpm@12.14.0
+RUN npm install -g pnpm@12.29.0
 
 WORKDIR /app
 

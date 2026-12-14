@@ -247,7 +247,7 @@ describe("the BANK of CASH FLOW from the register", () => {
   const later = (days: number) => new Date(new Date(`${today()}T12:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10);
   const bank = async () => (await api.get("/api/budget/bank")).body;
   const cashFlow = async () => (await api.get("/api/budget/views/cashflow")).body;
-  const money = async (year: number, account: string, amount: string, on: string, direction = "in") =>
+  const money = async (_year: number, account: string, amount: string, on: string, direction = "in") =>
     api.post("/api/treasury/entries", entry({ on, account, direction, amount, description: "x" }));
 
   it("is the one written by hand while the register cannot say, and the register's Cassa + Banca once it can", async () => {

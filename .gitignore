@@ -11,6 +11,12 @@ dist/
 # Local tooling output
 coverage/
 .vite/
+# what the browser tests leave (apps/e2e): reports and traces of a run
+test-results/
+playwright-report/
+# what the mutation testing leaves (reports, its working copy)
+reports/
+.stryker-tmp*/
 
 # database copies (real data): never in the repository
 *.dump

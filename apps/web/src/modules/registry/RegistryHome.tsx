@@ -81,7 +81,7 @@ function NewTable({ onDone }: { onDone: () => void }) {
     if (await act(async () => (id = (await make()).id))) {
       saved.discard();
       onDone();
-      navigate(`/registry/${id}`);
+      void navigate(`/registry/${id}`);
     }
   };
   return (

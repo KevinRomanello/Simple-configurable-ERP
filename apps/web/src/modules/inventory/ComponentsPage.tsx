@@ -126,7 +126,7 @@ function NewComponent({ lookups, onDone }: { lookups: InventoryLookups; onDone: 
     });
     if (ok) {
       saved.discard();
-      navigate(`/inventory/components/${id}`);
+      void navigate(`/inventory/components/${id}`);
     }
   };
 

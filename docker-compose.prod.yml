@@ -5,8 +5,16 @@ name: erp-prod
 
 x-api-image: &api-image ghcr.io/kevinromanello/simple-configurable-erp-api:${ERP_VERSION:-latest}
 
+# the logs of each container are kept in files of at most 10 MB, 5 of them: without a limit they grow until the disk is full
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
+    logging: *logging
     image: postgres:16
     restart: unless-stopped
     environment:
@@ -25,6 +33,7 @@ services:
   # Runs at every start, before the api: migrations, the API's own database user, the base data.
   # All three can be repeated safely.
   setup:
+    logging: *logging
     image: *api-image
     restart: "no"
     command: sh -c "pnpm db:migrate && pnpm db:roles && pnpm db:seed"
@@ -36,6 +45,7 @@ services:
         condition: service_healthy
 
   api:
+    logging: *logging
     image: *api-image
     restart: unless-stopped
     environment:
@@ -63,6 +73,7 @@ services:
       start_period: 15s
 
   web:
+    logging: *logging
     image: ghcr.io/kevinromanello/simple-configurable-erp-web:${ERP_VERSION:-latest}
     restart: unless-stopped
     environment:

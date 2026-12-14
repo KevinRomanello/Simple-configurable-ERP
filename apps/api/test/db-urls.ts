@@ -12,9 +12,14 @@ export const adminUrl = ownerSource;
 
 export const TEST_APP_USER = { name: "erp_app_test", password: "erp_app_test_password" };
 
+/** The test database: `erp_test` for these tests; the browser tests (apps/e2e) use their own, `erp_e2e`, so both can run at once. */
+export const TEST_DB = process.env.TEST_DB ?? "erp_test";
+// it goes into "create database": only a plain name
+if (!/^erp_[a-z0-9_]+$/.test(TEST_DB)) throw new Error(`TEST_DB must be a plain name such as erp_test, not "${TEST_DB}"`);
+
 function testDatabase(user?: { name: string; password: string }) {
   const url = new URL(ownerSource);
-  url.pathname = "/erp_test";
+  url.pathname = `/${TEST_DB}`;
   if (user) {
     url.username = user.name;
     url.password = user.password;

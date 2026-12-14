@@ -283,7 +283,10 @@ async function resolveAccounts(tx: Tx, sheet: ApplyInput): Promise<(title: strin
 /** Rows of other years, one year at a time against the register: which ones it does not have. */
 async function siteEntriesOf(tx: Tx, rows: SheetRowInput[]): Promise<Map<number, SiteEntry[]>> {
   const years = [...new Set(rows.map((r) => yearOf(r.on)))];
-  return new Map(await Promise.all(years.map(async (y) => [y, await siteEntries(tx, y)] as const)));
+  // inside the transaction: one year after the other (its single connection takes one query at a time)
+  const found = new Map<number, SiteEntry[]>();
+  for (const y of years) found.set(y, await siteEntries(tx, y));
+  return found;
 }
 
 function matchOutside(rows: SheetRowInput[], site: Map<number, SiteEntry[]>): Set<number> {

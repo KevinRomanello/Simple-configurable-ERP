@@ -6,7 +6,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "coverage": "vitest run --coverage --coverage.include='src/**' --coverage.exclude='**/*.test.*' --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html --coverage.thresholds.lines=43 --coverage.thresholds.branches=43"
   },
   "dependencies": {
     "@erp/calc": "workspace:*",

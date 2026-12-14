@@ -28,7 +28,7 @@ La differenza tra le due cose si riassume in sei parole: **chi sei, chi può far
 | **Test dell'API** | `global-setup` cancella e ricrea il database `erp_test` con le credenziali di `DATABASE_URL` | ok in sviluppo; non va mai lanciato contro il database di produzione | i test girano solo in locale e in CI, mai sul server |
 | **Importer dal foglio** | `load -- --replace` cancella e ricarica | serve una volta per la migrazione; dopo, pericoloso | si usa una sola volta; poi viene tolto dal server o protetto |
 | **Sicurezza delle richieste** | l'API ha già intestazioni di sicurezza, limite di richieste, controllo CSRF e cookie sicuri; **mancano** HTTPS e le intestazioni delle *pagine* del sito (CSP, HSTS), che le serve un altro programma | su Internet servono | si decide col proxy (da fare) |
-| **Logging** | JSON su standard output, visto con `docker compose logs` | basta per un servizio piccolo | rotazione dei log (Docker la fa se configurata) e un controllo esterno di raggiungibilità |
+| **Logging** | JSON su standard output, visto con `docker compose logs` | basta per un servizio piccolo | **rotazione fatta** il 13 dicembre 2026: in `docker-compose.prod.yml` ogni contenitore tiene al massimo 5 file da 10 MB (`x-logging`); resta il controllo esterno di raggiungibilità ([backup.md](backup.md), §7) |
 
 Non temporanei (restano così): gli importi in interi, la logica nel pacchetto `calc`, i vincoli del database, il pattern "rotta sottile + servizio", il blocco ottimistico sulle voci, la struttura delle tabelle.
 
@@ -55,7 +55,7 @@ Le stime sono mie e non misurate: **S** ≈ 1 ora, **M** ≈ 2 ore, **L** ≈ 3�
 | B1 | Risposte del tesoriere alle **sette domande** (Q1–Q7) → impostazioni al posto degli hardcode (e dove serve, tabelle). Risposte del 21/10/2026: Q1, Q3, Q5, Q7 chiuse; Q4 chiusa il 28/10/2026 (restano separate); restano Q2 e Q6 ([sponsor-e-fondi.md](sponsor-e-fondi.md#8-decisioni-del-tesoriere-21-ottobre-2026-e-cosa-resta-aperto)) | M |
 | B2 | **Revisione del layout con un designer**: menu, tabelle, griglia e grafici non sono disegnati su Figma; il logo | M |
 | B3 | **Pagina di amministrazione**: categorie, aliquote IVA, scadenze, soglie (utenti e ruoli ci sono già) | L |
-| B4 | **Test dell'interfaccia** (Playwright): i percorsi principali, per non rompere niente a ogni modifica | M |
+| B4 | **Test dell'interfaccia** (Playwright): i percorsi principali, per non rompere niente a ogni modifica | M — **fatto** il 13 dicembre 2026 (`apps/e2e`, in CI; [collaudo.md](collaudo.md)) |
 | B5 | **Parallelo con il foglio per due chiusure mensili** (dal piano originale): stessi dati sui due sistemi, differenze spiegate | attività del team |
 | B6 | Una **revisione del codice** da parte di una persona del team: gran parte è stato scritto con un assistente, e deve essere comprensibile a chi lo manterrà | attività del team |
 

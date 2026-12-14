@@ -6,6 +6,7 @@ import { inventoryItem, itemParamValue, itemType, itemTypeParam, location } from
 import { area, category } from "../../db/schema/platform";
 import { canManageInventory, getCurrentUser } from "../../platform/auth/auth.service";
 import { paramNumber, type CreateParamInput, type ParamFilter, type UpdateParamInput } from "./inventory.schema";
+import { readTogether } from "../../core/tx";
 
 // The types of the inventory (Resistor, Screw…) and their parameters, kept on the Settings page by
 // those who keep the inventory, and what is written in them for each item. docs/inventario.md, §19.
@@ -442,7 +443,7 @@ export async function valuesByItem(reader: Reader = db, itemId?: number): Promis
     .from(itemParamValue)
     .innerJoin(inventoryItem, eq(inventoryItem.id, itemParamValue.itemId))
     .where(itemId === undefined ? undefined : eq(itemParamValue.itemId, itemId));
-  const [types, params] = await Promise.all([typeRows(reader), reader.select().from(itemTypeParam)]);
+  const [types, params] = await readTogether(reader, () => typeRows(reader), () => reader.select().from(itemTypeParam));
   const ofType = new Map<number, Set<number>>();
   const paramIds = (typeId: number) => ofType.get(typeId) ?? ofType.set(typeId, new Set(paramsOfType(types, params, typeId).map((p) => p.id))).get(typeId)!;
   const byItem = new Map<number, ParamValues>();

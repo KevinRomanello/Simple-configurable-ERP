@@ -132,7 +132,7 @@ export function recordPermission(reg: Registry, table: Table, record: RecordRow,
 }
 
 /** Whether somebody can see at least some of the records of a table (to list it in the menu). */
-export function canSeeTable(reg: Registry, table: Table, viewer: Viewer): boolean {
+export function canSeeTable(_reg: Registry, table: Table, viewer: Viewer): boolean {
   if (table.fixed) return viewer.fixed?.[table.id] !== undefined;
   return viewer.isAdmin || table.access.some((r) => (r.who.kind === "self" ? viewer.personId !== null : isWho(r, viewer)));
 }

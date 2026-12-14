@@ -19,9 +19,20 @@ describe("patterns that could block the server", () => {
   });
 
   it("refuses a repetition inside a repetition, a repeated choice, a back-reference", () => {
-    for (const slow of ["(a+)+$", "(a*)*", "([a-z]+)*@", "(.*a){10}", "^(([a-z])+.)+[A-Z]([a-z])+$", "(a|aa)+", "(x|y)*z", "(a)\\1", "(?<x>a)\\k<x>", "((ab)*c)+"]) {
+    for (const slow of ["(a+)+$", "(a*)*", "([a-z]+)*@", "(.*a){10}", "^(([a-z])+.)+[A-Z]([a-z])+$", "(a|aa)+", "(x|y)*z", "(a)\\1", "(?<x>a)\\k<x>", "((ab)*c)+", "(a?a?)+a$", "(a?b?)*$"]) {
       expect(slowPattern(slow), slow).not.toBeNull();
     }
+  });
+
+  it("sees a repetition written with an escape or with braces, and reads classes of characters as one character", () => {
+    for (const slow of ["(\\d+)+$", "(\\w{2,})*", "(a{2,10})+", "([^\"]+)+", "((ab)+c)*"]) expect(slowPattern(slow), slow).not.toBeNull();
+    for (const ok of ["[]a]+", "[^]]+", "^[\\]x]+$", "^(abc)+$", "((ab)c)+", "(ab)(cd)+", "\\(a\\)+", "^[a-z]{2,10}$"]) expect(slowPattern(ok), ok).toBeNull();
+  });
+
+  it("says which kind of pattern it refuses", () => {
+    expect(slowPattern("(a+)+")).toContain("repetition inside a repetition");
+    expect(slowPattern("(a|b)+")).toContain("repeated choice");
+    expect(slowPattern("(a)\\1")).toContain("back-reference");
   });
 
   it("a formula whose pattern comes from a value does not run a slow one: it gives an error, at once", () => {

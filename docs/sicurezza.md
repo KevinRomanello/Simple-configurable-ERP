@@ -49,7 +49,7 @@ Stato: **fatto** (con la prova che lo controlla), **parziale**, **manca**. Le si
 | S10 | I ruoli (`admin`, `pm` per area, `viewer`) e le spunte Treasury e Sponsors valgono **nel server**, mai solo nascondendo pulsanti | fatto | `roles.test.ts`, test delle rotte di ogni modulo |
 | S11 | REGISTRY: regole per tabella, gruppo, proprio record, solo i record di un filtro; campi nascosti e in sola lettura, anche nell'export, nello storico, nei filtri e nella ricerca | fatto | `registry.routes.test.ts` («without rules only the admins…», «a group edits some fields only…», «a rule only on some records…»), `registry.test.ts` nel motore |
 | S12 | Un modulo spento risponde 404 e gli altri non lo interrogano | fatto | `appmodules.routes.test.ts`, `combinations.routes.test.ts` |
-| S13 | Le prove dei permessi nel browser con un viewer e un pm veri | manca | solo i test dell'API; vedi §5 |
+| S13 | Le prove dei permessi nel browser con un viewer e un pm veri | fatto | `apps/e2e/tests/roles.spec.ts` (Playwright, in CI) |
 
 ### Input e iniezioni
 
@@ -59,7 +59,7 @@ Stato: **fatto** (con la prova che lo controlla), **parziale**, **manca**. Le si
 | S21 | Nessuna SQL injection: solo query di Drizzle con parametri, niente `sql.raw`; REGISTRY non costruisce SQL dai filtri (filtra in memoria) | fatto | `security.test.ts` (controllo del codice e 8 payload classici in ogni campo di testo, 17 richieste ostili) |
 | S22 | Nessuna risposta 500 a un input ostile | fatto | `security.test.ts`, `robustness.test.ts` |
 | S23 | I testi entrano nella pagina solo come testo (React), il messaggio di accesso è una parola tradotta dal sito | fatto | `security.test.ts`, revisione |
-| S24 | Le espressioni regolari scritte da persone (i controlli dei moduli, `REGEX_*` nelle formule, il cui pattern può venire perfino da un valore scritto in un modulo pubblico) non possono bloccare il server (ReDoS) | fatto | `slowPattern` in `packages/registry/src/pattern.ts` rifiuta i pattern con una ripetizione dentro una ripetizione, una scelta ripetuta o un riferimento all'indietro: al salvataggio di un modulo e a ogni esecuzione. `pattern.test.ts` (pattern comuni accettati, pericolosi rifiutati, una formula con un pattern pericoloso finisce subito), `registry.routes.test.ts` |
+| S24 | Le espressioni regolari scritte da persone (i controlli dei moduli, `REGEX_*` nelle formule, il cui pattern può venire perfino da un valore scritto in un modulo pubblico) non possono bloccare il server (ReDoS) | fatto | `slowPattern` in `packages/registry/src/pattern.ts` rifiuta i pattern con una ripetizione (o una parte facoltativa, `?`) dentro una ripetizione, una scelta ripetuta o un riferimento all'indietro: al salvataggio di un modulo e a ogni esecuzione. `pattern.test.ts` (pattern comuni accettati, pericolosi rifiutati, una formula con un pattern pericoloso finisce subito), `registry.routes.test.ts`, e `properties.test.ts`: migliaia di pattern generati da una piccola grammatica, nessuno di quelli accettati è lento. Quella prova ha trovato un buco del controllo (`(a?a?)+a$`, 73 secondi su 20 caratteri, era accettato), corretto il 13 dicembre 2026 |
 | S25 | Le formule di REGISTRY e dei controlli dei moduli girano nel motore delle formule, mai come codice JavaScript | fatto | `formula.test.ts` |
 
 ### Ingressi aperti
@@ -110,7 +110,7 @@ Stato: **fatto** (con la prova che lo controlla), **parziale**, **manca**. Le si
 | # | Requisito | Stato | Come si controlla |
 | --- | --- | --- | --- |
 | S70 | Copia notturna del database intero (dati, immagini, PDF: sono tutti nel database), cifrata, ricontrollata, **fuori dal server** | pronto, da attivare sul server | `tools/backup/backup.sh`, provato il 13 dicembre 2026 ([backup.md](backup.md)) |
-| S71 | Ripristino provato (una volta al mese) e procedura scritta | parziale | `tools/backup/restore-check.sh` provato (60 tabelle identiche); procedura in [backup.md](backup.md) §5, il ripristino completo da provare la prima volta sul server |
+| S71 | Ripristino provato (una volta al mese) e procedura scritta | parziale | `tools/backup/restore-check.sh` provato (60 tabelle identiche); procedura in [backup.md](backup.md) §5, provata tutta (database cancellato, ripristinato, permessi rifatti, stesse righe) da `tools/backup/full-check.sh` in CI a ogni modifica; resta da farla una volta sul server vero |
 | S72 | Un avviso se l'app è giù o se il backup non è riuscito | parziale | il backup chiama un servizio di avvisi (`BACKUP_PING_URL`); per l'app giù serve un controllo da fuori su `/api/health`, da concordare con chi gestisce il server ([backup.md](backup.md) §7) |
 | S73 | Quanto si può perdere e in quanto si torna su: al massimo un giorno di dati (copia notturna), qualche ora per tornare | proposta | da confermare con la squadra |
 
@@ -143,7 +143,7 @@ Le prove girano a ogni modifica in CI ([ci.md](ci.md)) e in locale ([avvio.md](a
 2. ~~**Le due prove instabili** di mezzanotte~~ (corrette, con la prova che lo impedisce); la protezione di `main` (S66) aspetta la decisione su come si lavora con git.
 3. ~~**ReDoS e limite sui moduli pubblici** (S24, S35), le prove ostili sugli ingressi aperti (S36)~~: fatti il 13 dicembre 2026.
 4. ~~**Una passata su OWASP ASVS livello 1**~~: fatta, §6; restano i punti parziali scritti lì.
-5. **Prove nel browser** (Playwright) con un viewer e un pm veri (S13).
+5. ~~**Prove nel browser** (Playwright) con un viewer e un pm veri (S13)~~: fatte il 13 dicembre 2026.
 6. **GDPR**: anonimizzare una persona anche nello storico (S41), la conservazione (S42), l'informativa (S43).
 
 Le prestazioni hanno il loro documento: [prestazioni.md](prestazioni.md).
@@ -161,7 +161,7 @@ ASVS 5.0 divide i controlli di sicurezza di un'applicazione in 17 capitoli. Ques
 | V5 File | fatto | numero, dimensione e tipo controllati, e il contenuto deve essere quello dichiarato (S31); i file stanno nel database, mai in un percorso scelto da chi li manda; serviti come allegato e con `nosniff` |
 | V6 Autenticazione | fatto (delegata) | l'accesso lo fa il proxy dell'organizzazione o Google (S1): l'app non tiene password di persone; il login di sviluppo non può restare acceso (S5); limite sui tentativi (S6). Le password delle viste pubbliche sono con `scrypt` |
 | V7 Sessioni | parziale | con Google: JWT di 24 ore in un cookie `HttpOnly`; l'uscita toglie il cookie ma una copia rubata del token resta valida fino alla scadenza (è senza stato); una persona disattivata è fuori subito (S4). Con il proxy dell'organizzazione, il modo in uso, la sessione è del proxy |
-| V8 Autorizzazione | fatto | tutto nel server, per ruolo, area, tabella, record e campo, con le prove (S10–S12); manca solo la prova nel browser (S13) |
+| V8 Autorizzazione | fatto | tutto nel server, per ruolo, area, tabella, record e campo, con le prove (S10–S12); provati anche nel browser con viewer, User e admin (S13) |
 | V9 Token autocontenuti | fatto | JWT firmati con algoritmo fissato (`HS256`) e destinatario controllato (`tokens.ts`) |
 | V10 OAuth e OIDC | fatto | il login con Google controlla emittente, destinatario e dominio (`google.ts`); oggi è spento a favore del proxy |
 | V11 Crittografia | fatto | `scrypt` per le password delle viste, HMAC-SHA256 per i link personali e i webhook, confronti a tempo costante, token dei servizi salvati solo come hash, backup cifrati (AES-256) |

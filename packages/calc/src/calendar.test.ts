@@ -72,7 +72,10 @@ describe("parseFlexibleDate", () => {
 
   it("never throws, whatever it is given", () => {
     let seed = 7;
-    const next = (n: number) => ((seed = (seed * 1664525 + 1013904223) % 4294967296), Math.floor((seed / 4294967296) * n));
+    const next = (n: number) => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return Math.floor((seed / 4294967296) * n);
+    };
     for (let i = 0; i < 5_000; i++) {
       const text = Array.from({ length: next(15) }, () => String.fromCharCode(32 + next(570))).join("");
       expect(() => parseFlexibleDate(text)).not.toThrow();

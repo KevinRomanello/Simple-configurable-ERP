@@ -7,7 +7,6 @@ import {
   integer,
   pgTable,
 } from "drizzle-orm/pg-core";
-import {  } from "./columns";
 import { regField, regView } from "./registry";
 
 /** Where the roles of the ERP come from when they are taken from the registry (docs/anagrafiche.md, §9). One row. */

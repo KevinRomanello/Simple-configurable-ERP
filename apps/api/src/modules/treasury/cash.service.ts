@@ -13,6 +13,7 @@ import { assertAccount, countedOf, keysOf, loadAccounts, type Account } from "./
 import type { CreateEntryInput, UpdateEntryInput } from "./cash.schema";
 import { periodOf, type Period } from "./period";
 import { entryChanging, entryLinks, type EntryLink } from "./treasury.links";
+import { readTogether } from "../../core/tx";
 
 // The register of the team's money (docs/registro-di-cassa.md): every movement on its accounts (Cassa, Banca, Paypal and the ones
 // added in Settings). Balances are never stored: they are worked out from the movements at every reading.
@@ -48,11 +49,12 @@ export interface Register {
 
 /** Every movement, every opening balance and the accounts: the register is small, and its balances run through all of it. */
 export async function loadRegister(reader: Reader = db): Promise<Register> {
-  const [entries, openings, accounts] = await Promise.all([
-    reader.select().from(cashEntry).orderBy(asc(cashEntry.entryOn), asc(cashEntry.id)),
-    reader.select().from(cashOpening),
-    loadAccounts(reader),
-  ]);
+  const [entries, openings, accounts] = await readTogether(
+    reader,
+    () => reader.select().from(cashEntry).orderBy(asc(cashEntry.entryOn), asc(cashEntry.id)),
+    () => reader.select().from(cashOpening),
+    () => loadAccounts(reader),
+  );
   return {
     entries: entries.map(entryOf),
     openings: openings.map((o) => ({ year: o.year, account: o.account, cents: toCents(o.amount) })),
@@ -170,7 +172,7 @@ export async function allMovements() {
 export async function addYear(input: { year: number; openings?: Record<CashAccount, string> }) {
   const actor = await assertCanManageCash();
   return runWrite(actor, async (tx) => {
-    const [register, added] = await Promise.all([loadRegister(tx), loadAddedYears(tx)]);
+    const [register, added] = await readTogether(tx, () => loadRegister(tx), () => loadAddedYears(tx));
     if (registerYears(register, added).includes(input.year)) throw conflict(`${input.year} is already in the register`);
     await tx.insert(cashYear).values({ year: input.year });
     const typed = Object.entries(input.openings ?? {});

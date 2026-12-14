@@ -29,7 +29,7 @@ export async function exportJson(tableRef: string | number, query: Query) {
   return { name: table.name, records: all.map((r) => out(reg, table, r, viewer, s.shown, query.fieldKey === "id")) };
 }
 
-const icsText = (text: string) => text.replace(/[\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, "\\n");
+const icsText = (text: string) => text.replace(/[;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, "\\n");
 const icsDay = (day: string) => day.replaceAll("-", "");
 const icsMoment = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

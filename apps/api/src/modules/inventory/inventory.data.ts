@@ -8,6 +8,7 @@ import { db } from "../../db/client";
 import { currentActive } from "../../platform/platform.public";
 import { movementTies, type MovementTie } from "./inventory.ports";
 import { componentPart, inventoryItem, stockMovement } from "../../db/schema/inventory";
+import { readTogether } from "../../core/tx";
 
 type Reader = Db;
 
@@ -58,12 +59,13 @@ export function partInput(row: typeof componentPart.$inferSelect): PartInput {
 
 /** Every item, movement and bill of materials: what the inventory calculations start from. */
 export async function loadInventory(reader: Reader = db): Promise<InventoryData> {
-  const [items, movements, parts, ties] = await Promise.all([
-    reader.select().from(inventoryItem),
-    reader.select().from(stockMovement),
-    reader.select().from(componentPart),
-    tiesByMovement(reader),
-  ]);
+  const [items, movements, parts, ties] = await readTogether(
+    reader,
+    () => reader.select().from(inventoryItem),
+    () => reader.select().from(stockMovement),
+    () => reader.select().from(componentPart),
+    () => tiesByMovement(reader),
+  );
   return { items: items.map(itemInput), movements: movements.map((m) => movementInput(m, ties.get(m.id))), parts: parts.map(partInput) };
 }
 

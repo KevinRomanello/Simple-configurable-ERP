@@ -1,7 +1,7 @@
 {
   "name": "simple-configurable-erp",
   "private": true,
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24"
   },
@@ -14,6 +14,16 @@
     "db:seed": "pnpm --filter @erp/api db:seed",
     "db:roles": "pnpm --filter @erp/api db:roles",
     "db:seed-demo": "pnpm --filter @erp/api db:seed-demo",
-    "reconcile": "pnpm --filter @erp/import-xlsx reconcile"
+    "reconcile": "pnpm --filter @erp/import-xlsx reconcile",
+    "coverage": "pnpm -r --workspace-concurrency=1 --if-present coverage",
+    "mutation": "pnpm -r --workspace-concurrency=1 --if-present mutation",
+    "lint": "biome lint"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@vitest/coverage-v8": "5.0.5",
+    "fast-check": "^4.11.0"
   }
 }

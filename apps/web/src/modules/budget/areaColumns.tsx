@@ -590,7 +590,7 @@ function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: Ca
       tooltipValueGetter: (p) => (isLine(p.data) && canCopyToActual(p.data) ? "Copy EXPECTED to ACTUAL" : undefined),
       cellRenderer: (p: ICellRendererParams<Row>) =>
         isLine(p.data) && canCopyToActual(p.data) ? (
-          <button className="icon-btn" aria-label="Copy EXPECTED to ACTUAL" onClick={() => copy(p.data as CalcLine)}>
+          <button type="button" className="icon-btn" aria-label="Copy EXPECTED to ACTUAL" onClick={() => copy(p.data as CalcLine)}>
             <FontAwesomeIcon icon={faCopy} />
           </button>
         ) : null,
@@ -604,7 +604,7 @@ function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: Ca
       tooltipValueGetter: (p) => (isLine(p.data) ? "Delete this line" : undefined),
       cellRenderer: (p: ICellRendererParams<Row>) =>
         isLine(p.data) ? (
-          <button className="icon-btn danger" aria-label="Delete line" onClick={() => remove(p.data as CalcLine)}>
+          <button type="button" className="icon-btn danger" aria-label="Delete line" onClick={() => remove(p.data as CalcLine)}>
             <FontAwesomeIcon icon={faTrash} />
           </button>
         ) : null,

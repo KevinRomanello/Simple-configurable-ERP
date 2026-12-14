@@ -5,7 +5,6 @@ import { useSearchParams } from "react-router";
 import { Fragment, useState } from "react";
 import { treasuryBudgetApi } from "./api";
 import type { ToLinkRow, ToPayRow } from "./types";
-import type { ToPayStatus } from "../../core/calcTypes";
 import { Button } from "../../core/Button";
 import { EditCell } from "../../core/EditCell";
 import { TableBox } from "../../core/ExportBlocks";
@@ -341,7 +340,7 @@ function ToLink() {
                     colSpan={5}
                     eyebrow="Link to lines"
                     title={e.description || "this payment"}
-                    context={[["Date", date(e.on)], ["Account", <Label kind="account" value={e.account} />], ["Paid", money(-e.cents)]]}
+                    context={[["Date", date(e.on)], ["Account", <Label key="account" kind="account" value={e.account} />], ["Paid", money(-e.cents)]]}
                     onClose={() => setLinking(null)}
                   >
                     <PayLines entry={e} onClose={() => setLinking(null)} />

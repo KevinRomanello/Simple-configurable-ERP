@@ -53,6 +53,27 @@ describe("the colours of the labels", () => {
     }
   });
 
+  // the text of the page on its backgrounds, which axe cannot work out by itself (the browser tests): WCAG AA, 4.5:1 for text.
+  // The disabled text is left out on purpose (WCAG does not ask it to be read).
+  it("the texts of the page read on every background, in light and in dark", () => {
+    const shortOf: string[] = [];
+    for (const selector of [":root", ':root[data-theme="dark"]']) {
+      for (const text of ["--text-strong", "--text-sub", "--text-soft"]) {
+        for (const bg of ["--bg-null", "--bg-weak", "--bg-soft", "--bg-sub"]) {
+          const ratio = contrast(value(selector, text), value(selector, bg));
+          if (ratio < 4.5) shortOf.push(`${selector} ${text} on ${bg}: ${ratio.toFixed(2)}:1`);
+        }
+      }
+    }
+    expect(shortOf).toEqual([]);
+  });
+
+  it("the texts on the yellow of the brand read (the yellow is the same in both themes)", () => {
+    for (const text of ["--on-primary", "--on-primary-negative", "--on-primary-positive"]) {
+      expect([text, contrast(value(":root", text), value(":root", "--primary-default")) >= 4.5]).toEqual([text, true]);
+    }
+  });
+
   it("have a pill each (theme/components.css)", () => {
     const components = readFileSync(new URL("./components.css", import.meta.url), "utf8");
     expect(names.filter((name) => !components.includes(`.pill.c-${name} `))).toEqual([]);
