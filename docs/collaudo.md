@@ -998,3 +998,7 @@ Invece di un esempio scelto a mano, una regola che deve valere **per ogni input*
 - **pnpm** 12.14.0 → 12.29.0 (`package.json`, i Dockerfile, la CI, i documenti): il lockfile resta valido, `install --frozen-lockfile` passa, l'audit dà sempre un solo avviso moderato, le tre immagini si costruiscono.
 - **Prove:** motore 303, REGISTRY 744, API 716 (3 saltati), sito 355, importer 5; tutti i controlli dei tipi; linter 0 errori.
 
+**14 dicembre 2026: la CI lenta e le dipendenze.** La corsa del 12 dicembre era rossa: quattro prove dell'API scadute mentre svuotavano le tabelle (`resetData`, oltre 10 secondi), nessun risultato sbagliato. La macchina di GitHub aveva il disco lento: prove in 587 secondi invece di 200, e un solo salvataggio di Postgres con quasi 200.000 file. La corsa dopo è verde, ma la causa poteva tornare: nei due job che usano PostgreSQL come servizio il database ora sta in memoria (`--tmpfs`, [ci.md](ci.md)).
+- **Dipendenze** aggiornate dentro la stessa versione maggiore (fra le altre Fastify 5.12.9, Vite 8.4.2, Vitest 5.1.2, AG Grid 36.3, React Router 8.5.4) e le azioni di GitHub alle versioni che girano su Node 24. **Non** AG Grid 37 (maggiore, appena uscita: la griglia regge budget e REGISTRY).
+- **Prove:** motore 303, REGISTRY 744, API 716 (3 saltati), sito 355, importer 5, browser 29; tipi, linter, sito compilato, immagini, audit con un solo avviso moderato.
+

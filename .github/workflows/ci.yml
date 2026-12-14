@@ -33,7 +33,10 @@ jobs:
           POSTGRES_DB: erp
         ports:
           - 5432:5432
+        # --tmpfs: the database is in memory. The tests empty the tables before each one, which makes hundreds of thousands of
+        # files: on a machine of GitHub with a slow disk the run took ten minutes and some tests timed out.
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U erp -d erp"
           --health-interval 5s
           --health-timeout 5s
@@ -44,9 +47,9 @@ jobs:
       DATABASE_OWNER_URL: postgres://erp:ci_password@localhost:5432/erp
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -59,7 +62,7 @@ jobs:
         id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -106,6 +109,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U erp -d erp"
           --health-interval 5s
           --health-timeout 5s
@@ -113,8 +117,8 @@ jobs:
     env:
       DATABASE_OWNER_URL: postgres://erp:ci_password@localhost:5432/erp
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Install pnpm
@@ -126,7 +130,7 @@ jobs:
       - name: Tests in the browser
         run: pnpm --filter @erp/e2e e2e
       # what happened, page by page, when a test fails (open it with "npx playwright show-trace")
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
@@ -143,8 +147,8 @@ jobs:
       DATABASE_OWNER_URL: postgres://erp:erp_dev_password@localhost:5432/erp
       DATABASE_URL: postgres://erp_app:erp_app_dev_password@localhost:5432/erp
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Install pnpm
@@ -167,7 +171,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: The Compose file is valid
         run: |

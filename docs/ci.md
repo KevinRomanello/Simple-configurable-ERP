@@ -12,7 +12,7 @@
 
 ## Cosa controlla
 
-**Job 1 — "Types, tests and build"** (su una macchina Linux pulita, con un PostgreSQL 16 acceso accanto):
+**Job 1 — "Types, tests and build"** (su una macchina Linux pulita, con un PostgreSQL 16 acceso accanto, che tiene i dati **in memoria**: le prove svuotano le tabelle di continuo e su una macchina con il disco lento scadevano):
 
 | Passo | Cosa fa | Se fallisce |
 | --- | --- | --- |
@@ -77,5 +77,4 @@ Sulla pagina del commit o della pull request, accanto alla croce rossa c'è "Det
 
 - **Rilascio automatico** (CD): quando avremo il server si sceglierà tra rilascio manuale e automatico; vedi [produzione.md](produzione.md).
 - **Più prove nel browser**: oggi sono i percorsi principali (job 2); i salvataggi nella griglia del budget e del registro di cassa sono ancora provati a mano.
-- **Aggiornamento automatico delle azioni** (`actions/checkout@v4`, ecc.): si può attivare con Dependabot; per ora le versioni sono fisse.
 - Si può **proteggere `main`**: su GitHub, *Settings → Branches → Branch protection rule*, "Require status checks to pass" scegliendo i due job, così non si può unire una modifica con la CI rossa.
