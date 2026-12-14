@@ -40,7 +40,7 @@ async function someLines() {
 
 describe("what is listed", () => {
   it("is every table the owners publish, with its columns and a view, under the name of its part; listing again changes nothing", async () => {
-    expect((await fixedOf()).map((t) => [t.section, t.name, t.level])).toEqual([["Budget", "Budget lines", "manage"], ["Treasury", "Movements", "manage"]]);
+    expect((await fixedOf()).map((t) => [t.section, t.name, t.level])).toEqual([["Budget", "Budget lines", "manage"], ["Inventory", "Items", "manage"], ["Treasury", "Movements", "manage"]]);
     const before = (await api.get("/api/registry/tables/Movements")).body;
     expect(before).toMatchObject({ page: "/register", writable: [], views: [{ name: "All", type: "grid" }] });
     expect(before.fields.map((f: any) => f.name).slice(0, 5)).toEqual(["Data", "Descrizione", "Voce", "Metodo di pagamento", "Conto"]);
@@ -54,7 +54,7 @@ describe("what is listed", () => {
     const field = (await api.get("/api/registry/tables/Cash")).body.fields[1];
     await api.patch(`/api/registry/fields/${field.id}`, { name: "What" });
     await ensureFixedTables();
-    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Cash"]);
+    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Items", "Cash"]);
     expect((await api.get("/api/registry/tables/Cash")).body.fields[1]).toMatchObject({ name: "What", type: "text" });
   });
 
@@ -62,7 +62,7 @@ describe("what is listed", () => {
     await resetData();
     await api.post("/api/registry/tables", { name: "movements" });
     await ensureFixedTables();
-    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Movements (Treasury)"]);
+    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Items", "Movements (Treasury)"]);
   });
 });
 
@@ -92,6 +92,21 @@ describe("the records", () => {
       }
     }
     expect(seen.records.find((r: any) => r.fields.Item === "Cable").fields).toMatchObject({ "Actual qty": 1.5, "Actual net unit cost": 3.3333, "Expected qty": null });
+  });
+
+  it("are the items of the inventory, with the stock and the price INVENTORY shows", async () => {
+    const categoryId = (await api.get("/api/settings")).body.categories[0].id;
+    const type = (await api.post("/api/inventory/types", { name: "Fixing", areaId: null, hazards: true, categoryId })).body;
+    const screw = (await api.post("/api/inventory/items", { name: "Screw", brand: "Acme", typeId: type.id, purpose: "Brackets", flammable: true })).body;
+    await api.post("/api/inventory/items", { name: "Frame", origin: "made" });
+    expect((await api.post("/api/inventory/receive", { itemId: screw.id, quantity: "10", unitNet: "0.1234", vatRate: 22, receivedOn: "2026-09-01", location: "s1-r1" })).status).toBe(201);
+    const seen = (await records("Items")).records;
+    const page = (await api.get("/api/inventory/items")).body.find((i: any) => i.id === screw.id);
+    expect(seen.find((r: any) => r.id === screw.id).fields).toMatchObject({
+      Item: "Screw", Brand: "Acme", Model: null, Qty: page.onHandMilli / 1000, Bought: 10, Unit: "pcs", Type: "Fixing", "Net unit price": page.unitE4 / 10_000, Value: page.valueCents / 100,
+      Where: page.places.join(", "), Flammable: true, Toxic: false, "Made by the team": false, "What it is for": "Brackets",
+    });
+    expect(seen.find((r: any) => r.fields.Item === "Frame").fields).toMatchObject({ "Made by the team": true, Qty: 0, Bought: null, "Net unit price": null, Value: null });
   });
 
   it("are filtered, sorted, grouped and added up like any other, and open by their own id", async () => {
@@ -125,13 +140,13 @@ describe("the records", () => {
 });
 
 describe("who sees them", () => {
-  it("is who sees the pages: the movements are the treasury's, the budget is everybody's", async () => {
+  it("is who sees the pages: the movements are the treasury's, the budget and the inventory are everybody's", async () => {
     await someMovements();
     const seenBy = async (person: Person) => (await fixedOf(api.as(person))).map((t) => [t.name, t.level]);
-    expect(await seenBy(ADMIN)).toEqual([["Budget lines", "manage"], ["Movements", "manage"]]);
-    expect(await seenBy(treasurer)).toEqual([["Budget lines", "read"], ["Movements", "manage"]]);
-    expect(await seenBy(pm)).toEqual([["Budget lines", "read"]]);
-    expect(await seenBy(viewer)).toEqual([["Budget lines", "read"]]);
+    expect(await seenBy(ADMIN)).toEqual([["Budget lines", "manage"], ["Items", "manage"], ["Movements", "manage"]]);
+    expect(await seenBy(treasurer)).toEqual([["Budget lines", "read"], ["Items", "read"], ["Movements", "manage"]]);
+    expect(await seenBy(pm)).toEqual([["Budget lines", "read"], ["Items", "read"]]);
+    expect(await seenBy(viewer)).toEqual([["Budget lines", "read"], ["Items", "read"]]);
     for (const path of ["", "/records", "/records/1", "/names", "/count", "/export.csv", "/export.json"]) {
       const status = (await api.as(pm).get(`/api/registry/tables/Movements${path}`)).status;
       expect([path, [403, 404].includes(status)]).toEqual([path, true]);
@@ -143,10 +158,10 @@ describe("who sees them", () => {
 
   it("is nobody while the owner is off, whose rows are not asked for", async () => {
     await api.patch("/api/modules/treasury", { enabled: false });
-    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines"]);
+    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Items"]);
     expect((await api.get("/api/registry/tables/Movements/records")).status).toBe(404);
     await api.patch("/api/modules/treasury", { enabled: true });
-    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Movements"]);
+    expect((await fixedOf()).map((t) => t.name)).toEqual(["Budget lines", "Items", "Movements"]);
   });
 });
 

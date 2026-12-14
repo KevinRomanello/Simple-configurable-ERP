@@ -281,6 +281,7 @@ function ProjectPanel({ project, buildColumns, canEdit, lookups, cards, closed, 
     <Panel
       ref={panel}
       className={["project", closed ? "project-closed" : "", folded ? "project-folded" : ""].filter(Boolean).join(" ")}
+      onHead={onToggle}
       head={
         <ProjectHead project={project} canEdit={canEdit} closed={closed} onToggle={onToggle} handle={handle} adding={adder.adding && !closed}
           onAdd={() => {

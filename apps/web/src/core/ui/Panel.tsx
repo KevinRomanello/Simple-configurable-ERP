@@ -2,20 +2,22 @@ import type { ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
 import { useInAction } from "./inAction";
 import { Info } from "./Info";
+import { rowClick } from "../rowClick";
 
 /**
  * A section of the page: everything about one thing (title, selectors, tables, charts) stays in one section.
  * `title` is the heading and `help` what the section is for, behind an ⓘ beside it (shown on a click); with `actions` the heading gets
  * a row with the commands on the right; `head` replaces that row entirely (for a heading that is edited in place). Inside the panel of
  * an action (`RowAction`) it draws no frame and no title, which the panel has: only its commands and its contents, and its ⓘ goes beside
- * the title of the panel.
+ * the title of the panel. `onHead`: a click anywhere on `head` (it opens and closes the section).
  */
-export function Panel({ title, help, actions, head, children, ref, className }: {
+export function Panel({ title, help, actions, head, onHead, children, ref, className }: {
   className?: string;
   title?: ReactNode;
   help?: ReactNode;
   actions?: ReactNode;
   head?: ReactNode;
+  onHead?: () => void;
   children?: ReactNode;
   ref?: Ref<HTMLElement>;
 }) {
@@ -49,7 +51,7 @@ export function Panel({ title, help, actions, head, children, ref, className }: 
   return (
     <section ref={ref} className={className ? `panel ${className}` : "panel"}>
       {head ? (
-        <div className="panel-head">{head}</div>
+        <div className={onHead ? "panel-head group-head" : "panel-head"} onClick={onHead && rowClick(onHead)}>{head}</div>
       ) : actions ? (
         <div className="panel-head">
           {heading}

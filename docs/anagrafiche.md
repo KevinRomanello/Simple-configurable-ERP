@@ -84,7 +84,7 @@ In breve qui sotto. L'elenco completo, voce per voce e con il piano di NocoDB ch
 5. **Interrogare in memoria.** Un registro del team ha centinaia di righe, qualche migliaio al massimo: a ogni lettura si caricano le tabelle che servono e il pacchetto filtra, calcola e ordina (pochi millisecondi), come fa il budget. Niente SQL costruito dai filtri, quindi nessuna SQL injection possibile e una sola semantica per sito, API e moduli. Il limite è dichiarato (§12).
 6. **Semplice.** Niente motore di automazioni, niente versioni dello schema, niente plugin: ciò che oggi fa n8n resta a n8n, che usa l'API e i webhook.
 
-**Le tabelle del sito** (dal 1 dicembre 2026): oltre a quelle del team, REGISTRY mostra quelle che i moduli pubblicano (Movements, Budget lines), con il lucchetto. Non sono sue: i record vengono ogni volta dal loro modulo, chi li vede lo dice lui (non le regole del §7), e si cambiano nelle sue pagine. Il disegno e cosa si può fare di esse: [registry-tabelle-fisse.md](registry-tabelle-fisse.md), §1bis.
+**Le tabelle del sito** (dal 1 dicembre 2026): oltre a quelle del team, REGISTRY mostra quelle che i moduli pubblicano (Movements, Budget lines, Items), con il lucchetto. Non sono sue: i record vengono ogni volta dal loro modulo, chi li vede lo dice lui (non le regole del §7), e si cambiano nelle sue pagine. Il disegno e cosa si può fare di esse: [registry-tabelle-fisse.md](registry-tabelle-fisse.md), §1bis.
 
 ## 3. Modello dati
 

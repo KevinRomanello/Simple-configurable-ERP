@@ -2,6 +2,7 @@ import { faGripVertical } from "@fortawesome/free-solid-svg-icons";
 import { Fragment, type ReactNode } from "react";
 import { useDragOrder } from "../useDragOrder";
 import { useFailedRead } from "../failedRead";
+import { rowClick } from "../rowClick";
 import { useSort, type SortState, type SortValue } from "../sort";
 import { IconButton } from "../Button";
 import { TableBox } from "../ExportBlocks";
@@ -78,12 +79,14 @@ function LoadingRow({ colSpan }: { colSpan: number }) {
  * each row is a card (`phone="scroll"` keeps the table, scrolling sideways). With `reorder` the rows
  * (their `rowKey` must be a number) have a handle, in a first column, to drag them into another order.
  */
-export function DataTable<T>({ title, columns, rows, rowKey, rowClass, expand, empty, footer, initialSort = null, className, phone = "cards", reorder, listed = true }: {
+export function DataTable<T>({ title, columns, rows, rowKey, rowClass, onOpen, expand, empty, footer, initialSort = null, className, phone = "cards", reorder, listed = true }: {
   title: string;
   columns: Column<T>[];
   rows: T[] | undefined;
   rowKey: (row: T) => string | number;
   rowClass?: (row: T) => string | undefined;
+  /** A click anywhere on a row opens it (its name must be a link too, for the keyboard). */
+  onOpen?: (row: T) => void;
   /** What goes right after a row: the panel of the action that is open for it (a `RowAction`), given the number of columns to span. */
   expand?: (row: T, colSpan: number) => ReactNode;
   empty?: ReactNode;
@@ -125,7 +128,7 @@ export function DataTable<T>({ title, columns, rows, rowKey, rowClass, expand, e
             const moves = movable(row);
             return (
               <Fragment key={rowKey(row)}>
-                <tr className={classes(rowClass?.(row), moves && drag.classOf(id))} {...(moves ? drag.boxProps(id) : {})}>
+                <tr className={classes(onOpen && "line-row", rowClass?.(row), moves && drag.classOf(id))} onClick={onOpen && rowClick(() => onOpen(row))} {...(moves ? drag.boxProps(id) : {})}>
                   {reorder && (
                     <td className="drag-cell">
                       {moves && movableIds.length > 1 && <IconButton icon={faGripVertical} className="drag-handle" label={`Drag to move ${reorder.label(row)} (or use the up and down arrow keys)`} {...drag.handle(id)} />}

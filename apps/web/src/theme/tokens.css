@@ -67,6 +67,9 @@
   --info-text: #075bab;
 
   /* The rows that sum up (totals and subtotals): the yellow of the brand, mixed with the ground */
+  /* the row under the pointer, in every table and grid: a step the eye sees in light and in dark (--bg-weak on --bg-null was not one) */
+  --row-hover: color-mix(in srgb, var(--text-strong) 7%, var(--bg-null));
+  --head-hover: color-mix(in srgb, var(--text-strong) 7%, var(--bg-soft)); /* the same on the heading of a group */
   --total-bg: #f9fe94;
   --total-fg: #1a1a15;
   --total-negative: #b20000;

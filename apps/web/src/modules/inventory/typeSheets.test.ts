@@ -6,7 +6,7 @@ const param = { unit: null, prefixes: false, choices: [], filledIn: 0, inherited
 const type = (id: number, path: string, params: ItemType["params"]): ItemType =>
   ({ id, name: path, path, parentId: null, depth: 0, areaId: null, hazards: false, categoryId: 1, category: "Components", items: 0, params, hiddenParams: [], defaultLocation: null, place: null });
 const item = (id: number, name: string, typeId: number | null, values: ItemRow["values"] = {}) =>
-  ({ id, name, typeId, values, brand: null, model: null, code: null, areaId: null, onHandMilli: 2000, unit: "pcs", unitE4: null, valueCents: null, places: [] }) as unknown as ItemRow;
+  ({ id, name, typeId, values, brand: null, model: null, code: null, areaId: null, onHandMilli: 2000, boughtMilli: 3000, unit: "pcs", unitE4: null, valueCents: null, places: [] }) as unknown as ItemRow;
 
 describe("the download of the inventory by type", () => {
   const types = [
@@ -19,7 +19,7 @@ describe("the download of the inventory by type", () => {
   it("has a sheet for each type with items, each item in its own type only, by name, and the items without a type last", () => {
     expect(sheets.map((s) => s.title)).toEqual(["IC", "IC › Op-amp", "No type"]);
     const opamp = sheets[1]!.collected.table;
-    expect(opamp.head[0]!.map((c) => c.text)).toEqual(["ITEM", "BRAND", "MODEL", "CODE", "AREA", "PINS", "DATASHEET", "ON THE SHELF", "UNIT", "UNIT PRICE", "VALUE", "WHERE"]);
+    expect(opamp.head[0]!.map((c) => c.text)).toEqual(["ITEM", "BRAND", "MODEL", "CODE", "AREA", "PINS", "DATASHEET", "ON THE SHELF", "UNIT", "BOUGHT", "UNIT PRICE", "VALUE", "WHERE", "HAZARDS"]);
     expect(opamp.body.map((r) => r[0]!.text)).toEqual(["LM358", "TL072"]);
   });
 

@@ -62,6 +62,7 @@ export function ComponentsPage() {
   const [price, setPrice] = usePrice();
   const [search, setSearch] = useState("");
   const [projectId, setProjectId] = useState("");
+  const navigate = useNavigate();
   const [pricesShown, setPricesShown] = useState(false);
   const areaType = useAreaTypeFilter(lookups);
   const projects = useProjects();
@@ -101,7 +102,7 @@ export function ComponentsPage() {
             </div>
           )}
         </div>
-        <DataTable title="Components" columns={COLUMNS} rows={components.data} rowKey={(c) => c.id} empty={filtered ? "No component matches" : "No components yet"} />
+        <DataTable title="Components" columns={COLUMNS} rows={components.data} rowKey={(c) => c.id} onOpen={(c) => void navigate(`/inventory/components/${c.id}`)} empty={filtered ? "No component matches" : "No components yet"} />
       </Panel>
     </>
   );

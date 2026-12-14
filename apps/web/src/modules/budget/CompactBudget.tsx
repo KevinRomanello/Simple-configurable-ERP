@@ -9,6 +9,7 @@ import type { Table as ExportTable } from "../../core/export/table";
 import { HelpTh, SortTh } from "../../core/SortTh";
 import { useSort, type SortState } from "../../core/sort";
 import { SCREEN, useMaxWidth } from "../../core/screen";
+import { rowClick } from "../../core/rowClick";
 import { useSlot } from "../../core/slots";
 import { useRemembered } from "../../core/useDraft";
 import { RowAction, Table } from "../../core/ui";
@@ -156,7 +157,7 @@ function CompactProject({ project, ids, known, lookups, canEdit, tablet, lines, 
   return (
     <tbody ref={body} className={`project-body ${boxClass}`.trim()} {...boxProps}>
       <tr className="gap" aria-hidden="true"><td colSpan={columns} /></tr>
-      <tr className="project-row">
+      <tr className="project-row group-head" onClick={rowClick(onToggle)}>
         <td colSpan={columns}>
           <div className="panel-head">
             <ProjectHead project={project} canEdit={canEdit} closed={closed} onToggle={onToggle} handle={handle} adding={adding && !closed}
@@ -180,15 +181,11 @@ function CompactProject({ project, ids, known, lookups, canEdit, tablet, lines, 
             <tr
               id={`line-${line.id}`}
               className={`line-row${isOpen ? " row-selected" : ""}`}
-              // the whole row opens the line, but selecting its text to copy it is not a click
-              onClick={() => window.getSelection()?.toString() === "" && toggle()}
+              onClick={rowClick(toggle)}
             >
               <td className="line-arrow">
                 <IconButton icon={isOpen ? faChevronDown : faChevronRight} label={`${isOpen ? "Close" : "Open"} ${line.item}`} aria-expanded={isOpen}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggle();
-                  }} />
+                  onClick={toggle} />
               </td>
               {ids.map((id, i) => (
                 <td key={id} className={cellClass(id, ids[i - 1], line)}>{cell(id, line, known, lookups, tablet, canEdit && canCopyToActual(line) ? () => void copyToActual([line]) : undefined)}</td>
@@ -232,11 +229,7 @@ function cell(id: CompactColumnId, line: CalcLine, known: Known, lookups: GridLo
         {lineState(line, known).map((s) => <Label key={s.kind} kind={s.kind} value={s.value} title={s.title} />)}
         {onCopy && (
           <IconButton icon={faCopy} label={`Copy ${line.item} from EXPECTED to ACTUAL`}
-            onClick={(e) => {
-              // the row under it opens the line
-              e.stopPropagation();
-              onCopy();
-            }} />
+            onClick={onCopy} />
         )}
       </span>
     );
@@ -247,7 +240,7 @@ function cell(id: CompactColumnId, line: CalcLine, known: Known, lookups: GridLo
   return (
     <>
       <span className="line-name">
-        {text}
+        <span className="line-text">{text}</span>
         {problems.length > 0 && (
           <span className="icon-row" title={problems.map((p) => p.tip).join("\n")}>
             {problems.map(({ key, icon, tone }) => <FontAwesomeIcon key={key} icon={icon} className={`tone-${tone}`} />)}

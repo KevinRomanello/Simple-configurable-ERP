@@ -721,6 +721,11 @@ textarea.input {
   padding-top: var(--space-xl);
   border-top: 1px solid var(--stroke-sub);
 }
+/* the title of a section; the one of an open form stays smaller */
+.panel:not(.form-panel) > .panel-title > h2,
+.panel:not(.form-panel) > .panel-head > .panel-title > h2 {
+  font-size: 20px;
+}
 /* sections side by side (EXPECTED and ACTUAL of CASH FLOW) start at the same height: the line is only for one under the other */
 .two-columns > .panel ~ .panel {
   margin-top: 0;
@@ -1333,11 +1338,12 @@ textarea.input {
 .data-table.compact tbody tr.gap:hover > td {
   background: none;
 }
-.data-table.compact tr.project-row > td,
-.data-table.compact tbody tr.project-row:hover > td {
+.data-table.compact tr.project-row > td {
   padding: var(--space-2xs) var(--space-s) var(--space-2xs) var(--space-2xs);
   border-top: 1px solid var(--stroke-sub);
   border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+.data-table.compact tr.project-row > td {
   background: var(--bg-soft);
 }
 .project-row h2 {
@@ -1407,6 +1413,73 @@ textarea.input {
 .line-facts dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+/* The list of INVENTORY (modules/inventory/InventoryTable.tsx): the same table without the column of the arrow. */
+.data-table.compact.items thead tr:first-child > th:first-child {
+  border-right: 1px solid var(--stroke-strong);
+}
+.data-table.compact.items thead tr:first-child > th[colspan]:last-child {
+  border-bottom-right-radius: 0;
+}
+.data-table.compact.items thead tr:nth-child(2) > th:last-child {
+  border-bottom-right-radius: var(--radius-m);
+}
+/* a box without a heading of its own (one list, the total) starts with its first row */
+.data-table.compact tr.gap + tr:not(.project-row) > td {
+  border-top: 1px solid var(--stroke-sub);
+}
+.data-table.compact tr.gap + tr:not(.project-row) > td:first-child {
+  border-top-left-radius: var(--radius-m);
+}
+.data-table.compact tr.gap + tr:not(.project-row) > td:last-child {
+  border-top-right-radius: var(--radius-m);
+}
+/* the types under others (--depth: how many are around it): the same heading, a step to the right for each */
+.data-table.compact tr.project-row.sub-group > td {
+  border-top: 0;
+  border-radius: 0;
+}
+.sub-group .panel-head,
+.panel-head.sub-group {
+  margin-left: calc(var(--depth) * 28px);
+}
+/* the name with its small picture; an item without one has only a faint mark in its place */
+.item-cell {
+  padding-left: calc(var(--depth, 0) * 28px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.item-cell > div {
+  min-width: 0;
+}
+.item-cell .thumb.thumb {
+  width: 28px;
+  height: 28px;
+}
+.item-cell .thumb.empty {
+  border-color: transparent;
+  background: none;
+  color: var(--text-disabled);
+}
+/* too narrow for its columns (a small window, the parameters of a type): it scrolls sideways, and the names stay. Only then: in a box
+   that scrolls the heading cannot stay at the top of the window */
+.items-box.scrolls {
+  overflow-x: auto;
+}
+.items-box.scrolls tr:not(.gap, .project-row, .total) > td:first-child,
+.items-box.scrolls thead tr:first-child > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+.item-group {
+  padding: var(--space-2xs) var(--space-s) var(--space-2xs) var(--space-2xs);
+  border-radius: var(--radius-m);
+  background: var(--bg-soft);
+}
+.item-group h2 {
+  font-size: 15px;
 }
 /* where the project in hand would land: on the edge of the box, above its heading or under its last row */
 .data-table.compact tbody.dragging {
@@ -1687,24 +1760,43 @@ textarea.input {
   border-bottom: 0;
 }
 .data-table tbody tr:hover > td {
-  background: var(--bg-weak);
+  background: var(--row-hover);
 }
-/* the column titles: small, uppercase, quiet, on the ground of the page; they stay in sight while the rows scroll */
+/* The heading of a group that opens and closes (a project of the budget, an order of TO PAY, a type of INVENTORY): it can be clicked
+   anywhere (core/rowClick.ts). The pointer changes the colour of a row or of a heading, never its shape. */
+.group-head {
+  cursor: pointer;
+  user-select: none; /* two quick clicks open and close it, they do not select its name */
+}
+.group-head input {
+  user-select: text; /* its name while it is changed (Safari) */
+}
+.data-table tbody tr:is(.group-head, .order-row):hover > td,
+div.group-head:hover,
+.panel.project > .panel-head.group-head:hover {
+  background: var(--head-hover);
+}
+/* the row that opens something says so on its name, wherever the pointer is on it */
+.line-row:hover :is(.item-link, .line-text) {
+  text-decoration: underline;
+}
+/* the column titles: small, uppercase, on a band of their own, the same in every table and grid (theme/grid.ts); they stay in sight
+   while the rows scroll */
 .data-table th {
-  background: var(--bg-weak);
-  color: var(--text-sub);
+  background: var(--bg-sub);
+  color: var(--text-strong);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  border-bottom-color: var(--stroke-sub);
+  border-color: var(--stroke-strong);
   position: sticky;
   top: 0;
 }
 /* headers wrap at spaces instead of widening their column */
 .data-table th {
   white-space: normal;
-  vertical-align: bottom;
+  vertical-align: middle;
 }
 .data-table td.num,
 .data-table th.num {
@@ -1764,8 +1856,10 @@ textarea.input {
 .data-table th.sum,
 .data-table td.sum {
   border-left-color: var(--stroke-strong);
-  background: var(--bg-weak);
   font-weight: 700;
+}
+.data-table td.sum {
+  background: var(--bg-weak);
 }
 .data-table tr.total td.sum {
   background: var(--total-bg);
@@ -1800,6 +1894,12 @@ textarea.input {
 .data-table.frozen th.sum-last {
   z-index: 3;
 }
+/* a name as long as it likes: it goes on more lines instead of pushing the other columns out of the screen */
+.data-table td.wraps {
+  min-width: 180px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* a cell with several names: each on its own line */
 .data-table td.lines {
   white-space: normal;
@@ -1810,8 +1910,8 @@ textarea.input {
   color: var(--text-strong);
   font-weight: 700;
 }
-/* A row that holds others (an order of TO PAY) and the rows in it: the order on a ground of its own, its lines a step to the right, each
-   hanging from it by a branch, like the files of a folder. The tick of a line moves with it. */
+/* A row that holds others (an order of TO PAY) and the rows in it: the order on a ground of its own, its lines a step to the right
+   with their tick, and nothing that ties them to it, as the types of INVENTORY. */
 .data-table tr.order-row > td {
   background: var(--bg-soft);
 }
@@ -1833,28 +1933,7 @@ textarea.input {
     padding-left: 32px;
   }
   .data-table tr.order-line > td.cell-title {
-    position: relative;
-    padding-left: 60px;
-  }
-  /* the branch: down from the arrow of the order (the middle of its 32 px button), then to the line; the last one stops there */
-  .data-table tr.order-line > td.cell-title::before,
-  .data-table tr.order-line > td.cell-title::after {
-    content: "";
-    position: absolute;
-    left: 28px;
-  }
-  .data-table tr.order-line > td.cell-title::before {
-    top: -1px;
-    bottom: -1px;
-    border-left: 2px solid var(--stroke-strong);
-  }
-  .data-table tr.order-line.last > td.cell-title::before {
-    bottom: 50%;
-  }
-  .data-table tr.order-line > td.cell-title::after {
-    top: 50%;
-    width: 22px;
-    border-top: 2px solid var(--stroke-strong);
+    padding-left: 48px;
   }
   /* where the order ends */
   .data-table tr.order-line.last > td {
@@ -2083,7 +2162,7 @@ a.chip {
 }
 
 /* AG Grid: group headers carry the phase (expected / actual): a grey band and a yellow one, the two words in the titles' style */
-.ag-header-group-cell.phase-estimate { background: var(--bg-soft); }
+.ag-header-group-cell.phase-estimate { background: var(--bg-sub); }
 .ag-header-group-cell.phase-actual { background: var(--total-bg); color: var(--total-fg); }
 .ag-header-group-cell-label,
 .ag-header-cell-text {
@@ -2230,6 +2309,7 @@ a.chip {
 
 /* --- inventory (not designed in Figma yet: tokens and the existing components only) ------------- */
 .thumb {
+  padding: 0; /* an empty one is not the empty row of a table */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2347,9 +2427,9 @@ a.chip {
   flex: 1 1 0;
   width: auto;
 }
-.form-grid .price select.input,
-.data-table td .ra .field.price select.input {
-  flex: 0 0 auto;
+/* the list beside it is as wide as its longest choice; the price takes the rest */
+.form-grid .price .search-select {
+  flex: 0 0 136px;
 }
 @media (max-width: 767px) {
   .form-grid .price {
@@ -2366,10 +2446,27 @@ textarea.input {
   gap: var(--space-s);
   padding: var(--space-s) 0;
 }
+/* a group of them under its title, on a band as wide as the section */
+.facts-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.facts-group > h3 {
+  padding: var(--space-2xs) var(--space-s);
+  border-radius: var(--radius-s);
+  background: var(--bg-soft);
+  font-size: 15px;
+}
+.facts-group > .facts,
+.facts-group > .fact {
+  margin: 0 var(--space-s);
+}
 /* what is written about an item: captions and values in columns, with no box around each (the safety codes are the one tinted) */
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  /* auto-fill: the columns of one group stand under those of the other, however many facts each has */
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-l) var(--space-xl);
   margin: 0;
 }
@@ -2840,7 +2937,10 @@ body.no-scroll {
     margin-left: 0;
   }
   .facts {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .fact.danger {
+    grid-column: 1 / -1;
   }
   .panel.form-panel {
     padding: var(--space-m);
@@ -2904,6 +3004,13 @@ body.no-scroll {
   }
   .data-table.phone-cards tr.order-line {
     margin-left: var(--space-m);
+  }
+  /* INVENTORY: only the headings of the types step to the right, the cards keep their width */
+  .data-table.phone-cards .item-cell {
+    padding-left: 0;
+  }
+  .panel-head.sub-group {
+    margin-left: calc(var(--depth) * 12px);
   }
   .data-table.phone-cards tr.order-line > td.cell-title {
     padding-left: 0;

@@ -1,6 +1,6 @@
 # REGISTRY come interfaccia di tutto il database: le tabelle fisse
 
-**Stato: la prima parte della tappa 1 è fatta (1° dicembre 2026): Movements e Budget lines si vedono in REGISTRY (§1bis); restano le altre tabelle della tappa 1 e le tappe 2 e 3.** La prima metà (§1–§5) è il design e resta; la seconda (§6–§10) sono le istruzioni per la chat che lo fa, e si toglie a lavoro finito. Ogni tappa serve da sola, e dopo ognuna ci si può fermare.
+**Stato: la prima parte della tappa 1 è fatta (1° dicembre 2026): Movements e Budget lines si vedono in REGISTRY, dal 14 dicembre anche Items dell'inventario (§1bis); restano le altre tabelle della tappa 1 e le tappe 2 e 3.** La prima metà (§1–§5) è il design e resta; la seconda (§6–§10) sono le istruzioni per la chat che lo fa, e si toglie a lavoro finito. Ogni tappa serve da sola, e dopo ognuna ci si può fermare.
 
 **Da leggere prima:** [CLAUDE.md](../CLAUDE.md), questo file, [anagrafiche.md](anagrafiche.md) (§2–§7, §10, §12), [anagrafiche-architettura.md](anagrafiche-architettura.md) (ADR-1), [moduli-architettura.md](moduli-architettura.md) (§4, §5, §7, §8).
 
@@ -27,14 +27,14 @@ Ogni volta che la tesoreria cambia il suo foglio (una colonna, un riepilogo, una
 
 ## 1bis. Cosa c'è adesso (tappa 1, prima parte)
 
-- In **REGISTRY**, sotto le tabelle del team, le sezioni **Budget** (Budget lines) e **Treasury** (Movements), con il lucchetto. Non sono nel menù laterale. Si filtrano, si ordinano, si raggruppano, si sommano, si scaricano e si salvano viste (griglia, kanban, calendario, linea del tempo, galleria), come ogni tabella.
-- **Gli stessi numeri delle pagine**: le righe vengono dalle stesse funzioni (`allMovements` del registro, `computedSeason` del budget). Movements sono i movimenti di **tutti gli anni**, Budget lines le righe di **tutte le stagioni** (non quelle dell'area derivata ADMINISTRATION).
-- **Chi vede cosa**: Movements chi ha `canManageCash`, Budget lines chiunque entri. Non contano le regole di accesso né l'essere admin. Con il modulo spento la tabella non c'è (404) e le sue righe non si chiedono.
-- **Chi la gestisce** (`canManage`: la tesoreria per Movements, gli admin per Budget lines) può cambiare il **nome** della tabella, l'icona, la descrizione, il **nome, la descrizione e l'ordine delle colonne**, e le **viste**. **Tutto il resto è rifiutato** (400 «… is a table of the site: its records are changed in its page»): scrivere, importare, duplicare o cancellare record, commenti, campi nuovi o tolti, accessi, moduli, viste pubbliche, webhook, e i **collegamenti** verso una tabella fissa.
+- In **REGISTRY**, sotto le tabelle del team, le sezioni **Budget** (Budget lines), **Inventory** (Items) e **Treasury** (Movements), con il lucchetto. Non sono nel menù laterale. Si filtrano, si ordinano, si raggruppano, si sommano, si scaricano e si salvano viste (griglia, kanban, calendario, linea del tempo, galleria), come ogni tabella.
+- **Gli stessi numeri delle pagine**: le righe vengono dalle stesse funzioni (`allMovements` del registro, `computedSeason` del budget, `listItems` dell'inventario). Movements sono i movimenti di **tutti gli anni**, Budget lines le righe di **tutte le stagioni** (non quelle dell'area derivata ADMINISTRATION). Items sono **tutti gli articoli**, con tutto ciò che INVENTORY non mostra più nell'elenco (codice, comprati, prezzo, valore, posti, pericolosità, testi); il prezzo è sempre il netto dell'ultimo acquisto. I **parametri dei tipi** non sono colonne: sarebbero decine, quasi sempre vuote (ci sono filtrando INVENTORY per un tipo).
+- **Chi vede cosa**: Movements chi ha `canManageCash`, Budget lines e Items chiunque entri. Non contano le regole di accesso né l'essere admin. Con il modulo spento la tabella non c'è (404) e le sue righe non si chiedono.
+- **Chi la gestisce** (`canManage`: la tesoreria per Movements, gli admin per Budget lines e Items) può cambiare il **nome** della tabella, l'icona, la descrizione, il **nome, la descrizione e l'ordine delle colonne**, e le **viste**. **Tutto il resto è rifiutato** (400 «… is a table of the site: its records are changed in its page»): scrivere, importare, duplicare o cancellare record, commenti, campi nuovi o tolti, accessi, moduli, viste pubbliche, webhook, e i **collegamenti** verso una tabella fissa.
 - I menù a scelta hanno le voci della loro lista con i **colori delle etichette** ([etichette.md](etichette.md)); gli altri (Season, Area, Project, fondi, fornitori) quello che c'è nelle righe.
 
 **Come è fatto, e dove è più piccolo del design:**
-- la dichiarazione è `fixedTables` in `platform.public.ts`; le schede sono `treasury.fixed.ts` e `budget.fixed.ts`, lette dai contratti;
+- la dichiarazione è `fixedTables` in `platform.public.ts`; le schede sono `treasury.fixed.ts`, `budget.fixed.ts` e `inventory.fixed.ts`, lette dai contratti;
 - nel database (migrazione `0050`) ci sono `reg_table.fixed_key` e `reg_field.base_key`; `reg_record.row_id` arriva con la tappa 2, che ne ha bisogno. Le righe di `reg_table` e `reg_field` le scrive `ensureFixedTables()` all'avvio (`main.ts`): aggiunge ciò che manca e non tocca i nomi dati dalle persone;
 - `modules/registry/fixed.service.ts` fa tutto il resto: `activeFixedTables`, `fixedLevels` (che cosa può fare chi guarda), `fixedContent` (i record). I valori stanno in `data` come quelli di ogni record: **non si possono salvare**, perché ogni scrittura passa da `lockTable` o da `managed`, che rifiutano una tabella fissa. Il `base` separato del §3 servirà quando ci saranno le colonne aggiunte;
 - nel motore: `Table.fixed`, `RecordRow.rowId`, `Viewer.fixed` e la regola in `access.ts`. `reaches()` non serve finché niente si collega a una tabella fissa;
@@ -105,7 +105,7 @@ export const fixedTables = defineDeclaration<FixedTable>("fixedTables");
 | nucleo | Categories (`category`), Seasons (`season`) | nome, ordine |
 | ponte tesoreria×budget | Orders (`purchase-order`), Payments of lines (`payment-of-line`) | per ultime |
 
-**Non** si pubblicano: utenti, token, storico, impostazioni, tabelle interne di REGISTRY. Le righe sono **di tutte le stagioni**, con la colonna Season. Prima Movements e Budget lines; le altre dopo, una alla volta.
+**Non** si pubblicano: utenti, token, storico, impostazioni, tabelle interne di REGISTRY. Le righe sono **di tutte le stagioni**, con la colonna Season. Prima Movements e Budget lines, poi Items; le altre dopo, una alla volta.
 
 ## 3. Come entrano nel motore
 

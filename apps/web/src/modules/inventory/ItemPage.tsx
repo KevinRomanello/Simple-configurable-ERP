@@ -1,7 +1,7 @@
 import { faImage, faPen, faPlus, faRotateLeft, faTrash, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Fragment, useMemo, useRef, } from "react";
+import { Fragment, useMemo, useRef, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { inventoryApi, type MovementBody } from "./api";
 import type { BomLine } from "../../core/calcTypes";
@@ -46,7 +46,7 @@ const PLACES_SORT: SortAccessors<StockPlace> = {
   exactly: (p) => p.spot || null,
   quantity: (p) => p.quantityMilli,
 };
-const FIELD_ORDER: ItemField[] = ["purpose", "safetyCodes", "disposal", "storageNotes", "maintenanceNotes"];
+const FIELD_ORDER: ItemField[] = ["purpose", "storageNotes", "maintenanceNotes", "disposal"];
 
 /** The parts taken for a build have no button of their own: they go back with the build. */
 const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Column<MovementRow>[] => [
@@ -102,7 +102,17 @@ function ItemEditPanel({ item, values, lookups, onDone }: { item: InventoryItem;
   );
 }
 
-/** One item: its picture and information, where it is, what it cost over time and what happened to it. */
+/** One thing that is known about the item, under its name. */
+function Fact({ name, danger, children }: { name: ReactNode; danger?: boolean; children: ReactNode }) {
+  return (
+    <div className={danger ? "fact danger" : "fact"}>
+      <dt className="label-s">{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** One item: its picture and everything that is known about it, then where it is, what happened to it and what it cost over time. */
 export function ItemPage() {
   const itemId = Number(useParams().id);
   const navigate = useNavigate();
@@ -159,8 +169,8 @@ export function ItemPage() {
         title={item.name}
         subtitle={
           <>
-            {item.brand || item.model ? <>{[item.brand, item.model].filter(Boolean).join(" · ")} · </> : null}{area?.name ?? "Every area"} · {type && <><Label kind="item-type" value={type.id} name={type.path} /> · </>}counted in {item.unit}{item.code ? ` · code ${item.code}` : ""}
-            {item.origin === "made" && <> · <Label kind="origin" value="made" /></>}
+            {type && <Label kind="item-type" value={type.id} name={type.path} />}
+            {item.origin === "made" && <Label kind="origin" value="made" />}
             <HazardPills item={item} />
           </>
         }
@@ -196,6 +206,42 @@ export function ItemPage() {
           {detail.data.unitE4 === null ? "—" : money(Math.round((detail.data.onHandMilli * detail.data.unitE4) / 100_000))}
         </Card>
       </Cards>
+
+      {!editor.adding && (
+        <Panel title="What it is">
+          <section className="facts-group">
+            <h3>Identity</h3>
+            <dl className="facts">
+              <Fact name="Brand">{item.brand ?? "—"}</Fact>
+              <Fact name="Model">{item.model ?? "—"}</Fact>
+              <Fact name="Area">{area?.name ?? "Every area"}</Fact>
+              {item.code && <Fact name="Code">{item.code}</Fact>}
+            </dl>
+          </section>
+          {params.length > 0 && (
+            <section className="facts-group">
+              <h3>Specifications</h3>
+              <dl className="facts">
+                {params.map((param) => <Fact key={param.id} name={param.name}><ParamValue param={param} value={values[param.id]} /></Fact>)}
+              </dl>
+            </section>
+          )}
+          {(item.safetyCodes || written.length > 0 || detail.data.usedIn.length > 0) && (
+            <section className="facts-group">
+              <h3>Use and care</h3>
+              <dl className="facts">
+                {item.safetyCodes && <Fact name={<><FontAwesomeIcon icon={faTriangleExclamation} /> {FIELD_LABELS.safetyCodes}</>} danger>{item.safetyCodes}</Fact>}
+                {written.map((field) => <Fact key={field} name={FIELD_LABELS[field]}>{item[field]}</Fact>)}
+                {detail.data.usedIn.length > 0 && (
+                  <Fact name="Goes into">
+                    {detail.data.usedIn.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link to={`/inventory/components/${u.id}`} className="item-link">{u.name}</Link></span>)}
+                  </Fact>
+                )}
+              </dl>
+            </section>
+          )}
+        </Panel>
+      )}
 
       {/* rows that open a form under them: built from the common pieces rather than DataTable */}
       <Panel
@@ -257,40 +303,20 @@ export function ItemPage() {
         </TableBox>
       </Panel>
 
-      {!editor.adding && (written.length > 0 || params.length > 0 || detail.data.usedIn.length > 0) && (
-        <Panel title="What it is">
-          <dl className="facts">
-            {params.map((param) => (
-              <div key={`p${param.id}`} className="fact">
-                <dt className="label-s">{param.name}</dt>
-                <dd><ParamValue param={param} value={values[param.id]} /></dd>
-              </div>
-            ))}
-            {written.map((field) => (
-              <div key={field} className={field === "safetyCodes" ? "fact danger" : "fact"}>
-                <dt className="label-s">{field === "safetyCodes" && <FontAwesomeIcon icon={faTriangleExclamation} />} {FIELD_LABELS[field]}</dt>
-                <dd>{item[field]}</dd>
-              </div>
-            ))}
-            {detail.data.usedIn.length > 0 && (
-              <div className="fact">
-                <dt className="label-s">Goes into</dt>
-                <dd>{detail.data.usedIn.map((u, i) => <span key={u.id}>{i > 0 && ", "}<Link to={`/inventory/components/${u.id}`} className="item-link">{u.name}</Link></span>)}</dd>
-              </div>
-            )}
-          </dl>
-        </Panel>
-      )}
-
       {bom && (
         <Panel title="Made of" actions={<Link to={`/inventory/components/${item.id}`} className="item-link">Open the bill of materials</Link>}>
           <DataTable title="Made of" columns={PART_COLUMNS} rows={bom.lines} rowKey={(l) => l.partId} empty="No parts yet" />
         </Panel>
       )}
 
+      <Panel title="What happened">
+        <DataTable title="What happened" columns={movementColumns(canEdit, undo)} rows={movements} rowKey={(m) => m.id} empty="Nothing yet" />
+      </Panel>
+
       <Panel title={item.origin === "made" ? "Cost" : "Price"} help="Which price the figures at the top and this chart use: without VAT, with VAT or what the team pays; of the latest purchase or the average; on a day.">
         <PriceSelector value={price} onChange={setPrice} date />
-        {history.length > 0 && (
+        {/* one price is the figure at the top, not a line */}
+        {history.length > 1 && (
           <LineChart
             title={item.origin === "made" ? "Cost of each build" : "Price paid per purchase"}
             data={history.map((p) => ({ label: date(p.on), e4: p.unitE4 }))}
@@ -300,10 +326,6 @@ export function ItemPage() {
       </Panel>
 
       <Datasheets itemId={itemId} sheets={datasheets} canEdit={canEdit} />
-
-      <Panel title="What happened">
-        <DataTable title="What happened" columns={movementColumns(canEdit, undo)} rows={movements} rowKey={(m) => m.id} empty="Nothing yet" />
-      </Panel>
     </>
   );
 }

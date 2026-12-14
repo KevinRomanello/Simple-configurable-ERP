@@ -72,7 +72,7 @@ export function Datasheets({ itemId, sheets, canEdit }: { itemId: number; sheets
   if (sheets.length === 0 && !canEdit) return null;
   return (
     <Panel title="Data sheets">
-      <DataTable title="Data sheets" columns={columns} rows={sheets} rowKey={(s) => s.id} empty="No data sheet yet" />
+      {sheets.length > 0 && <DataTable title="Data sheets" columns={columns} rows={sheets} rowKey={(s) => s.id} empty="" />}
       {canEdit && <AddSection label="Add data sheet" form={(close) => <AddDatasheet itemId={itemId} onDone={close} />} />}
     </Panel>
   );

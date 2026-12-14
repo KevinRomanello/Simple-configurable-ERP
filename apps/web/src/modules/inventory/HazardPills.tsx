@@ -18,6 +18,17 @@ export function HazardPills({ item }: { item: { flammable: boolean; toxic: boole
   );
 }
 
+/** The same marks where there is no room for their names (the list): the icons alone, named for who points at them or hears the page. */
+export function HazardIcons({ item }: { item: { flammable: boolean; toxic: boolean; carcinogenic: boolean } }) {
+  const marks = HAZARDS.filter((h) => item[h.key]);
+  if (marks.length === 0) return null;
+  return (
+    <span className="icon-row">
+      {marks.map((h) => <span key={h.key} role="img" aria-label={h.label} title={h.label}><FontAwesomeIcon icon={ICON[h.key]} className="tone-warning" /></span>)}
+    </span>
+  );
+}
+
 /** The three boxes to tick (in an item's form) or to filter by (in the list), side by side under one label. */
 export function HazardChecks({ value, onChange }: {
   value: { flammable: boolean; toxic: boolean; carcinogenic: boolean };

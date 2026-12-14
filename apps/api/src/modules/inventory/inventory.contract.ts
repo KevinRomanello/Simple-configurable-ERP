@@ -3,6 +3,7 @@ import { contracts } from "../../core/contracts";
 import { countRows, rowsOf } from "../../core/usage";
 import { inventoryItem, itemType, location } from "../../db/schema/inventory";
 import { auditLabels, auditText, categoryCreated, labelIds, labelKinds, lookupRenamed, moduleInfo, permissionRules, undoRules, usedBy } from "../../platform/platform.public";
+import "./inventory.fixed";
 import { inventoryUndo } from "./inventory.undo";
 import { placeLabel, startCategoryFields } from "./lists.service";
 
