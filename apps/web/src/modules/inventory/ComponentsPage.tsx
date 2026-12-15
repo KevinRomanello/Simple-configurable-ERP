@@ -81,7 +81,7 @@ export function ComponentsPage() {
         <div className="filters">
           <div className="inline-form" role="search" aria-label="Find a component">
             <Field label="Search" htmlFor="components-search" className="grow">
-              <input id="components-search" className="input small" placeholder="Name, code, what it is for…" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input id="components-search" className="input small" maxLength={200} placeholder="Name, code, what it is for…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </Field>
             <AreaTypeFields filter={areaType} idPrefix="components" />
             {projects.available && (

@@ -76,6 +76,7 @@ Tutto resta in `theme/tokens.css` (regola 1 di «Come si applica»). I valori so
 - **Altezza dei comandi**: `--control-h` 36 px (pulsanti, caselle, tendine), `--control-h-small` 30 px (nelle tabelle e nelle barre). Sui touch resta il minimo di 40 px (punto 12).
 - **Testi** (`theme/base.css`): una sola famiglia, ruoli distinti per misura **e** peso **e** maiuscolo. Titolo della pagina 20–26 px (cresce un po' con la finestra, `clamp`), grassetto, spaziatura −2%; **sezione 20 px** (dal 14 dicembre 2026: a 16 il titolo si perdeva fra i dati; 16 px resta il titolo di un modulo aperto), con sopra la linea sottile di sempre; gruppo dentro una sezione (`.facts-group`) 15 px su una fascia `--bg-soft`; sotto-sezione 14 px; testo e dati 13 px con interlinea 1,5; etichette e intestazioni di colonna 11 px in maiuscolo, spaziate (+5%), peso 550; note 12 px. Numeri tabulari in ogni tabella, legature di Fira Code spente (`!=`, `->` sono testo, non codice). La descrizione di una sezione non supera 82 caratteri per riga.
 - **Spazi**: multipli di 8 (con 4 e 12 per i dettagli). La pagina ha 24/32 px di margine e 40 px tra una sezione e l'altra.
+- **Scorrimento**: la pagina (e lo schermo intero) si ferma in cima e in fondo, senza il rimbalzo elastico del browser (`overscroll-behavior-y: none`, 14 dicembre 2026). Sul telefono così non c'è il «trascina giù per ricaricare».
 - **Fuoco**: un anello di 2 px nel blu del marchio, staccato di 2 px, su tutto ciò che si raggiunge da tastiera.
 
 ### Struttura

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromCents, fromScaled, toCents, toScaled } from "./money";
+import { fromCents, fromScaled, toCents, toScaled, quantityText } from "./money";
 
 describe("toScaled", () => {
   it("converts decimal strings without floating point", () => {
@@ -20,6 +20,12 @@ describe("toScaled", () => {
     expect(toCents("1.500")).toBe(150);
     expect(() => toCents("1.505")).toThrow();
     expect(() => toCents("abc")).toThrow();
+  });
+});
+
+describe("quantityText", () => {
+  it("writes a quantity as the site does: no useless decimals, a comma, a dot for the thousands", () => {
+    expect([3000, 500, 1_234_500, 125, 0].map(quantityText)).toEqual(["3", "0,5", "1.234,5", "0,125", "0"]);
   });
 });
 

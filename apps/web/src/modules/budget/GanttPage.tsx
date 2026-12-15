@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type ReactNode } from "react";
-import { useParams } from "react-router";
 import { budgetApi } from "./api";
 import type { Gantt, Phase } from "../../core/calcTypes";
 import { BarsChart } from "../../core/BarsChart";
@@ -18,9 +17,7 @@ type ProjectRow = Gantt["blocks"][number]["areas"][number]["rows"][number];
 type FundRow = Gantt["teamFund"]["rows"][number];
 
 /** EXPECTED GANTT / ACTUAL GANTT: outflows per area, project and month, and the team fund balance. */
-export function GanttPage() {
-  const { phase = "estimate" } = useParams();
-  const current: Phase = phase === "actual" ? "actual" : "estimate";
+export function GanttPage({ phase: current }: { phase: Phase }) {
   const gantt = useQuery({ queryKey: ["gantt", current], queryFn: () => budgetApi.gantt(current) });
   const [block, setBlock] = useState("ALL");
 

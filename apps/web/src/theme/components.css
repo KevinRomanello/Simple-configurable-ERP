@@ -1565,6 +1565,7 @@ textarea.input {
   line-height: 1.2;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 /* a long note under a figure wraps instead of pushing the next figures to another row */
 .card .hint {
@@ -1900,6 +1901,9 @@ div.group-head:hover,
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.data-table td.wraps.short {
+  min-width: 96px;
+}
 /* a cell with several names: each on its own line */
 .data-table td.lines {
   white-space: normal;
@@ -1970,6 +1974,11 @@ div.group-head:hover,
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
+}
+/* the type of an item with all the types around it can be longer than a phone is wide */
+:is(.item-title, .panel-head) .pill {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* a label (Tag): the colour an admin chose for a value (docs/etichette.md) */
 .pill.c-grey { background: var(--label-grey); color: var(--label-grey-text); }
@@ -3693,6 +3702,7 @@ div.ra-under .ra-under-box {
   inset: 0;
   z-index: 45;
   overflow: auto;
+  overscroll-behavior-y: none; /* as the page (base.css) */
   padding: var(--space-m) var(--space-l);
   background: var(--bg-weak);
   display: flex;

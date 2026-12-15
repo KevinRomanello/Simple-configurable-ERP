@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderProjects, parseIds, toggleId } from "./projectView";
+import { orderProjects, toggleId } from "./projectView";
 
 const projects = (...ids: number[]) => ids.map((id) => ({ id, name: `P${id}` }));
 const idsOf = (list: { id: number }[]) => list.map((p) => p.id);
@@ -33,15 +33,5 @@ describe("toggleId", () => {
     expect(toggleId([1, 2], 3)).toEqual([1, 2, 3]);
     expect(toggleId([1, 2, 3], 2)).toEqual([1, 3]);
     expect(toggleId([], 5)).toEqual([5]);
-  });
-});
-
-describe("parseIds", () => {
-  it("reads a saved list, and anything else is an empty one", () => {
-    expect(parseIds("[3,1,2]")).toEqual([3, 1, 2]);
-    expect(parseIds(null)).toEqual([]);
-    expect(parseIds("not json")).toEqual([]);
-    expect(parseIds('{"a":1}')).toEqual([]);
-    expect(parseIds('[1,"2",null,2.5,3]')).toEqual([1, 3]);
   });
 });

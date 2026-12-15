@@ -80,19 +80,22 @@ export function fieldOf(reg: Registry, table: Table, ref: string | number): Fiel
   return field;
 }
 
+const BAD_FILTER = 'filter: expected {"join": "and", "items": [...]}';
+
 /** A filter sent by a client, with its fields named by name or id, turned into ids; only fields it may see. */
 export function filterFrom(reg: Registry, table: Table, input: unknown, allowed: Set<number> | null): Filter {
-  const walk = (node: { join: "and" | "or"; items: unknown[]; not?: boolean }): Filter => ({
-    join: node.join,
-    ...(node.not ? { not: true } : {}),
-    items: node.items.map((item) => {
+  const walk = (node: { join: "and" | "or"; items: unknown[]; not?: boolean }): Filter => {
+    if (!Array.isArray(node?.items)) throw invalid(BAD_FILTER);
+    const items = node.items.map((item) => {
+      if (typeof item !== "object" || item === null) throw invalid(BAD_FILTER);
       const it = item as Condition | Filter | { field: string | number; op: Condition["op"]; value?: unknown };
       if (isFilter(it as Condition | Filter)) return walk(it as Filter);
       const c = it as { field: string | number; op: Condition["op"]; value?: unknown };
       const field = fieldOf(reg, table, c.field);
       if (allowed && !allowed.has(field.id)) throw invalid(`There is no field "${c.field}" in ${table.name}`);
       return c.value === undefined ? { field: field.id, op: c.op } : { field: field.id, op: c.op, value: c.value };
-    }),
-  });
+    });
+    return { join: node.join, ...(node.not ? { not: true } : {}), items };
+  };
   return walk(input as { join: "and" | "or"; items: unknown[] });
 }

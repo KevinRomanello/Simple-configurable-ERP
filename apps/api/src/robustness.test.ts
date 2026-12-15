@@ -152,6 +152,29 @@ describe("dates", () => {
   });
 });
 
+describe("requests that say nothing, or say it badly (found by sending the tests' own requests with one value spoiled, 14 December 2026)", () => {
+  it("answers 400 to a change with nothing in it, whatever it is of", async () => {
+    const project = (await api.post("/api/budget/projects", { areaCode: "sw", name: "P" })).body;
+    const made = (await api.post("/api/inventory/items", { name: "Frame", origin: "made" })).body;
+    const part = (await api.post("/api/inventory/items", { name: "Tube" })).body;
+    await api.post(`/api/inventory/components/${made.id}/parts`, { partId: part.id, quantity: "1" });
+    const season = (await api.get("/api/seasons")).body;
+    const seasonId = (Array.isArray(season) ? season : season.seasons)[0].id;
+    for (const url of [`/api/budget/projects/${project.id}`, `/api/seasons/${seasonId}`, "/api/budget/settings/calculation", `/api/inventory/components/${made.id}/parts/${part.id}`]) {
+      for (const body of [{}, { nothing: 1 }]) expect([url, (await api.patch(url, body)).status]).toEqual([url, 400]);
+    }
+  });
+
+  it("answers 400 to a filter of the registry that is not one, and to a text with half a character", async () => {
+    await api.post("/api/registry/tables", { name: "Spoiled" });
+    const field = (await api.get("/api/registry/tables/Spoiled")).body.fields[0].name;
+    for (const filter of ["1e21", "null", "[]", '{"join":"and"}', '{"join":"and","items":[null]}', '{"join":"and","items":[{"items":3}]}']) {
+      expect([filter, (await api.get(`/api/registry/tables/Spoiled/count?filter=${encodeURIComponent(filter)}`)).status]).toEqual([filter, 400]);
+    }
+    expect((await api.post("/api/registry/tables/Spoiled/records", { fields: { [field]: "\ud800" } })).status).toBe(400);
+  });
+});
+
 describe("requests at the same moment", () => {
   it("gives every line added at once its own position, in the order they were stored", async () => {
     const project = (await api.post("/api/budget/projects", { areaCode: "sw", name: "P" })).body;

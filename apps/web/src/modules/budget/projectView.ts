@@ -1,16 +1,6 @@
 // How a person looks at the projects of an area: which ones are closed, and in which order. Only this browser knows it
 // (nothing is written to the server), so these are plain functions over lists of project ids. docs/come-funziona.md
 
-/** A list of ids as it was saved: anything that is not a list of whole numbers is "nothing" (the browser's storage can hold anything). */
-export function parseIds(text: string | null): number[] {
-  try {
-    const saved: unknown = JSON.parse(text ?? "[]");
-    return Array.isArray(saved) ? saved.filter((id): id is number => Number.isInteger(id)) : [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * The projects in the order the person chose: the ones in `saved` first, in that order, then the rest in the order they
  * come (a new project goes last; an id that is no longer a project is ignored).

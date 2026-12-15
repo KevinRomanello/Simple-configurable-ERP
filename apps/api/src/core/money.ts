@@ -24,6 +24,10 @@ export function fromScaled(value: number, scale: number): string {
   return value < 0 ? `-${text}` : text;
 }
 
+const quantities = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 3, useGrouping: "always" });
+/** A quantity in thousandths as a message says it, like the site writes it: 3000 -> "3", 1234500 -> "1.234,5" ("3.000" would read three thousand). */
+export const quantityText = (milli: number): string => quantities.format(milli / 1000);
+
 /** Amounts of money: integer cents. */
 export const toCents = (value: string | null | undefined) => toScaled(value, 2);
 export const fromCents = (cents: number) => fromScaled(cents, 2);

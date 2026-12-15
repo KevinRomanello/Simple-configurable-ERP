@@ -1,6 +1,6 @@
 import { linePricesE4, pendingLines } from "@erp/calc";
 import { conflict, invalid, notFound } from "../../core/errors";
-import { fromScaled } from "../../core/money";
+import { quantityText } from "../../core/money";
 import { anyOf } from "../../core/sql";
 import { today } from "../../core/today";
 import { runWrite } from "../../core/tx";
@@ -56,7 +56,7 @@ export async function receiveFromLine(lineId: number, input: ReceiptOfPurchaseIn
     if (!line || !prices) throw invalid("This line has not been bought yet: there is nothing to receive");
     const remaining = line.arrival.boughtMilli - line.arrival.receivedMilli;
     if (quantityMilli > remaining) {
-      throw conflict(remaining > 0 ? `Only ${fromScaled(remaining, 3)} are still to arrive for this line` : "Everything bought on this line has already arrived");
+      throw conflict(remaining > 0 ? `Only ${quantityText(remaining)} are still to arrive for this line` : "Everything bought on this line has already arrived");
     }
     const { movement, item } = await receiveIn(tx, input, quantityMilli, { prices, make: { brand: line.brand, model: line.model } });
     await tx.insert(receiptLine).values({ movementId: movement.id, lineId });

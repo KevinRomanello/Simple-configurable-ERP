@@ -118,14 +118,14 @@ describe("making a made item", () => {
     const refused = await build(pedal.id, "11"); // 22 plates and 44 screws: 20 and 100 are there
     expect(refused.status).toBe(409);
     expect(refused.body.error).toMatch(/Not enough on the shelf/);
-    expect(refused.body.error).toContain('22.000 pcs of "Plate" (20.000 there)');
+    expect(refused.body.error).toContain('22 pcs of "Plate" (20 there)');
     expect(refused.body.error).not.toContain("Screw");
     expect(await stockOf(plate.id)).toEqual([["s1-r1", "", 20]]);
     expect(await stockOf(screw.id)).toEqual([["s1-r1", "", 100]]);
     expect(await stockOf(pedal.id)).toEqual([]);
     const there = await build(pedal.id, "3", { takeFrom: { [plate.id]: "s1-r2" } }); // the plates are in another place
     expect(there.status).toBe(409);
-    expect(there.body.error).toContain('"Plate" (0.000 there at Site 1 - Room 2)');
+    expect(there.body.error).toContain('"Plate" (0 there at Site 1 - Room 2)');
   });
 
   it("takes from every place, the one with the most first, and leaves one part to a single place when told", async () => {

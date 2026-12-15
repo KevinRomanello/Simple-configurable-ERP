@@ -160,7 +160,7 @@ describe("what happens on the shelf", () => {
     expect(await stockOf(item.id)).toEqual([["s1-r1", "", 6]]);
     const refused = await move({ itemId: item.id, kind: "use", quantity: "7" });
     expect(refused.status).toBe(409);
-    expect(refused.body.error).toMatch(/Only 6.000 pcs/);
+    expect(refused.body.error).toMatch(/Only 6 pcs/);
     expect((await move({ itemId: item.id, kind: "use", quantity: "1", location: "s1-r2" })).status).toBe(409); // none there
   });
 

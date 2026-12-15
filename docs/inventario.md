@@ -154,7 +154,7 @@ Per progetto e area (dal progetto della voce di budget, o scelto a mano) non c'�
 
 Dal 14 dicembre 2026 (chiesto dall'utente: le informazioni dell'articolo si capivano poco):
 
-- **L'elenco INVENTORY** (`InventoryTable.tsx`) ha l'aspetto del budget compatto e due scelte, ricordate nel browser (`erp.inventory-view`, `erp.inventory-layout`):
+- **L'elenco INVENTORY** (`InventoryTable.tsx`) ha l'aspetto del budget compatto e due scelte, ricordate nel browser (`erp.inventory-view`, `erp.inventory-layout`; i gruppi chiusi in `erp.inventory-closed`):
   - **Compact** (immagine, ITEM, BRAND, MODEL, QTY, AREA) o **All columns**: in più STOCK (quantità, comprati, dove; di più posti si vede il primo e «+1») e PRICE (prezzo di uno, valore), con il valore di ogni gruppo e il totale;
   - **By type** (un riquadro per ogni tipo che non sta sotto un altro e, dentro, un gruppo per ogni tipo che gli sta sotto, a ogni livello: IC › Microcontroller › AVR; ogni gruppo si apre e si chiude, conta gli articoli di tutti i suoi livelli, ha prima gli articoli suoi e poi i sottogruppi; quelli vuoti non ci sono; «No type» in fondo; **Close all / Open all** li chiudono e li aprono tutti, e quelli chiusi restano ricordati) o **One list** (un elenco solo, con la colonna TYPE).
   - Scelto un tipo nel filtro, i suoi parametri prendono il posto di TYPE e AREA. Le pericolosità sono icone accanto al nome. Un clic sulla riga apre l'articolo. Quando le colonne non ci stanno la tabella scorre di lato e i nomi restano fermi; altrimenti resta ferma in alto l'intestazione. Sul telefono ci sono le schede, negli stessi gruppi.

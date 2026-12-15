@@ -17,7 +17,7 @@ import { SortTh } from "../../core/SortTh";
 import { Card, Cards, EmptyRow, Field, Loading, Message, MoneyCard, PageHeader, Panel, RowAction, Stale, Table, Tabs } from "../../core/ui";
 import { useMe } from "../../platform/auth";
 import { rowClick } from "../../core/rowClick";
-import { date, money } from "../../core/format";
+import { date, money, waitingText } from "../../core/format";
 import { Label } from "../../platform/labels";
 import { useAction } from "../../core/useAction";
 import { useBrowserChoice } from "../../core/useBrowserChoice";
@@ -136,11 +136,11 @@ export function ToPayPage() {
     <Fragment key={row.lineId}>
       <tr className={[inOrder ? "order-line" : "", inOrder && last ? "last" : "", payingLine === row.lineId ? "row-selected" : ""].filter(Boolean).join(" ") || undefined}>
         <td><input type="checkbox" aria-label={`Tick ${row.item}`} checked={picked.includes(row.lineId)} disabled={!mayPay(row) && !mayGroup(row)} onChange={(e) => tick([row.lineId], e.target.checked)} /></td>
-        <td className="cell-title"><span className="bold">{row.item}</span>{full && row.category && <div className="muted"><Label kind="category" value={row.category} name={row.category} /></div>}</td>
-        <td title={row.areaName}>{row.projectName}{(full || allSeasons) && <div className="muted">{[full && row.areaName, allSeasons && row.seasonName].filter(Boolean).join(" · ")}</div>}</td>
-        <td>{row.supplierName ?? <span className="muted">—</span>}</td>
+        <td className="cell-title wraps"><span className="bold">{row.item}</span>{full && row.category && <div className="muted"><Label kind="category" value={row.category} name={row.category} /></div>}</td>
+        <td className="wraps short" title={row.areaName}>{row.projectName}{(full || allSeasons) && <div className="muted">{[full && row.areaName, allSeasons && row.seasonName].filter(Boolean).join(" · ")}</div>}</td>
+        <td className="wraps short">{row.supplierName ?? <span className="muted">—</span>}</td>
         {full && <td>{date(row.purchaseDate) || <span className="muted">no date</span>}</td>}
-        <td className="num">{row.daysWaiting === null ? <span className="muted">—</span> : `${row.daysWaiting} d`}</td>
+        <td className="num">{row.daysWaiting === null ? <span className="muted">—</span> : waitingText(row.daysWaiting)}</td>
         <td className="num">
           {row.status === "over" ? <span className="bold">+{money(row.overpaidCents)}</span> : <span className="bold">{money(row.dueCents)}</span>}
           {full && row.unpaidVatCents > 0 && row.dueCents > row.unpaidVatCents && (
@@ -180,7 +180,7 @@ export function ToPayPage() {
               onChange={(e) => tick(tickable, e.target.checked)}
             />
           </td>
-          <td className="cell-title">
+          <td className="cell-title wraps">
             <span className="order-title">
               <button type="button" className="icon-btn" aria-expanded={open} aria-label={`${open ? "Close" : "Open"} the order ${order.item}`} onClick={() => toggleOpen(order)}>
                 <FontAwesomeIcon icon={faChevronDown} className={`row-chevron${open ? "" : " shut"}`} />
@@ -191,12 +191,12 @@ export function ToPayPage() {
               </span>
             </span>
           </td>
-          <td>{order.projectName ?? `${order.projects.length} projects`}{(full || allSeasons) && <div className="muted">{[full && order.areas.join(", "), allSeasons && order.seasonName].filter(Boolean).join(" · ")}</div>}</td>
-          <td>
+          <td className="wraps short">{order.projectName ?? `${order.projects.length} projects`}{(full || allSeasons) && <div className="muted">{[full && order.areas.join(", "), allSeasons && order.seasonName].filter(Boolean).join(" · ")}</div>}</td>
+          <td className="wraps short">
             {order.supplierName ?? (order.suppliers.length > 1 ? <span title={order.suppliers.join(", ")}>several{full && <div className="muted">{order.suppliers.join(", ")}</div>}</span> : <span className="muted">—</span>)}
           </td>
           {full && <td>{date(order.purchaseDate) || <span className="muted">no date</span>}</td>}
-          <td className="num">{order.daysWaiting === null ? <span className="muted">—</span> : `${order.daysWaiting} d`}</td>
+          <td className="num">{order.daysWaiting === null ? <span className="muted">—</span> : waitingText(order.daysWaiting)}</td>
           <td className="num">
             <span className="bold">{money(order.dueCents)}</span>
             {order.overpaidCents > 0 && <div className="muted">+{money(order.overpaidCents)} overpaid</div>}

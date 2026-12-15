@@ -9,7 +9,7 @@ import { Button } from "../../core/Button";
 import { inventoryItems, ReceiveForm, useInventoryLookups, usePrice } from "../../modules/inventory/public";
 import { useMe } from "../../platform/auth";
 import { matches } from "../../platform/findMatches";
-import { date, moneyE4, quantity } from "../../core/format";
+import { date, moneyE4, quantity, waitingText } from "../../core/format";
 import { Chips } from "../../core/Chips";
 import { useBrowserChoice } from "../../core/useBrowserChoice";
 import { Card, Cards, DataTable, Field, PageHeader, Panel, RowAction, type Column } from "../../core/ui";
@@ -18,11 +18,11 @@ import { useRemembered } from "../../core/useDraft";
 const none = <span className="muted none">—</span>;
 const ITEM: Column<PendingRow> = { key: "item", header: "ITEM", className: "wraps", mobile: "title", sort: (r) => r.item, cell: (r) => <span className="bold">{r.item}</span> };
 const ITEM_FULL: Column<PendingRow> = { ...ITEM, cell: (r) => <><span className="bold">{r.item}</span>{r.category && <div><Label kind="category" value={r.category} name={r.category} /></div>}</> };
-const BRAND: Column<PendingRow> = { key: "brand", header: "BRAND", sort: (r) => r.brand, cell: (r) => r.brand ?? none };
-const MODEL: Column<PendingRow> = { key: "model", header: "MODEL", sort: (r) => r.model, cell: (r) => r.model ?? none };
-const PROJECT: Column<PendingRow> = { key: "project", header: "PROJECT", sort: (r) => r.projectName, cell: (r) => <>{r.projectName}<div className="muted">{r.areaName}</div></> };
-const SUPPLIER: Column<PendingRow> = { key: "supplier", header: "BOUGHT FROM", sort: (r) => r.supplierName, cell: (r) => r.supplierName ?? none };
-const WAITING: Column<PendingRow> = { key: "waiting", header: "WAITING", num: true, sort: (r) => r.daysWaiting, cell: (r) => (r.daysWaiting === null ? none : `${r.daysWaiting} d`) };
+const BRAND: Column<PendingRow> = { key: "brand", header: "BRAND", className: "wraps short", sort: (r) => r.brand, cell: (r) => r.brand ?? none };
+const MODEL: Column<PendingRow> = { key: "model", header: "MODEL", className: "wraps short", sort: (r) => r.model, cell: (r) => r.model ?? none };
+const PROJECT: Column<PendingRow> = { key: "project", header: "PROJECT", className: "wraps short", sort: (r) => r.projectName, cell: (r) => <>{r.projectName}<div className="muted">{r.areaName}</div></> };
+const SUPPLIER: Column<PendingRow> = { key: "supplier", header: "BOUGHT FROM", className: "wraps short", sort: (r) => r.supplierName, cell: (r) => r.supplierName ?? none };
+const WAITING: Column<PendingRow> = { key: "waiting", header: "WAITING", num: true, sort: (r) => r.daysWaiting, cell: (r) => (r.daysWaiting === null ? none : waitingText(r.daysWaiting)) };
 const TO_ARRIVE: Column<PendingRow> = { key: "toArrive", header: "TO ARRIVE", num: true, sort: (r) => r.remainingMilli, cell: (r) => <span className="bold">{quantity(r.remainingMilli)}</span> };
 
 /** What is needed to recognise a parcel and take it in: how many are to come says by itself whether a part is here already («3 of 8»). */

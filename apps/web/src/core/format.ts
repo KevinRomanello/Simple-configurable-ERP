@@ -34,6 +34,9 @@ export function quantity(milli: number | null | undefined): string {
   return `${milli < 0 ? "-" : ""}${group(String(Math.floor(abs / 1000)))}${decimals ? `,${decimals}` : ""}`;
 }
 
+/** How long something has been waiting; a day still to come (bought for a date ahead) is not a wait below zero. */
+export const waitingText = (days: number): string => (days < 0 ? `in ${-days} d` : `${days} d`);
+
 /** Whole euros, for chart axes ("1.220 €"). */
 /** A file size as people read it: "340 KB", "1.2 MB". */
 export function fileSize(bytes: number): string {

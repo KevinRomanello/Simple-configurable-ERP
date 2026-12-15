@@ -20,7 +20,7 @@ import { useSort, type SortControl } from "../../core/sort";
 import { SortTh } from "../../core/SortTh";
 import { DataTable, Table, type Column } from "../../core/ui";
 import { useBrowserChoice } from "../../core/useBrowserChoice";
-import { useRemembered } from "../../core/useDraft";
+import { useBrowserIds } from "../../core/browserIds";
 import { Label } from "../../platform/labels";
 
 /** A column of the list: where its width starts from, and the name over it and its neighbours. */
@@ -29,8 +29,9 @@ type ItemColumn = Column<ItemRow> & { width: number; group?: string };
 // on a phone a card leaves out what is empty (see .none in components.css)
 const none = <span className="muted none">—</span>;
 /** The name takes what the other columns leave, and never less than this. */
-const NAME_WIDTH = 220;
-const NONE_CLOSED: (number | null)[] = [];
+const NAME_WIDTH = 204;
+/** The id a group is remembered by: the items without a type have none. */
+const groupId = (g: ItemGroup) => g.typeId ?? 0;
 
 interface Shown {
   /** Every column, or only the ones that tell one item from another. */
@@ -102,7 +103,7 @@ function columnsFor({ full, grouped, type }: Shown, areas: Area[], types: ItemTy
       key: "unit", header: "ONE", width: 80, group: "PRICE", num: true, sort: (r) => r.unitE4,
       cell: (r) => (r.unitE4 === null ? <span className="muted none" title="Never bought">—</span> : <>{moneyE4(r.unitE4)}{!r.complete && <span className="negative" title="Something in its cost has never been bought"> !</span>}</>),
     },
-    { key: "value", header: "VALUE", width: 104, group: "PRICE", num: true, className: "bold", sort: (r) => r.valueCents, cell: (r) => (r.valueCents === null ? none : money(r.valueCents)) },
+    { key: "value", header: "VALUE", width: 120, group: "PRICE", num: true, className: "bold", sort: (r) => r.valueCents, cell: (r) => (r.valueCents === null ? none : money(r.valueCents)) },
   ];
 }
 
@@ -134,11 +135,11 @@ export function InventoryTable({ items, types, areas, type, fullScreen }: {
   const cards = useMaxWidth(SCREEN.cards);
   const columns = columnsFor({ full, grouped, type }, areas, types, tablet && !cards);
   const sort = useSort<ItemRow>(Object.fromEntries(columns.map((c) => [c.key, c.sort!])));
-  const [closed, setClosed] = useRemembered<(number | null)[]>("inventory-groups", NONE_CLOSED);
+  const [closed, setClosed] = useBrowserIds("erp.inventory-closed");
   const groups: ItemGroup[] = grouped ? itemGroups(items ?? [], types, type) : [{ typeId: null, name: "", own: items ?? [], groups: [], items: items ?? [] }];
-  const ids = everyGroup(groups).map((g) => g.typeId);
-  const isClosed = (g: ItemGroup) => grouped && closed.includes(g.typeId);
-  const toggle = (g: ItemGroup) => setClosed(closed.includes(g.typeId) ? closed.filter((id) => id !== g.typeId) : [...closed, g.typeId]);
+  const ids = everyGroup(groups).map(groupId);
+  const isClosed = (g: ItemGroup) => grouped && closed.includes(groupId(g));
+  const toggle = (g: ItemGroup) => setClosed(closed.includes(groupId(g)) ? closed.filter((id) => id !== groupId(g)) : [...closed, groupId(g)]);
   useExportBlock({
     title: "Inventory", kind: "table", element: () => box.current,
     collect: () => ({ kind: "table", table: itemsTable(everyGroup(groups).flatMap((g) => sort.sorted(g.own)), type?.params ?? [], types, areas) }),

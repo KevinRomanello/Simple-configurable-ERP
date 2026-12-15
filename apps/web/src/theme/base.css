@@ -28,6 +28,8 @@ body,
 html {
   /* the scrollbars of the page and of every box that scrolls take the colours of the theme */
   scrollbar-color: var(--stroke-strong) transparent;
+  /* the page stops at its top and at its end instead of bouncing, which shook the headings and the menu that stay in sight */
+  overscroll-behavior-y: none;
   -webkit-text-size-adjust: 100%;
 }
 

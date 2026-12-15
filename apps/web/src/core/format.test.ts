@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { date, dateTime, decimalText, fileSize, money, moneyE4, quantity, moneyFromDecimal, moneyShort, month, monthOfDate, ratio } from "./format";
+import { date, dateTime, decimalText, fileSize, money, moneyE4, quantity, moneyFromDecimal, moneyShort, month, monthOfDate, ratio, waitingText } from "./format";
 
 const plain = (text: string) => text.replace(/ /g, " ");
 
@@ -84,5 +84,11 @@ describe("decimalText", () => {
     expect(decimalText(124_000, 4)).toBe("12.4");
     expect(decimalText(3000, 3)).toBe("3");
     expect(decimalText(0, 3)).toBe("0");
+  });
+});
+
+describe("waitingText", () => {
+  it("says how long, or in how many days when the day is still to come", () => {
+    expect([13, 0, -169].map(waitingText)).toEqual(["13 d", "0 d", "in 169 d"]);
   });
 });

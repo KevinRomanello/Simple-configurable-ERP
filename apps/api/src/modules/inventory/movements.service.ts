@@ -3,7 +3,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { contracts } from "../../core/contracts";
 import { conflict, invalid, notFound } from "../../core/errors";
-import { fromScaled, toScaled } from "../../core/money";
+import { fromScaled, toScaled, quantityText } from "../../core/money";
 import { runWrite, type Tx } from "../../core/tx";
 import { componentPart, inventoryItem, stockMovement, unit } from "../../db/schema/inventory";
 import { listVatRates } from "../../platform/lookups/lookups.service";
@@ -161,7 +161,7 @@ export async function addMovement(input: z.infer<typeof movementInput>) {
     } else {
       quantityMilli = toScaled(input.quantity, 3);
       if (quantityMilli <= 0) throw invalid("The quantity must be above zero");
-      if (quantityMilli > here) throw conflict(`Only ${fromScaled(here, 3)} ${item.unit} of "${item.name}" are recorded at this place`);
+      if (quantityMilli > here) throw conflict(`Only ${quantityText(here)} ${item.unit} of "${item.name}" are recorded at this place`);
     }
     await assertWhole(tx, item.unit, input.kind === "adjustment" ? toScaled(input.counted!, 3) : quantityMilli, `"${item.name}"`);
 
@@ -233,7 +233,7 @@ export async function build(input: z.infer<typeof buildInput>) {
       if (taken.missingMilli > 0) {
         const part = names.get(need.partId)!;
         const where = place ? ` at ${places.find((l) => l.code === place)?.label ?? place}` : "";
-        short.push(`${fromScaled(need.quantityMilli, 3)} ${part.unit} of "${part.name}" (${fromScaled(need.quantityMilli - taken.missingMilli, 3)} there${where})`);
+        short.push(`${quantityText(need.quantityMilli)} ${part.unit} of "${part.name}" (${quantityText(need.quantityMilli - taken.missingMilli)} there${where})`);
       }
     }
     if (short.length > 0) throw conflict(`Not enough on the shelf: it takes ${short.join(", ")}`);

@@ -30,9 +30,13 @@ const BAD_VALUE_MESSAGES: Record<string, string> = {
   "22P05": "The text contains a character that is not allowed",
   "22007": "Not a valid date",
   "22008": "Not a valid date",
+  "22P02": "A value is not written in a way that can be stored",
 };
 
 export const badValueMessage = (postgresErrorCode: string | undefined) => BAD_VALUE_MESSAGES[postgresErrorCode ?? ""];
+
+/** A change with nothing in it (an empty body, or only names nobody knows): Drizzle refuses to write it, whatever the service. */
+export const changesNothing = (error: unknown) => error instanceof Error && error.message === "No values to set";
 
 /**
  * Two requests that touch the same rows at the same moment can make the database give up on one

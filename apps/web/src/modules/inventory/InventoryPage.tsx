@@ -111,7 +111,7 @@ export function InventoryPage() {
             <div className="inline-form" role="search" aria-label="Find in the inventory">
               <div className="search-row">
                 <Field label="Search" htmlFor="inventory-search" className="grow">
-                  <input id="inventory-search" className="input small" placeholder="Name, code, what it is for…" value={search} onChange={(e) => setSearch(e.target.value)} />
+                  <input id="inventory-search" className="input small" maxLength={200} placeholder="Name, code, what it is for…" value={search} onChange={(e) => setSearch(e.target.value)} />
                 </Field>
                 {phone && (
                   <Button small variant="ghost" aria-expanded={filtersShown} onClick={() => setFiltersShown(!filtersShown)}>

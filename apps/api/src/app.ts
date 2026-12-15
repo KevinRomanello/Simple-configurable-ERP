@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { loadAuthConfig, type AuthConfig } from "./core/auth-config";
 import { env } from "./core/env";
 import { addChangeIds } from "./core/changes";
-import { AppError, badValueMessage, postgresCode, retryMessage } from "./core/errors";
+import { AppError, badValueMessage, changesNothing, postgresCode, retryMessage } from "./core/errors";
 import { addSecurity, DEFAULT_RATE_LIMITS, type RateLimits } from "./core/security";
 // what the modules and the bridges answer to the core and to each other: every contract, read once (wiring.ts)
 import "./wiring";
@@ -75,6 +75,7 @@ export function buildApp(options: AppOptions = {}) {
     if (retry) return reply.code(409).send({ error: retry });
     const badValue = badValueMessage(code);
     if (badValue) return reply.code(400).send({ error: badValue });
+    if (changesNothing(error)) return reply.code(400).send({ error: "There is nothing to change" });
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status < 500) return reply.code(status).send({ error: (error as Error).message });
     request.log.error(error);

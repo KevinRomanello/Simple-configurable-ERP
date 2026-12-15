@@ -5,9 +5,14 @@ describe("errorMessage", () => {
   it("names the field and the reason for input that failed validation", () => {
     const payload = {
       error: "Invalid input",
-      issues: [{ path: ["figures", "estimate", "quantity"], message: "The value cannot be more than 1,000,000" }],
+      issues: [{ path: ["figures", "estimate", "unitNetCost"], message: "The value cannot be more than 1,000,000" }],
     };
-    expect(errorMessage(payload, "Bad Request")).toBe("figures.estimate.quantity: The value cannot be more than 1,000,000");
+    expect(errorMessage(payload, "Bad Request")).toBe("unit net cost: The value cannot be more than 1,000,000");
+  });
+
+  it("names the box and not its place in a list", () => {
+    expect(errorMessage({ issues: [{ path: ["lines", 2, "amount"], message: "Too big" }] }, "x")).toBe("amount: Too big");
+    expect(errorMessage({ issues: [{ path: ["names", 0], message: "Too long" }] }, "x")).toBe("names: Too long");
   });
 
   it("leaves out the field when the problem is the whole body", () => {

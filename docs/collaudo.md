@@ -1008,3 +1008,22 @@ Invece di un esempio scelto a mano, una regola che deve valere **per ogni input*
 - **Prove:** API 717 (3 saltati), una nuova: gli articoli di Items hanno la stessa giacenza, lo stesso prezzo e gli stessi posti di INVENTORY; sito 358 (3 nuove: i gruppi per tipo, uno dentro l'altro); browser 30 (nuova `topay.spec.ts`: un ordine parte chiuso, si apre con la freccia, con un clic sulla riga e quando si cerca una sua riga; la sua spunta non lo chiude).
 - **Corretto: la casella del prezzo in «Add item»** (e nella modifica di una voce) era larga 10 px. Il 10 dicembre le tendine sono diventate quelle con la ricerca, e la regola che teneva stretta «without VAT» valeva solo per quelle di prima: la tendina si prendeva tutto il posto. Ora 136 px alla tendina e il resto al prezzo.
 - **Tutte le tabelle con la stessa intestazione** (la fascia del budget): guardate a 1440 px CASH FLOW, CASH FROM, CASH REGISTER, GANTT, TOTAL, FINANCIAL STATEMENT, INVENTORY STATS, Users e una tabella di REGISTRY, in scuro o in chiaro; PENDING e TO PAY anche a 1280 px, dove la vista corta sta intera (PENDING con «All columns» scorre di lato: 1.306 px su 966).
+
+## Input guastati (14 dicembre 2026)
+
+**Come.** Le prove dell'API sono la guida: un involucro attorno a Fastify (fuori dal repository) rimanda una parte delle loro richieste con **un valore guastato** (numeri enormi o scritti male, date che non esistono, testi lunghissimi, mezzo carattere, `null`, elenchi al posto di oggetti, parametri in più), subito dopo quella vera e con gli stessi dati. Così il valore arriva in fondo a ogni funzione invece di fermarsi al primo controllo. Tre corse con semi diversi, circa **51.000 richieste** (vere e guastate) su un database usa e getta, più un corpo vuoto a ogni rotta (2.022 richieste) e le pagine provate nel browser con doppi clic, nomi di 300 lettere, date future e tipi a cinque livelli, a 1280 e 390 px.
+
+**Trovati e corretti:**
+- **«Only 3.000 pcs»** per dire 3 pezzi (prelievi, arrivi, produzioni): i messaggi ora scrivono le quantità come il sito (`quantityText` in `core/money.ts`).
+- **Errore interno (500)** per una modifica **vuota** di un progetto, una stagione, le impostazioni di calcolo o la parte di un componente: ora 400 «There is nothing to change», in un punto solo (`changesNothing` in `core/errors.ts`). Lo stesso per un `filter` di REGISTRY che non è un filtro e per un testo con mezzo carattere.
+- **I messaggi di validazione** nominano la casella in parole («unit net cost: …») e non il suo percorso nel programma («figures.estimate.unitNetCost: …»).
+- **TO PAY e PENDING** si allargavano con nomi lunghi (fino a 3.075 px): ora i nomi vanno a capo. Con una data d'acquisto futura WAITING diceva «-169 d»: ora «in 169 d».
+- **Sul telefono** un tipo con il percorso lungo usciva dallo schermo nella pagina dell'articolo.
+- **I gruppi chiusi di INVENTORY** si ricordavano un giorno solo (stavano fra le bozze): ora restano nel browser (`core/browserIds.ts`, lo stesso dei progetti chiusi del budget).
+- `/gantt/qualcosa` apriva GANTT senza una scheda scelta: ora dice che la pagina non esiste.
+
+**Regge:** il doppio clic su Add item, Receive, Use e Pay salva una volta sola; quantità e importi impossibili sono rifiutati; i totali dei gruppi di INVENTORY tornano al centesimo; un nome con codice HTML resta testo.
+
+**Non provato:** il contenuto dei file del Download e i salvataggi dalle pagine di REGISTRY, cassa e Settings (solo attraverso l'API).
+
+**Prove nuove:** 3 nell'API (`robustness.test.ts`, `money.test.ts`) e 2 nel sito (`format.test.ts`, `api.test.ts`).

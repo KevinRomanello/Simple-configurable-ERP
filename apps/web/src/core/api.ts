@@ -24,13 +24,15 @@ export const isRefused = (error: unknown) => error instanceof ApiError && error.
 
 /**
  * What to tell the person about a refused request: the server's sentence and, for input that did
- * not pass validation, which field and why ("amount: The value cannot be more than 1,000,000,000").
+ * not pass validation, which box and why ("unit net cost: The value cannot be more than 10,000,000").
  */
 export function errorMessage(payload: unknown, fallback: string): string {
   const body = payload as { error?: unknown; issues?: { path?: unknown[]; message?: unknown }[] } | null;
   const issue = body?.issues?.[0];
   const reason = typeof issue?.message === "string" ? issue.message : null;
-  const field = issue?.path?.length ? `${issue.path.join(".")}: ` : "";
+  // the last name of the path in plain words: "figures.estimate.unitNetCost" is how the program calls it, not the person
+  const name = issue?.path?.filter((part) => typeof part === "string").at(-1);
+  const field = name ? `${name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}: ` : "";
   if (reason) return `${field}${reason}`;
   return typeof body?.error === "string" ? body.error : fallback;
 }
