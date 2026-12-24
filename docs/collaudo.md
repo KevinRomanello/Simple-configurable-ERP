@@ -1027,3 +1027,5 @@ Invece di un esempio scelto a mano, una regola che deve valere **per ogni input*
 **Non provato:** il contenuto dei file del Download e i salvataggi dalle pagine di REGISTRY, cassa e Settings (solo attraverso l'API).
 
 **Prove nuove:** 3 nell'API (`robustness.test.ts`, `money.test.ts`) e 2 nel sito (`format.test.ts`, `api.test.ts`).
+
+**24 dicembre 2026: l'import legge il conto di ogni riga** ([registro-di-cassa.md](registro-di-cassa.md), «L'import»). Trovato confrontando il registro con il foglio della tesoreria: i movimenti di due banche stanno sotto lo stesso titolo, con il nome della banca in una colonna che l'import ignorava. «Replace the year» ora tiene i collegamenti con il budget. Prove nuove: 1 nella lettura del foglio (`cashSheet.test.ts`), 1 per i nomi senza accenti (`cash-import.routes.test.ts`), 1 per i collegamenti (`payments.routes.test.ts`: conto e testo cambiati, un movimento che il foglio non ha, uno scritto due volte).

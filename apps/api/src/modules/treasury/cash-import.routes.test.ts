@@ -246,6 +246,12 @@ describe("an account of the sheet that the register does not have (docs/registro
     expect((await api.get("/api/treasury/accounts")).body).toHaveLength(4);
   });
 
+  it("is found by its name also without its accents", async () => {
+    await api.post("/api/treasury/accounts", { name: "Crédit Agricole" });
+    const body = sheet([line("2026-02-01", "Fee", "Credit Agricole", -100)], null);
+    expect((await api.post("/api/treasury/import/preview", body)).body.unknownAccounts).toEqual([]);
+  });
+
   it("mapped: its movements go on an account the register has", async () => {
     expect((await apply({ Satispay: "paypal" })).status).toBe(200);
     expect((await entries()).closing.paypal).toBe(100 + 2_800 + 1_200); // the two openings of the sheet add up

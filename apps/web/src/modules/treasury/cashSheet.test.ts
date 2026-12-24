@@ -60,6 +60,26 @@ describe("readRegisterSheet", () => {
     expect(read.mismatches).toEqual([]);
   });
 
+  it("reads the account of each row from the column before Entrate, when a title holds several accounts", () => {
+    const book = new ExcelJS.Workbook();
+    const s = book.addWorksheet("movimenti cassa e banca");
+    put(s, 2, { 6: "Cassa", 9: "Banca", 13: "Paypal" });
+    ["Data", "Descrizione", "Voce", "Metodo di pagamento", "Check fattura", "Entrate", "Uscite", "Progressivo", "Banca", "Entrate", "Uscite", "Progressivo", "Entrate", "Uscite", "Progressivo", "Progressivo cumulato"].forEach((h, i) => (s.getRow(3).getCell(i + 1).value = h));
+    put(s, 4, { 2: "saldo al 01/01/2026", 8: 385, 12: 1_000 });
+    put(s, 5, { 1: day("2026-01-02"), 2: "Stamp", 9: "First Bank", 11: 10, 12: { formula: "L4+J5-K5", result: 990 } });
+    put(s, 6, { 1: day("2026-11-27"), 2: "Transfer out", 9: "first bank ", 11: 300, 12: { formula: "L5+J6-K6", result: 690 } });
+    put(s, 7, { 1: day("2026-11-27"), 2: "Transfer in", 9: "Second Bank", 10: 300, 12: { formula: "L6+J7-K7", result: 990 } });
+    put(s, 8, { 1: day("2026-11-28"), 2: "Fee in cash", 7: 5 });
+    put(s, 9, { 1: day("2026-11-29"), 2: "Nobody said which", 10: 1 });
+    const read = readRegisterSheet(s)!;
+    expect(read.rows.map((r) => [r.account, r.cents])).toEqual([["First Bank", -1_000], ["First Bank", -30_000], ["Second Bank", 30_000], ["Cassa", -500], ["Banca", 100]]);
+    // the one opening balance is of the account there was at the start of the year; the saved balance is of all of them together
+    expect(read.opening!.cents).toEqual({ Cassa: 38_500, Paypal: 0, "First Bank": 100_000, "Second Bank": 0, Banca: 0 });
+    expect(read.shared).toEqual([{ title: "Banca", accounts: ["First Bank", "Second Bank", "Banca"], opening: "First Bank" }]);
+    expect(read.problems).toEqual([]);
+    expect(read.mismatches).toEqual([]);
+  });
+
   it("never gives an account by position: columns without a title, or with the title of others, are a problem and their movements stay out", () => {
     const book = workbook((s) => {
       s.getRow(2).getCell(12).value = null; // the third group has no title

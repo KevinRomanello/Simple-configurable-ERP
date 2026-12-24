@@ -151,7 +151,7 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
       {error && <p className="error">{error}</p>}
       {result && (
         <p className="success">
-          {result.mode === "replace" ? `The register of ${result.year} was replaced: ${result.deleted} movements deleted, ${result.added} loaded.` : `${many(result.added, "movement")} added${result.updated > 0 ? `, ${result.updated} changed` : ""}.`}
+          {result.mode === "replace" ? `The register of ${result.year} was replaced: ${result.deleted} movements deleted, ${result.added} loaded${result.kept > 0 ? `, ${result.kept} kept with their ties to the budget` : ""}.` : `${many(result.added, "movement")} added${result.updated > 0 ? `, ${result.updated} changed` : ""}.`}
           {result.openings > 0 && ` Opening balances set: ${result.openings}.`}
         </p>
       )}
@@ -206,6 +206,12 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
                 ))}
               </div>
             )}
+            {read.shared.map((s) => (
+              <p key={s.title}>
+                <strong>The columns «{s.title}» hold {many(s.accounts.length, "account")}</strong>: {s.accounts.join(", ")}. Each movement goes on the one written in its row
+                {read.opening && `; the opening balance goes on ${s.opening}, the first one with a movement`}.
+              </p>
+            ))}
             {preview.noCategory > 0 && <p><strong>{many(preview.noCategory, "movement has", "movements have")} no Voce</strong>: {preview.noCategory === 1 ? "it is" : "they are"} loaded without one.</p>}
             <UnknownAccounts items={preview.unknownAccounts} map={accountMap} onChange={mapAccount} />
             <Unknown title="Voci" items={preview.unknownCategories} known={categories} map={categoryMap} onChange={(n, v) => setCategoryMap({ ...categoryMap, [n]: v })} />
@@ -262,7 +268,14 @@ export function CashImport({ categories, methods, onClose }: { categories: CashL
               The {siteRows} movements of {preview.year} are deleted and the sheet is loaded as it is, with its opening balances: the right choice while the sheet is the master copy.
               Other years are not touched, the deleted movements stay in the History, and the Sponsorship boxes start again from the Voce.
               Download the register first (the Download button of the page) if you want a copy.
+              {preview.tied.kept > 0 && ` ${many(preview.tied.kept, "movement")} tied to the budget ${preview.tied.kept === 1 ? "stays" : "stay"} tied.`}
             </p>
+            {mode === "replace" && preview.tied.lost.length > 0 && (
+              <div>
+                <p className="hint warning">{many(preview.tied.lost.length, "movement")} tied to the budget {preview.tied.lost.length === 1 ? "has no row" : "have no row"} in the sheet with the same day and amount: replacing deletes {preview.tied.lost.length === 1 ? "it and its tie" : "them and their ties"}.</p>
+                <ul>{preview.tied.lost.map((e) => <li key={e.id}>{date(e.on)}, {e.description || "no text"}, {nameOf(e.account)} {money(e.cents)}</li>)}</ul>
+              </div>
+            )}
             {mode === "replace" && (
               <Field label={`Type ${preview.year} to confirm`} htmlFor="import-confirm">
                 <input id="import-confirm" className="input small" inputMode="numeric" value={confirm} onChange={(e) => setConfirm(e.target.value.trim())} />

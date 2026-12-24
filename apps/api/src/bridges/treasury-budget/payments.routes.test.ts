@@ -490,3 +490,34 @@ describe("an account added in Settings (docs/registro-di-cassa.md, §4.1)", () =
     expect((await cashFlow()).bank.amountCents).toBe(100_000);
   });
 });
+
+describe("the sheet of the treasury put in the place of a year", () => {
+  const lineOf = async (item: string) => {
+    const project = (await api.post("/api/budget/projects", { areaCode: "sw", name: item })).body.id;
+    const team = (await api.get("/api/budget/funds")).body.find((f: { kind: string }) => f.kind === "team").id;
+    return (await api.post(`/api/budget/projects/${project}/lines`, { item, figures: { actual: { quantity: 1, unitNetCost: "100", sponsorType: "none", vatRate: 22, fundIds: [team], purchaseDate: today() } } })).body.id as number;
+  };
+  const sheetRow = (row: number, description: string, account: string, cents: number) => ({ row, on: today(), description, category: null, method: null, invoiceChecked: false, account, cents });
+  const body = (rows: object[]) => ({ sheetName: "movimenti cassa e banca", opening: null, rows, year });
+  const paidOf = async () => (await register()).entries.map((e: any) => [e.description, e.account, e.cents, e.inflow?.sourceName ?? e.lines.map((l: any) => l.item).join()]);
+
+  it("keeps the ties to the budget, also of a movement the sheet has on another account or in other words; one it does not have is told before", async () => {
+    await openRegister();
+    const [bolts, tubes] = [await lineOf("Bolts"), await lineOf("Tubes")];
+    const pay = (lineId: number, amount: string) => api.post("/api/treasury-budget/to-pay/pay", { on: today(), account: "bank", lines: [{ lineId, amount }] });
+    await pay(bolts, "122");
+    await pay(tubes, "50");
+    const gala = await inflow({ amount: "500", sponsorship: false });
+    await api.post(`/api/treasury-budget/inflows/${gala.id}/receive`, { on: today(), account: "bank", amount: "480" });
+    await entry({ description: "Twice", amount: "7" });
+
+    const rows = [sheetRow(5, "Bolts of the shop", "PayPal", -12_200), sheetRow(6, "Twin of the bolts", "Banca", -9_900), sheetRow(7, "Gala", "Banca", 48_000)];
+    expect((await api.post("/api/treasury/import/preview", body(rows))).body.tied).toEqual({ kept: 2, lost: [expect.objectContaining({ cents: -5_000 })] });
+
+    const done = await api.post("/api/treasury/import", { ...body(rows), mode: "replace", confirmYear: year });
+    expect(done.body).toMatchObject({ kept: 2, added: 1, deleted: 2 });
+    expect((await paidOf()).sort()).toEqual([["Bolts of the shop", "paypal", -12_200, "Bolts"], ["Gala", "bank", 48_000, "Acme"], ["Twin of the bolts", "bank", -9_900, ""]]);
+    const toPay = (await api.get("/api/treasury-budget/to-pay")).body.rows;
+    expect(toPay.map((r: any) => [r.item, r.dueCents])).toEqual([["Tubes", 12_200]]);
+  });
+});

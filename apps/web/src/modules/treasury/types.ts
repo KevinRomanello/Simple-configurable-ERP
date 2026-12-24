@@ -123,6 +123,7 @@ export interface ImportPreview {
   added: { row: number; on: string; description: string; account: CashAccount; cents: number }[];
   addedCount: number;
   onlySite: number;
+  tied: { kept: number; lost: { id: number; on: string; description: string; account: string; cents: number }[] };
   noCategory: number;
   unknownCategories: { name: string; rows: number }[];
   unknownMethods: { name: string; rows: number }[];
@@ -137,6 +138,7 @@ export interface ImportResult {
   added: number;
   deleted: number;
   updated: number;
+  kept: number;
   openings: number;
 }
 /** What is sent to check or apply a sheet: the rows already read, and how to treat them. */

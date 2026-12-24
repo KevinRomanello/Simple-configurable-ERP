@@ -3,7 +3,8 @@ import type { CellValue, Workbook, Worksheet } from "exceljs";
 // Reading the sheet of the treasury ("2026_Registro cassa.xlsx") in the browser: what the rows of its
 // sheet "movimenti cassa e banca" say, as plain data for the API. Formulas are not followed (the
 // balances are worked out again by the site); their saved results are only used to check them. An account is named by the title above
-// its columns, as written: the API finds the account of the register by it. docs/registro-di-cassa.md
+// its columns, or by the column before Entrate that says it row by row («Banca» holds the movements of two banks), as written: the API
+// finds the account of the register by it. docs/registro-di-cassa.md
 
 export interface SheetRow {
   /** The row of the sheet, to say where a problem is. */
@@ -13,7 +14,7 @@ export interface SheetRow {
   category: string | null;
   method: string | null;
   invoiceChecked: boolean;
-  /** The title above the columns of its account ("Cassa contanti"). */
+  /** What names its account: the column of the accounts under the title ("Alto Garda"), else the title itself ("Cassa contanti"). */
   account: string;
   /** Positive for money in, negative for money out. */
   cents: number;
@@ -37,6 +38,8 @@ export interface SheetRead {
   sheetName: string;
   /** The row of the opening balances ("saldo al 01/01/2025"), by the title of each account. */
   opening: { label: string | null; cents: Record<string, number> } | null;
+  /** The titles that hold several accounts, and the one that takes the opening balance written for all of them. */
+  shared: { title: string; accounts: string[]; opening: string }[];
   rows: SheetRow[];
   /** Rows that were read but cannot be a movement; they are left out. */
   problems: SheetProblem[];
@@ -84,6 +87,8 @@ export function centsOf(value: number): number | null {
 /** The columns Entrate, Uscite and Progressivo of an account, under its title. */
 interface AccountColumns {
   title: string | null;
+  /** The column that says, row by row, which account of this title a movement is of; 0 when the title is the account. */
+  name: number;
   in: number;
   out: number;
   balance: number;
@@ -102,6 +107,9 @@ interface Columns {
   accounts: AccountColumns[];
 }
 
+/** The headings that are not the column of the accounts of a title. */
+const KNOWN = new Set(["data", "descrizione", "voce", "metodo di pagamento", "check fattura", "entrate", "uscite", "progressivo", "progressivo cumulato"]);
+
 /** The columns by their headings (Data, Descrizione, Voce... and the Entrate / Uscite / Progressivo of each account). */
 function findColumns(sheet: Worksheet): Columns | null {
   for (let r = 1; r <= Math.min(30, sheet.rowCount); r++) {
@@ -115,7 +123,15 @@ function findColumns(sheet: Worksheet): Columns | null {
     const description = at("descrizione");
     if (on === undefined || description === undefined) continue;
     // each account: Entrate, Uscite and Progressivo under the title written above them
-    const groups = [...headings.entries()].filter(([, h]) => h === "entrate").map(([c]) => ({ c, title: text(plain(sheet.getRow(r - 1).getCell(c).value)) || null }));
+    const above = (c: number) => text(plain(sheet.getRow(r - 1).getCell(c).value));
+    const groups = [...headings.entries()]
+      .filter(([, h]) => h === "entrate")
+      .map(([c]) => {
+        const before = headings.get(c - 1);
+        const name = before !== undefined && !KNOWN.has(before) ? c - 1 : 0;
+        // the title is over the first column of its account, which is then the one of the names
+        return { c, name, title: above(c) || (name > 0 ? above(name) : "") || null };
+      });
     const twice = (title: string) => groups.filter((g) => g.title !== null && key(g.title) === key(title)).length > 1;
     const problemOf = (c: number, title: string | null) =>
       title === null ? `The columns Entrate, Uscite and Progressivo at column ${c} have no account written above them` : twice(title) ? `Two accounts are called «${title}»` : null;
@@ -127,21 +143,36 @@ function findColumns(sheet: Worksheet): Columns | null {
       method: at("metodo di pagamento") ?? 0,
       invoice: at("check fattura") ?? 0,
       last: Math.max(...headings.keys()),
-      accounts: groups.map(({ c, title }) => ({ title, in: c, out: c + 1, balance: c + 2, problem: problemOf(c, title) })),
+      accounts: groups.map(({ c, name, title }) => ({ title, name, in: c, out: c + 1, balance: c + 2, problem: problemOf(c, title) })),
     };
   }
   return null;
+}
+
+/**
+ * One opening balance is written for all the accounts of a title: it is of the first one that has a movement, the one there was when the
+ * year began. The others start from zero (a new bank is filled by a transfer, which is a movement).
+ */
+function splitOpening(read: SheetRead, title: string, accounts: string[]) {
+  const [first] = accounts;
+  if (first === undefined) return;
+  read.shared.push({ title, accounts, opening: first });
+  if (read.opening === null) return;
+  const { [title]: whole = 0, ...others } = read.opening.cents;
+  read.opening.cents = { ...others, ...Object.fromEntries(accounts.map((a) => [a, a === first ? whole : 0])) };
 }
 
 /** The movements of a sheet of the register. Null if the sheet has no heading with Data and Descrizione. */
 export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
   const cols = findColumns(sheet);
   if (!cols) return null;
-  const read: SheetRead = { sheetName: sheet.name, opening: null, rows: [], problems: [], mismatches: [], emptyRows: 0, notes: [] };
+  const read: SheetRead = { sheetName: sheet.name, opening: null, shared: [], rows: [], problems: [], mismatches: [], emptyRows: 0, notes: [] };
   // an account without a title, or with the title of another, is told once: its movements are not loaded
   for (const a of cols.accounts) if (a.problem) read.problems.push({ row: cols.header - 1, message: `${a.problem}: their movements are not loaded` });
   const good = cols.accounts.filter((a): a is AccountColumns & { title: string } => a.problem === null);
   const running: Record<string, number> = Object.fromEntries(good.map((a) => [a.title, 0]));
+  // the accounts written under a title, each as it is written the first time ("alto garda" is «Alto Garda»)
+  const named = new Map(good.filter((a) => a.name > 0).map((a) => [a.title, new Map<string, string>()]));
 
   for (let r = cols.header + 1; r <= sheet.rowCount; r++) {
     const line = sheet.getRow(r);
@@ -207,8 +238,11 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
       problem(`The movement is in columns without an account of their own (${columns.problem})`);
       continue;
     }
-    const account = columns.title;
-    running[account] = (running[account] ?? 0) + cents;
+    running[columns.title] = (running[columns.title] ?? 0) + cents;
+    const written = text(value(r, columns.name)) || columns.title;
+    const spelled = named.get(columns.title);
+    if (spelled && !spelled.has(key(written))) spelled.set(key(written), written);
+    const account = spelled?.get(key(written)) ?? written;
     read.rows.push({
       row: r,
       on,
@@ -228,6 +262,7 @@ export function readRegisterSheet(sheet: Worksheet): SheetRead | null {
       if (sheetCents !== null && sheetCents !== computed) read.mismatches.push({ account: a.title, row: r, sheetCents, computedCents: computed });
     }
   }
+  for (const [title, spelled] of named) splitOpening(read, title, [...spelled.values()]);
   return read;
 }
 

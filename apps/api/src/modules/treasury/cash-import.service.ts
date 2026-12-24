@@ -2,7 +2,8 @@ import {
   matchRegister, normalizeText, registerTimeline, zeroBalances,
   type Balances, type Changed, type SheetEntry, type SiteEntry,
 } from "@erp/calc";
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte, notInArray, sql } from "drizzle-orm";
+import { ALL_ACTIVE, contracts } from "../../core/contracts";
 import { invalid } from "../../core/errors";
 import { fromCents, toCents } from "../../core/money";
 import { runWrite, type Tx } from "../../core/tx";
@@ -12,6 +13,7 @@ import { loadAccounts, type Account } from "./accounts.service";
 import { insertAccount } from "./cash-lists.service";
 import { loadRegister, assertCanManageCash, timelineOf } from "./cash.service";
 import type { ApplyInput, SheetInput, SheetRowInput } from "./cash.schema";
+import { entryLinks } from "./treasury.links";
 
 // Loading the sheet of the treasury into the register (docs/registro-di-cassa.md, "L'import"):
 // first a check that saves nothing, then one of two ways of applying it.
@@ -82,11 +84,14 @@ function sheetBalances(input: SheetInput, rows: SheetRowInput[], year: number, a
 
 // --- the accounts of the sheet: the sheet names them by the title above their columns ---------------------------------------------
 
+/** A name without its accents either: a sheet says "Credit Agricole" for «Crédit Agricole». */
+const plainName = (name: string) => normalizeText(name).normalize("NFD").replace(/\p{M}/gu, "");
+
 /** The account a title of the sheet names: the one with that name, else the only one whose name is in it ("Cassa contanti" is CASSA). */
 function accountNamed(title: string, accounts: Account[]): Account | undefined {
-  const written = normalizeText(title);
-  const inside = accounts.filter((a) => written.includes(normalizeText(a.name)));
-  return accounts.find((a) => normalizeText(a.name) === written) ?? (inside.length === 1 ? inside[0] : undefined);
+  const written = plainName(title);
+  const inside = accounts.filter((a) => written.includes(plainName(a.name)));
+  return accounts.find((a) => plainName(a.name) === written) ?? (inside.length === 1 ? inside[0] : undefined);
 }
 
 /** Every title of the sheet: the ones of its movements and of its opening balances. */
@@ -117,6 +122,31 @@ function withKeys(input: SheetInput, keyOf: (title: string) => string): SheetInp
 
 /** A title of the sheet that is not an account yet stands for itself in the check (a key never has a colon). */
 const placeholder = (title: string) => `new:${title}`;
+
+// --- replacing keeps what the budget is tied to ----------------------------------------------------------------------------------
+
+/** The movements of the year that something of the budget is tied to (lines they paid, an inflow they received), also while it is off. */
+async function tiedEntries(reader: Tx | typeof db, site: SiteEntry[]): Promise<SiteEntry[]> {
+  const tied = new Set((await contracts.ask(entryLinks, ALL_ACTIVE, reader, {})).filter((l) => l.inflow !== null || l.lines.length > 0).map((l) => l.entryId));
+  return site.filter((e) => tied.has(e.id));
+}
+
+/**
+ * The row of the sheet each of these movements is: the same day and amount, better if the text or the account are the same too (the
+ * sheet may have put it on another account, or say it with other words). By the id of the movement; one that has no row is not there.
+ */
+function rowsOfEntries(entries: SiteEntry[], rows: SheetRowInput[]): Map<number, SheetRowInput> {
+  const found = new Map<number, SheetRowInput>();
+  const free = new Set(rows);
+  for (const e of entries) {
+    const likeness = (r: SheetRowInput) => (normalizeText(r.description) === normalizeText(e.description) ? 2 : 0) + (r.account === e.account ? 1 : 0);
+    const [best] = [...free].filter((r) => r.on === e.on && r.cents === e.cents).sort((a, b) => likeness(b) - likeness(a));
+    if (!best) continue;
+    found.set(e.id, best);
+    free.delete(best);
+  }
+  return found;
+}
 
 /** The check: what is in the sheet against what is in the register, saving nothing. */
 export async function previewImport(sheet: SheetInput, options: { year?: number; outside: Outside; accountMap: Record<string, string> }) {
@@ -150,6 +180,8 @@ export async function previewImport(sheet: SheetInput, options: { year?: number;
   const years = new Map<number, number>();
   for (const r of input.rows) years.set(yearOf(r.on), (years.get(yearOf(r.on)) ?? 0) + 1);
   const closing = { ...zeroBalances(columns.map((c) => c.key)), ...(timelineOf(register).years.get(year)?.closing ?? {}) };
+  const tied = await tiedEntries(db, site);
+  const keptByReplace = rowsOfEntries(tied, rows);
   const rowsOf = (title: string) => sheet.rows.filter((r) => r.account === title).length;
 
   return {
@@ -168,6 +200,11 @@ export async function previewImport(sheet: SheetInput, options: { year?: number;
     added: match.added.slice(0, 500).map((row) => ({ row, on: byRow.get(row)!.on, description: byRow.get(row)!.description, account: byRow.get(row)!.account, cents: byRow.get(row)!.cents })),
     addedCount: match.added.length,
     onlySite: match.onlySite.length,
+    /** Replacing the year: how many movements tied to the budget stay as they are tied, and the ones the sheet does not have. */
+    tied: {
+      kept: keptByReplace.size,
+      lost: tied.filter((e) => !keptByReplace.has(e.id)).map((e) => ({ id: e.id, on: e.on, description: e.description, account: e.account, cents: e.cents })),
+    },
     noCategory: rows.filter((r) => r.category === null || r.category.trim() === "").length,
     unknownCategories: unknownNames(rows.map((r) => r.category), categories.map((c) => c.name)),
     unknownMethods: unknownNames(rows.map((r) => r.method), methods.map((m) => m.name)),
@@ -214,7 +251,8 @@ async function resolveNames(
 /**
  * Applies the sheet. `add`: what the register does not have is added, nothing is deleted, and the rows
  * with something written differently are changed only if asked. `replace`: the year's movements are
- * deleted and the sheet is loaded as it is, with its opening balances. One transaction either way.
+ * deleted and the sheet is loaded as it is, with its opening balances; the ones the budget is tied to are
+ * not deleted but become their row of the sheet, so that the ties stay. One transaction either way.
  */
 export async function applyImport(sheet: ApplyInput) {
   const actor = await assertCanManageCash();
@@ -239,16 +277,18 @@ export async function applyImport(sheet: ApplyInput) {
     const insert = async (list: SheetRowInput[]) => {
       for (let i = 0; i < list.length; i += 500) await tx.insert(cashEntry).values(list.slice(i, i + 500).map(values));
     };
-    const result = { mode: input.mode, year, added: 0, deleted: 0, updated: 0, openings: 0 };
+    const result = { mode: input.mode, year, added: 0, deleted: 0, updated: 0, kept: 0, openings: 0 };
 
     if (input.mode === "replace") {
+      const kept = rowsOfEntries(await tiedEntries(tx, await siteEntries(tx, year)), rows);
+      for (const [id, r] of kept) await tx.update(cashEntry).set(values(r)).where(eq(cashEntry.id, id));
       const deleted = await tx
         .delete(cashEntry)
-        .where(and(gte(cashEntry.entryOn, `${year}-01-01`), lte(cashEntry.entryOn, `${year}-12-31`)))
+        .where(and(gte(cashEntry.entryOn, `${year}-01-01`), lte(cashEntry.entryOn, `${year}-12-31`), notInArray(cashEntry.id, [...kept.keys()])))
         .returning({ id: cashEntry.id });
-      result.deleted = deleted.length;
-      await insert(rows);
-      result.added = rows.length;
+      const already = new Set(kept.values());
+      await insert(rows.filter((r) => !already.has(r)));
+      Object.assign(result, { deleted: deleted.length, added: rows.length - kept.size, kept: kept.size });
     } else {
       const inYear = rows.filter((r) => yearOf(r.on) === year);
       const match = matchRegister(inYear.map(asSheetEntry), await siteEntries(tx, year));
