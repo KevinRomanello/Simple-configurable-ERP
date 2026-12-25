@@ -11,6 +11,8 @@ import { carLabel } from "../../platform/season";
 import { todayIso } from "../../core/today";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
+import { useSlot } from "../../core/slots";
+import { doneOn } from "./slots";
 import { DraftNote } from "../../core/DraftNote";
 import { namesOf, rateChoices, type GridLookups } from "./areaColumns";
 
@@ -131,8 +133,15 @@ export function NewLine({ project, lookups, onDone }: { project: { id: number; n
   const bothFunds = fundsOfBoth(lookups);
   const same = isSameActual(draft);
 
+  const off = lookups.offShelf.includes(draft.category);
+  const [work] = useSlot(doneOn);
   const submit = async () => {
-    if (await act(() => budgetApi.createLine(project.id, lineBody(draft, lookups, today)))) {
+    // what is not asked is not sent: the boxes may have been written before the category was chosen
+    const body = lineBody(off ? { ...draft, brand: "", model: "" } : draft, lookups, today);
+    let lineId = 0;
+    if (await act(async () => { lineId = (await budgetApi.createLine(project.id, body)).id; })) {
+      // the line is there now: a tie that is refused says so and is picked again from the line
+      if (off && work && draft.doneOn) await act(() => work.save(lineId, draft.doneOn!));
       saved.discard();
       onDone();
     }
@@ -165,13 +174,14 @@ export function NewLine({ project, lookups, onDone }: { project: { id: number; n
         <Field label="Item" htmlFor={`${idPrefix}-item`}>
           <input id={`${idPrefix}-item`} className="input small" autoFocus maxLength={500} value={draft.item} onChange={(e) => change({ item: e.target.value })} />
         </Field>
-        <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />
+        {!off && <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />}
         <Field label="Category" htmlFor={`${idPrefix}-category`}>
           <SearchSelect id={`${idPrefix}-category`} value={draft.category} onChange={(category) => change({ category })} choices={choicesWithNone(lookups.labels, "category", namesOf(lookups.categories))} />
         </Field>
         <Field label="Priority" htmlFor={`${idPrefix}-priority`}>
           <SearchSelect id={`${idPrefix}-priority`} value={draft.priority} onChange={(priority) => change({ priority })} choices={choicesWithNone(lookups.labels, "priority", namesOf(lookups.priorities))} />
         </Field>
+        {off && work && <work.Field id={`${idPrefix}-done-on`} lineId={null} value={draft.doneOn} onChange={(itemId) => change({ doneOn: itemId })} />}
         <CarField id={`${idPrefix}-car`} value={draft.car} lookups={lookups} onChange={(car) => change({ car })} />
       </div>
       {same ? (

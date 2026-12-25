@@ -5,7 +5,7 @@ import { Fragment, useMemo, useRef, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { inventoryApi, type MovementBody } from "./api";
 import type { BomLine } from "../../core/calcTypes";
-import type { InventoryItem, ItemField, MovementRow, ParamValues, StockPlace } from "./types";
+import type { InventoryItem, ItemField, ItemWork, MovementRow, ParamValues, StockPlace } from "./types";
 import { Button, IconButton } from "../../core/Button";
 import { Datasheets } from "./Datasheets";
 import { DraftNote } from "../../core/DraftNote";
@@ -48,31 +48,36 @@ const PLACES_SORT: SortAccessors<StockPlace> = {
 };
 const FIELD_ORDER: ItemField[] = ["purpose", "storageNotes", "maintenanceNotes", "disposal"];
 
+/** The history of an item: what moved it, and what the budget had done on it (a machining), which moves nothing. */
+type HistoryRow = MovementRow | ItemWork;
+const isWork = (row: HistoryRow): row is ItemWork => "lineId" in row;
+/** The net price of one unit, in ten-thousandths of a euro. */
+const netE4 = (row: HistoryRow) => (isWork(row) ? row.unitNetE4 : row.unitNet === null ? null : Math.round(Number(row.unitNet) * 10_000));
+
 /** The parts taken for a build have no button of their own: they go back with the build. */
-const movementColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Column<MovementRow>[] => [
-  { key: "date", header: "DATE", sort: (m) => m.on, cell: (m) => date(m.on) },
+const historyColumns = (canEdit: boolean, undo: (m: MovementRow) => void): Column<HistoryRow>[] => [
+  { key: "date", header: "DATE", sort: (r) => r.on, cell: (r) => date(r.on) },
   {
     key: "kind",
     header: "WHAT",
-    sort: (m) => m.kind,
-    cell: (m) => <>{MOVEMENT_KINDS[m.kind]}{m.budgetLineId !== null && <span className="muted"> · from the budget</span>}</>,
+    sort: (r) => (isWork(r) ? r.category : r.kind),
+    cell: (r) =>
+      isWork(r) ? (
+        <>{r.category && <Label kind="category" value={r.category} name={r.category} />} {r.item}{r.supplierName && <span className="muted"> · {r.supplierName}</span>}</>
+      ) : (
+        <>{MOVEMENT_KINDS[r.kind]}{r.budgetLineId !== null && <span className="muted"> · from the budget</span>}</>
+      ),
   },
-  { key: "quantity", header: "QUANTITY", num: true, sort: (m) => Number(m.quantity), cell: movementQuantity },
-  { key: "place", header: "PLACE", sort: (m) => `${m.location} ${m.spot}`, cell: (m) => <><Label kind="location" value={m.location} name={m.location} />{m.spot ? ` (${m.spot})` : ""}</> },
-  { key: "project", header: "PROJECT", sort: (m) => m.projectName, cell: (m) => m.projectName ?? <span className="muted">—</span> },
-  {
-    key: "price",
-    header: "NET PRICE",
-    num: true,
-    sort: (m) => (m.unitNet === null ? null : Number(m.unitNet)),
-    cell: (m) => (m.unitNet === null ? "" : moneyE4(Math.round(Number(m.unitNet) * 10_000))),
-  },
-  { key: "note", header: "NOTE", cell: (m) => m.note },
+  { key: "quantity", header: "QUANTITY", num: true, sort: (r) => (isWork(r) ? r.quantityMilli / 1000 : Number(r.quantity)), cell: (r) => (isWork(r) ? quantity(r.quantityMilli) : movementQuantity(r)) },
+  { key: "place", header: "PLACE", sort: (r) => (isWork(r) ? null : `${r.location} ${r.spot}`), cell: (r) => !isWork(r) && <><Label kind="location" value={r.location} name={r.location} />{r.spot ? ` (${r.spot})` : ""}</> },
+  { key: "project", header: "PROJECT", sort: (r) => r.projectName, cell: (r) => r.projectName ?? <span className="muted">—</span> },
+  { key: "price", header: "NET PRICE", num: true, sort: netE4, cell: (r) => (netE4(r) === null ? "" : moneyE4(netE4(r)!)) },
+  { key: "note", header: "NOTE", cell: (r) => !isWork(r) && r.note },
   {
     key: "undo",
     header: "",
     num: true,
-    cell: (m) => canEdit && m.builtBy === null && <IconButton icon={faRotateLeft} label={`Undo (${MOVEMENT_KINDS[m.kind]}, ${date(m.on)})`} onClick={() => undo(m)} />,
+    cell: (r) => !isWork(r) && canEdit && r.builtBy === null && <IconButton icon={faRotateLeft} label={`Undo (${MOVEMENT_KINDS[r.kind]}, ${date(r.on)})`} onClick={() => undo(r)} />,
   },
 ];
 
@@ -136,7 +141,9 @@ export function ItemPage() {
 
   if (isRefused(detail.error)) return <Message>Item not found.</Message>;
   if (!detail.data || !lookups) return <Loading />;
-  const { item, values, datasheets, stock, history, movements, bom } = detail.data;
+  const { item, values, datasheets, stock, history, movements, works, bom } = detail.data;
+  // both come latest first: one list, by day
+  const happened: HistoryRow[] = [...movements, ...works].sort((a, b) => (b.on ?? "").localeCompare(a.on ?? ""));
   const placeKey = (p: StockPlace) => `${p.location}\u0000${p.spot}`;
 
   const remove = async () => {
@@ -310,7 +317,8 @@ export function ItemPage() {
       )}
 
       <Panel title="What happened">
-        <DataTable title="What happened" columns={movementColumns(canEdit, undo)} rows={movements} rowKey={(m) => m.id} empty="Nothing yet" />
+        {works.length > 0 && <p className="muted">Work done on it: {money(works.reduce((sum, w) => sum + w.netCents, 0))} net, not counted in its price.</p>}
+        <DataTable title="What happened" columns={historyColumns(canEdit, undo)} rows={happened} rowKey={(r) => (isWork(r) ? `line-${r.lineId}` : r.id)} empty="Nothing yet" />
       </Panel>
 
       <Panel title={item.origin === "made" ? "Cost" : "Price"} help="Which price the figures at the top and this chart use: without VAT, with VAT or what the team pays; of the latest purchase or the average; on a day.">

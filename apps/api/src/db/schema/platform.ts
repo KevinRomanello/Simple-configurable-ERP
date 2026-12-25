@@ -57,6 +57,8 @@ export const category = pgTable(
     id: id(),
     name: text().notNull(),
     position: integer().notNull(),
+    /** False for what is bought and never put on a shelf (a machining, a service): no brand and model, nothing to wait for. */
+    onShelf: boolean().notNull().default(true),
   },
   (t) => [uniqueIndex("category_name_uq").on(sql`lower(${t.name})`)],
 );

@@ -16,6 +16,8 @@ export interface EditDraft {
   priority: string;
   /** The season whose car the line is for, as its id; "" = the car of its own season. */
   car: string;
+  /** The item it was done on, once another is picked: the line does not carry it (the bridge to the inventory does). */
+  doneOn?: string;
   note: string;
   estimate: PhaseDraft;
   actual: PhaseDraft;

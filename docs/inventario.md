@@ -424,3 +424,19 @@ Nel pannello **Download** di INVENTORY, oltre alla tabella che si vede, ci sono:
 - il formato **«Excel, every item by type»**, che **ignora i filtri**: un foglio per ogni tipo con articoli, con tutti gli articoli che ci sono.
 
 Ogni foglio ha nome, marca, modello, codice, area, **una colonna per ogni parametro del tipo** (quelli dei padri senza i nascosti, poi i suoi; i numeri come numeri, nell'unità scritta nell'intestazione; i link come indirizzi), giacenza, unità, comprati, prezzo (quello scelto nella pagina), valore, luoghi e pericolosità, con gli articoli in ordine di nome. Un articolo sta **solo nel foglio del suo tipo** (un op-amp è in «IC › Op-amp», non in «IC»); i tipi senza articoli non hanno un foglio. Il codice è `typeSheets.ts`, con la sua prova.
+
+## 25. Le lavorazioni: ciò che si compra e non va sullo scaffale (25 dicembre 2026)
+
+Una lavorazione (una fresatura, un trattamento) si compra come il resto ma **non aggiunge niente all'inventario** e non ha marca né modello. È una proprietà della **categoria**: in Settings › Inventory › Categories la spunta **GOES ON THE SHELF** (accesa per tutte, anche per una nuova). La migrazione `0053` aggiunge la categoria **Lavorazioni** con la spunta spenta, in fondo all'elenco; si rinomina e si cancella come le altre.
+
+Per le voci del budget di una categoria **senza** la spunta:
+
+- **non si aspettano**: niente PENDING, niente ARRIVED, niente «On its way» nelle statistiche, e l'API rifiuta un arrivo (`400`). Se una parte era arrivata prima di togliere la spunta, quella resta e non si aspetta altro;
+- **BRAND e MODEL non si chiedono** e non c'è l'avviso che mancano. Ciò che era scritto si nasconde, non si cancella: torna con la spunta;
+- costi, fondi, IVA, TO PAY e pagamenti sono quelli di sempre.
+
+**Done on.** Nel modulo della voce (nuova o da cambiare) c'è una casella facoltativa: l'articolo su cui è stata fatta, comprato o fatto dalla squadra. Una voce ha **un articolo solo**; chi può cambiare la voce può sceglierlo. Non è una colonna di «All columns»: si sceglie dal modulo.
+
+**Nella pagina dell'articolo**, in «What happened», la lavorazione compare con giorno, categoria, nome, fornitore, progetto, quantità e prezzo netto di una, insieme ai movimenti; sopra la tabella c'è il totale netto. Compare solo se è **comprata** (quantità in ACTUAL) e si legge ogni volta dal budget: se la voce cambia, cambia anche lì. **Il costo si vede e basta**: non entra nel prezzo dell'articolo, nel valore dello scaffale né nel costo di un componente.
+
+Dove sta: `category.on_shelf` (nucleo), `offShelf` in `computeLines` (`packages/calc/src/lines.ts`), la tabella `line_item` e `works.service.ts` nel ponte inventario×budget, che riempie la domanda `itemWorks` dell'inventario; nel sito il punto di aggancio `budget.line.doneOn`. Con uno dei due moduli spento la casella e le righe non ci sono. API: `GET`/`PUT /api/inventory-budget/lines/:id/item` (`{ itemId }`, `null` = nessuno). Prove: `works.routes.test.ts`, `inventory.test.ts` del motore, `works.spec.ts` nel browser.

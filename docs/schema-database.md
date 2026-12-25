@@ -368,6 +368,11 @@ erDiagram
     integer movement_id FK "unico"
     integer project_id FK
   }
+  line_item {
+    integer id PK
+    integer line_id FK "unico: la lavorazione"
+    integer item_id FK "l'articolo su cui è fatta"
+  }
   item_make_project {
     integer id PK
     integer item_id FK "unico: solo fatti da noi"
@@ -414,6 +419,8 @@ erDiagram
   project ||--o{ movement_project : ""
   stock_movement ||--o| receipt_line : "completa l'acquisto"
   budget_line ||--o{ receipt_line : ""
+  budget_line ||--o| line_item : "fatta su"
+  inventory_item ||--o{ line_item : ""
   season |o--o{ stock_movement : "macchina di un'altra stagione"
   stock_movement |o--o{ stock_movement : "built_by"
   inventory_item ||--o{ component_part : "component_id"
@@ -469,6 +476,7 @@ erDiagram
     integer id PK
     text name
     integer position
+    boolean on_shelf "falso: non va sullo scaffale"
   }
   category_voce {
     integer id PK
@@ -660,3 +668,4 @@ Un valore di un enum **non si toglie** con una migrazione semplice: si ricrea il
 Soldi in `numeric(14,2)` nel database e in **centesimi interi** nel codice; quantità `numeric(14,3)` (millesimi nel codice); costi unitari `numeric(14,4)` (decimillesimi di euro nel codice); aliquote `numeric(5,2)` in percento. Le date sono `date` e nel codice stringhe `YYYY-MM-DD`. Mai virgola mobile.
 - Migrazione `0038_inventory_item_brand_model.sql`: `inventory_item.brand` e `model`; l'unicità passa dal solo nome (`inventory_item_name_uq`) al trio nome, marca e modello (`inventory_item_identity_uq`, senza maiuscole, vuoto = niente); gli articoli già presenti prendono `TBD` come marca e modello ([inventario.md](inventario.md), §22).
 - Migrazione `0039_app_module.sql`: la tabella `app_module` (`id`, `key` unica, `enabled`): **una riga solo per un modulo spento o riacceso**, nessuna riga = acceso ([moduli.md](moduli.md)). Ha il trigger dello storico.
+- Migrazione `0053_works.sql`: `category.on_shelf` (vero per tutte), la tabella `line_item` del ponte inventario×budget (l'articolo su cui è fatta una lavorazione: `line_id` unico, cascata da tutti e due i lati, trigger dello storico) e la categoria **Lavorazioni**, in fondo, con `on_shelf` falso (se il nome c'è già le toglie solo la spunta). [inventario.md](inventario.md), §25.

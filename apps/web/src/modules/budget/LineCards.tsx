@@ -46,7 +46,7 @@ export function LineCards({ project, phase, lookups, canEdit, onRemove, closed }
           <>
             <span className="line-main">
               <strong>{line.item}</strong>
-              {(line.brand || line.model) && <span className="muted">{[line.brand, line.model].filter(Boolean).join(" ")}</span>}
+              {!line.offShelf && (line.brand || line.model) && <span className="muted">{[line.brand, line.model].filter(Boolean).join(" ")}</span>}
               <span className="muted">{summary(line, phase)}</span>
               {otherCar && <span className="pill car">for {otherCar.car}</span>}
               {lookups.arrivals && line.arrival.status !== "planned" && <ArrivalPill status={line.arrival.status} />}

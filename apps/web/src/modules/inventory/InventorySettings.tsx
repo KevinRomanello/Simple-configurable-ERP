@@ -60,7 +60,8 @@ function CategoriesWithFields({ categories, lists }: { categories: SettingsView[
     <tr className="footer-row">
       <td />
       <td>Items without a category</td>
-      <td />
+      {/* the colour and «Goes on the shelf», which only a category has */}
+      <td colSpan={2} />
       {FIELDS.map((field) => (
         <td key={field}>
           <input

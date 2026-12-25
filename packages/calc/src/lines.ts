@@ -72,6 +72,8 @@ export interface CalcLine {
   areaName: string;
   estimate: PhaseCalc;
   actual: PhaseCalc;
+  /** Its category is of what never goes on a shelf (a machining): no brand and model to write, nothing to wait for. */
+  offShelf: boolean;
   /** Bought versus arrived: the state of the purchase (see arrival.ts). */
   arrival: Arrival;
 }
@@ -90,6 +92,7 @@ export function computeLines(snapshot: Snapshot): CalcLine[] {
   const funds = new Map(snapshot.funds.map((f) => [f.id, f]));
   const suppliers = new Map(snapshot.suppliers.map((s) => [s.id, s]));
   const receipts = new Map(snapshot.receipts.map((r) => [r.lineId, r]));
+  const offShelf = new Set(snapshot.lookups.offShelf ?? []);
   const paid = new Map((snapshot.payments ?? []).map((p) => [p.lineId, p.cents]));
 
   // What each fund can still pay in a phase: its contracts (a gift has none and is never short).
@@ -167,6 +170,7 @@ export function computeLines(snapshot: Snapshot): CalcLine[] {
         a.line.id - b.line.id,
     );
 
+  const isOffShelf = (line: { category: string | null }) => line.category !== null && offShelf.has(line.category);
   return ordered.map(({ line, project, area }): CalcLine => ({
     id: line.id,
     position: line.position,
@@ -185,7 +189,9 @@ export function computeLines(snapshot: Snapshot): CalcLine[] {
     areaName: area.name,
     estimate: phaseCalc("estimate", line.figures.estimate, line.id),
     actual: phaseCalc("actual", line.figures.actual, line.id),
-    arrival: arrivalOf(line.figures.actual?.quantityMilli ?? 0, receipts.get(line.id)?.quantityMilli ?? 0),
+    offShelf: isOffShelf(line),
+    // of what never goes on a shelf nothing is waited for: all there is to arrive is what somebody received anyway
+    arrival: arrivalOf(isOffShelf(line) ? (receipts.get(line.id)?.quantityMilli ?? 0) : (line.figures.actual?.quantityMilli ?? 0), receipts.get(line.id)?.quantityMilli ?? 0),
   }));
 }
 

@@ -161,6 +161,19 @@ export interface MovementRow {
   builtBy: number | null;
   note: string | null;
 }
+/** Something of the budget that was done on an item (a machining): it moves nothing on the shelf. */
+export interface ItemWork {
+  lineId: number;
+  item: string;
+  category: string | null;
+  on: string | null;
+  quantityMilli: number;
+  unitNetE4: number;
+  netCents: number;
+  supplierName: string | null;
+  projectName: string;
+  areaCode: string;
+}
 /** One of the last movements of the whole inventory, for HOME. */
 export interface LatestMovement extends Pick<MovementRow, "id" | "kind" | "on" | "quantity" | "toLocation" | "toSpot"> {
   itemId: number;
@@ -187,6 +200,7 @@ export interface ItemDetail {
   complete: boolean;
   history: PricePoint[];
   movements: MovementRow[];
+  works: ItemWork[];
   bom: Bom | null;
   usedIn: { id: number; name: string }[];
 }

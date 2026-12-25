@@ -48,7 +48,7 @@ export async function readSettings() {
     usageOf(db, "vatRate", rates.map((r) => ({ key: String(r.id), name: r.rate }))),
   ]);
   return {
-    categories: categories.map((c) => ({ id: c.id, name: c.name, usedBy: totalUse(categoryUse.get(String(c.id))) })),
+    categories: categories.map((c) => ({ id: c.id, name: c.name, onShelf: c.onShelf, usedBy: totalUse(categoryUse.get(String(c.id))) })),
     vatRates: rates.map((r) => ({ id: r.id, rate: Number(r.rate), usedBy: totalUse(rateUse.get(String(r.id))) })),
   };
 }
@@ -68,12 +68,13 @@ export async function createCategory(input: { name: string }) {
   });
 }
 
-/** Renames a category: the lines and the items that use it follow. */
-export async function updateCategory(categoryId: number, input: { name?: string }) {
+/** Renames a category (the lines and the items that use it follow), or says whether what is bought in it goes on a shelf. */
+export async function updateCategory(categoryId: number, input: { name?: string; onShelf?: boolean }) {
   const actor = await asCategoryKeeper();
   await runWrite(actor, async (tx) => {
     const [target] = await tx.select().from(category).where(eq(category.id, categoryId)).for("update");
     if (!target) throw notFound("Category");
+    if (input.onShelf !== undefined && input.onShelf !== target.onShelf) await tx.update(category).set({ onShelf: input.onShelf }).where(eq(category.id, categoryId));
     if (input.name !== undefined && input.name !== target.name) {
       const [twin] = await tx.select().from(category).where(sameName(category.name, input.name));
       if (twin && twin.id !== categoryId) throw conflict(`"${twin.name}" already exists`);

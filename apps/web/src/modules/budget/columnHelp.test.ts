@@ -6,7 +6,7 @@ import { columnHelp } from "./columnHelp";
 import { compactColumn, compactColumnIds } from "./compactColumns";
 
 const lookups: GridLookups = {
-  categories: [],
+  categories: [], offShelf: [],
   priorities: [],
   vatRates: [],
   funds: { estimate: [], actual: [] },

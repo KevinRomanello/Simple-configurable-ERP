@@ -11,6 +11,8 @@ import { editDraft, linePatch, PHASES, severalFunds, type EditDraft } from "./li
 import type { PhaseDraft } from "./lineDraft";
 import { useAction } from "../../core/useAction";
 import { useDraft } from "../../core/useDraft";
+import { useSlot } from "../../core/slots";
+import { doneOn } from "./slots";
 import { choicesWithNone, Label } from "../../platform/labels";
 import { carLabel } from "../../platform/season";
 import { carSeasonOf, fundTip, namesOf, type GridLookups } from "./areaColumns";
@@ -55,12 +57,22 @@ export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; 
   // what is written is kept while it is typed; if the line changed meanwhile (its version) the draft says so
   const [draft, setDraft, saved] = useDraft<EditDraft>(`line-edit:${line.id}`, initial, { base: line.version });
   const patch = linePatch(draft, line, lookups);
-  const changed = Object.keys(patch).length > 1;
+  const off = lookups.offShelf.includes(draft.category);
+  const [work] = useSlot(doneOn);
+  const tie = off && work && draft.doneOn !== undefined ? draft.doneOn : null;
+  const patched = Object.keys(patch).length > 1;
+  const changed = patched || tie !== null;
   const change = (part: Partial<EditDraft>) => setDraft((d) => ({ ...d, ...part }));
   const changePhase = (phase: Phase) => (part: Partial<PhaseDraft>) => setDraft((d) => ({ ...d, [phase]: { ...d[phase], ...part } }));
 
   const save = async () => {
-    if (await act(() => budgetApi.updateLine(line.id, patch))) {
+    if (
+      await act(async () => {
+        // the tie first: it has no version, so doing it again after a refusal of the line changes nothing
+        if (tie !== null) await work!.save(line.id, tie);
+        if (patched) await budgetApi.updateLine(line.id, patch);
+      })
+    ) {
       saved.discard();
       onDone();
     }
@@ -74,13 +86,14 @@ export function EditLine({ line, lookups, onDone, onRemove }: { line: CalcLine; 
           <Field label="Item" htmlFor={`${idPrefix}-item`}>
             <input id={`${idPrefix}-item`} className="input small" maxLength={500} value={draft.item} onChange={(e) => change({ item: e.target.value })} />
           </Field>
-          <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />
+          {!off && <BrandModelFields idPrefix={idPrefix} brand={draft.brand} model={draft.model} onChange={change} />}
           <Field label="Category" htmlFor={`${idPrefix}-category`}>
             <SearchSelect id={`${idPrefix}-category`} value={draft.category} onChange={(category) => change({ category })} choices={choicesWithNone(lookups.labels, "category", namesOf(lookups.categories))} />
           </Field>
           <Field label="Priority" htmlFor={`${idPrefix}-priority`}>
             <SearchSelect id={`${idPrefix}-priority`} value={draft.priority} onChange={(priority) => change({ priority })} choices={choicesWithNone(lookups.labels, "priority", namesOf(lookups.priorities))} />
           </Field>
+          {off && work && <work.Field id={`${idPrefix}-done-on`} lineId={line.id} value={draft.doneOn} onChange={(itemId) => change({ doneOn: itemId })} />}
           <CarField id={`${idPrefix}-car`} value={draft.car} lookups={lookups} onChange={(car) => change({ car })} />
           <Field label="Note" htmlFor={`${idPrefix}-note`} className="wide">
             <input id={`${idPrefix}-note`} className="input small" maxLength={5000} value={draft.note} onChange={(e) => change({ note: e.target.value })} />

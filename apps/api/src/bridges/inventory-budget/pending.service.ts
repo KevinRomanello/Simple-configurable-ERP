@@ -54,6 +54,7 @@ export async function receiveFromLine(lineId: number, input: ReceiptOfPurchaseIn
     const line = (await computedLines(await getCurrentSeason())).find((l) => l.id === lineId);
     const prices = line && linePricesE4(line);
     if (!line || !prices) throw invalid("This line has not been bought yet: there is nothing to receive");
+    if (line.offShelf) throw invalid(`"${line.category}" does not go on the shelf: there is nothing to receive`);
     const remaining = line.arrival.boughtMilli - line.arrival.receivedMilli;
     if (quantityMilli > remaining) {
       throw conflict(remaining > 0 ? `Only ${quantityText(remaining)} are still to arrive for this line` : "Everything bought on this line has already arrived");

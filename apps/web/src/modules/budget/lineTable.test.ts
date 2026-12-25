@@ -6,7 +6,7 @@ import { areaColumns, type GridLookups } from "./areaColumns";
 import { lineTable } from "./lineTable";
 
 const lookups: GridLookups = {
-  categories: [], priorities: [], vatRates: [], funds: { estimate: [], actual: [] }, fundById: new Map(), fundByName: new Map(),
+  categories: [], offShelf: [], priorities: [], vatRates: [], funds: { estimate: [], actual: [] }, fundById: new Map(), fundByName: new Map(),
   supplierNames: [], supplierIdByName: new Map(), cars: [], seasonId: 1, labels: labelsOf(undefined), arrivals: true,
 };
 const columns = (more: boolean) => areaColumns(lookups, () => undefined, () => undefined, () => undefined, true, { estimate: more, actual: more }, 0);

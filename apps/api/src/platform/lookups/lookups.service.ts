@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "../../db/client";
 import { category, setting, vatRate } from "../../db/schema/platform";
 
@@ -9,6 +9,12 @@ import { category, setting, vatRate } from "../../db/schema/platform";
 /** The categories, in their order (the blocks of TOTAL and of the Gantt follow it). */
 export async function listCategories(): Promise<string[]> {
   const rows = await db.select({ name: category.name }).from(category).orderBy(asc(category.position), asc(category.id));
+  return rows.map((r) => r.name);
+}
+
+/** The categories of what is bought and never goes on a shelf (a machining): the ones without the tick in Settings. */
+export async function listOffShelfCategories(): Promise<string[]> {
+  const rows = await db.select({ name: category.name }).from(category).where(eq(category.onShelf, false)).orderBy(asc(category.position), asc(category.id));
   return rows.map((r) => r.name);
 }
 

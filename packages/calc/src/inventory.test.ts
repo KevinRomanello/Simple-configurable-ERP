@@ -291,6 +291,26 @@ describe("arrival", () => {
   });
 });
 
+describe("a category that never goes on a shelf", () => {
+  const bought = (offShelf: string[], receipts: { lineId: number; quantityMilli: number; lastOn: string }[] = []) => {
+    const base = snapshot({ projects: [{ id: 1, areaId: 1, name: "Brakes", ownerName: null, position: 1 }], lines: [{ ...line(1, 1, null, figures(2, 50)), category: "Machining" }], receipts });
+    return computeLines({ ...base, lookups: { ...base.lookups, offShelf } });
+  };
+
+  it("waits for nothing, and costs the same", () => {
+    const [ordinary, off] = [bought([]), bought(["Machining"])];
+    expect([ordinary[0]!.offShelf, ordinary[0]!.arrival.status, pendingLines(ordinary, "2026-10-20").length]).toEqual([false, "ordered", 1]);
+    expect([off[0]!.offShelf, off[0]!.arrival.status, pendingLines(off, "2026-10-20").length]).toEqual([true, "planned", 0]);
+    expect(off[0]!.actual).toEqual(ordinary[0]!.actual);
+  });
+
+  it("waits for no more when part of it had arrived before the tick was taken off", () => {
+    const off = bought(["Machining"], [{ lineId: 1, quantityMilli: 1_000, lastOn: "2026-10-12" }]);
+    expect(off[0]!.arrival).toEqual({ boughtMilli: 1_000, receivedMilli: 1_000, status: "received" });
+    expect(pendingLines(off, "2026-10-20")).toEqual([]);
+  });
+});
+
 describe("pendingLines", () => {
   const lines = computeLines(
     snapshot({

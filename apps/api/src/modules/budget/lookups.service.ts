@@ -5,7 +5,7 @@ import { db } from "../../db/client";
 import { setting } from "../../db/schema/platform";
 import { getCurrentUser, requireAdmin } from "../../platform/auth/auth.service";
 import { LOOKUP_DEFAULTS } from "../../platform/lookups/defaults";
-import { listCategories, listVatRates } from "../../platform/lookups/lookups.service";
+import { listCategories, listOffShelfCategories, listVatRates } from "../../platform/lookups/lookups.service";
 import { getCurrentSeason } from "../../platform/seasons/seasons.service";
 import { listPriorities, PRIORITY_DEFAULTS } from "./priorities.service";
 
@@ -120,12 +120,13 @@ export async function defaultLookups(): Promise<Lookups> {
 
 /** All lookups in the shape the calculation engine wants them (part of every snapshot). */
 export async function loadLookups(): Promise<Lookups> {
-  const [categories, priorities, vatRates, vatRules, settings] = await Promise.all([
+  const [categories, offShelf, priorities, vatRates, vatRules, settings] = await Promise.all([
     listCategories(),
+    listOffShelfCategories(),
     listPriorities(),
     listVatRates(),
     getVatRules(),
     getSettings(),
   ]);
-  return { categories, priorities, vatRates, vatRules, settings };
+  return { categories, offShelf, priorities, vatRates, vatRules, settings };
 }

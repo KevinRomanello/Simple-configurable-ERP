@@ -33,7 +33,7 @@ export const platformApi = {
   // the Settings page (admin)
   settings: () => get<SettingsView>("/settings"),
   createCategory: (name: string) => post<{ id: number }>("/settings/categories", { name }),
-  updateCategory: (id: number, body: { name: string }) => patch<void>(`/settings/categories/${id}`, body),
+  updateCategory: (id: number, body: { name?: string; onShelf?: boolean }) => patch<void>(`/settings/categories/${id}`, body),
   deleteCategory: (id: number) => del(`/settings/categories/${id}`),
   orderCategories: (ids: number[]) => put<void>("/settings/categories/order", { ids }),
   createVatRate: (rate: number) => post<{ id: number }>("/settings/vat-rates", { rate }),
@@ -52,6 +52,8 @@ export const platformApi = {
   setLabel: (kind: string, key: string, body: { color?: string | null; name?: string | null }) => put<void>(`/labels/${kind}/${key}`, body),
   // lookups
   categories: () => get<string[]>("/lookups/categories"),
+  /** The categories of what is bought and never goes on a shelf. */
+  offShelfCategories: () => get<string[]>("/lookups/categories/off-shelf"),
   vatRates: () => get<number[]>("/lookups/vat-rates"),
   // seasons
   seasons: () => get<Season[]>("/seasons"),

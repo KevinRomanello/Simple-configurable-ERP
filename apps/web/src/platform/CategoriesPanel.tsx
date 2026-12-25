@@ -20,6 +20,11 @@ export function CategoriesPanel({ categories, itemFields }: { categories: Settin
   const columns: Column<CategoryRow>[] = [
     { key: "name", header: "CATEGORY", cell: (c) => <CommitInput value={c.name} label={`Name of ${c.name}`} onCommit={(name) => name !== "" && act(() => platformApi.updateCategory(c.id, { name }))} /> },
     colorColumn<CategoryRow>("category", (c) => c.name),
+    {
+      key: "onShelf",
+      header: "GOES ON THE SHELF",
+      cell: (c) => <input type="checkbox" checked={c.onShelf} aria-label={`What is bought as ${c.name} goes on the shelf`} onChange={(e) => void act(() => platformApi.updateCategory(c.id, { onShelf: e.target.checked }))} />,
+    },
     ...(itemFields?.columns ?? []),
     usedBy<CategoryRow>(),
     { key: "delete", header: "", num: true, cell: (c) => <DeleteButton label={c.name} usedBy={c.usedBy} onDelete={() => act(() => platformApi.deleteCategory(c.id))} /> },
@@ -29,6 +34,7 @@ export function CategoriesPanel({ categories, itemFields }: { categories: Settin
     <Panel title="Categories" help={<>
         The categories of the budget and of the inventory, in their order (the blocks of TOTAL and of the Gantt follow it)
         {itemFields ? ", and which optional fields an item of each category shows" : ""}. Renaming a category renames it on every line and item.
+        Without «Goes on the shelf» (a machining, a service) its lines have no brand and model, are not waited for in PENDING, and can say which item they were done on.
       </>}>
       <DataTable
         title="Categories"

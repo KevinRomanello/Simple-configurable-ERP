@@ -30,6 +30,8 @@ export type Row = CalcLine | SubtotalRow;
 /** Everything the dropdowns need. */
 export interface GridLookups {
   categories: string[];
+  /** The ones of what never goes on a shelf: no brand and model, and the item it was done on. */
+  offShelf: string[];
   priorities: string[];
   vatRates: number[];
   /** The funds a line can be paid from in each phase (see GET /api/funds?phase=), and every fund by id and by name. */
@@ -134,6 +136,9 @@ function companionNames(lookups: GridLookups, phase: Phase, line: CalcLine): str
 const typedWithVat = (row: Row | undefined, phase: Phase) => isLine(row) && row[phase].figures?.unitGrossE4 != null;
 const PRICE_WITH_VAT_TIP = "Worked out from the price with VAT. Type a net price here to keep that one instead.";
 const blank = (value: unknown) => value === "" || value === null || value === undefined;
+
+/** What never goes on a shelf (a machining) has no brand and model. */
+const hasMake = (line: CalcLine) => !line.offShelf;
 
 /** A cell the person can change: calls `commit` instead of writing into the grid. */
 function editableCell(
@@ -506,15 +511,15 @@ function editableColumns(lookups: GridLookups, commit: Commit, remove: (line: Ca
       colId: "brand",
       headerName: "BRAND",
       width: 140,
-      valueGetter: (p) => (isLine(p.data) ? (p.data.brand ?? "") : ""),
-      ...editableCell(commit, (v) => ({ brand: blank(v) ? null : String(v).trim() })),
+      valueGetter: (p) => (isLine(p.data) && !p.data.offShelf ? (p.data.brand ?? "") : ""),
+      ...editableCell(commit, (v) => ({ brand: blank(v) ? null : String(v).trim() }), hasMake),
     },
     {
       colId: "model",
       headerName: "MODEL",
       width: 140,
-      valueGetter: (p) => (isLine(p.data) ? (p.data.model ?? "") : ""),
-      ...editableCell(commit, (v) => ({ model: blank(v) ? null : String(v).trim() })),
+      valueGetter: (p) => (isLine(p.data) && !p.data.offShelf ? (p.data.model ?? "") : ""),
+      ...editableCell(commit, (v) => ({ model: blank(v) ? null : String(v).trim() }), hasMake),
     },
     {
       colId: "category",

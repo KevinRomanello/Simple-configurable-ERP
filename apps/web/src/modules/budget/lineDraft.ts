@@ -40,6 +40,8 @@ export interface LineDraft {
   priority: string;
   /** The season whose car the line is for, as its id; "" = the car of the line's own season. */
   car: string;
+  /** The item it was done on, by its id, once one is picked (only for what never goes on a shelf). */
+  doneOn?: string;
   fillIn: FillIn;
   /** ACTUAL same as EXPECTED (only with "EXPECTED and ACTUAL"): one block of boxes, written in both phases. Not kept on the line. */
   sameActual: boolean;

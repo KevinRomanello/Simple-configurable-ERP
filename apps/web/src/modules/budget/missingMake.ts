@@ -1,5 +1,9 @@
-/** The make and the model of what is bought must be written on every line of the budget: the names of the ones that are not (empty = nothing). */
-export function missingMake(line: { brand: string | null; model: string | null }): ("BRAND" | "MODEL")[] {
+/**
+ * The make and the model of what is bought must be written on every line of the budget: the names of the ones that are not (empty =
+ * nothing). What never goes on a shelf (a machining) has none.
+ */
+export function missingMake(line: { brand: string | null; model: string | null; offShelf?: boolean }): ("BRAND" | "MODEL")[] {
+  if (line.offShelf) return [];
   return [...(line.brand ? [] : (["BRAND"] as const)), ...(line.model ? [] : (["MODEL"] as const))];
 }
 

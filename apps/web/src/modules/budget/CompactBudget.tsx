@@ -247,7 +247,7 @@ function cell(id: CompactColumnId, line: CalcLine, known: Known, lookups: GridLo
           </span>
         )}
       </span>
-      {tablet && (line.brand || line.model) && <span className="line-make">{[line.brand, line.model].filter(Boolean).join(" ")}</span>}
+      {tablet && !line.offShelf && (line.brand || line.model) && <span className="line-make">{[line.brand, line.model].filter(Boolean).join(" ")}</span>}
     </>
   );
 }

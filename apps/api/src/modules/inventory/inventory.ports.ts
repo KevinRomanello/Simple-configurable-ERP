@@ -45,3 +45,20 @@ export const statsBudget = definePort<{ season: { id: number; startsOn: string; 
 
 /** The car each of these receipts is for when it completes a purchase of the budget: the car of its line. None when there is no budget. */
 export const lineCarsOfReceipts = definePort<{ movementIds: number[] }, { movementId: number; seasonId: number }[]>("lineCarsOfReceipts", "inventory", () => []);
+
+/** Something of the budget that was done on an item (a machining): bought, with what it cost. It moves nothing on the shelf. */
+export interface ItemWork {
+  lineId: number;
+  item: string;
+  category: string | null;
+  on: string | null;
+  quantityMilli: number;
+  unitNetE4: number;
+  netCents: number;
+  supplierName: string | null;
+  projectName: string;
+  areaCode: string;
+}
+
+/** What was done on an item, the latest first. Nothing when there is no budget. */
+export const itemWorks = definePort<{ itemId: number }, ItemWork[]>("itemWorks", "inventory", () => []);

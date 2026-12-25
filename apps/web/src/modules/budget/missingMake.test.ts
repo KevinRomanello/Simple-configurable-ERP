@@ -7,6 +7,7 @@ describe("the make and the model of a line", () => {
     expect(missingMake({ brand: "Bosch", model: null })).toEqual(["MODEL"]);
     expect(missingMake({ brand: null, model: "GBH 2-26" })).toEqual(["BRAND"]);
     expect(missingMake({ brand: "Bosch", model: "GBH 2-26" })).toEqual([]);
+    expect(missingMake({ brand: null, model: null, offShelf: true })).toEqual([]);
   });
 
   it("writes the problem in words, with the names that are missing", () => {

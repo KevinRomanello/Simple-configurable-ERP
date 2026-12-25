@@ -52,7 +52,7 @@ export const budgetApi = {
   createProject: (body: { areaCode: string; name: string; ownerName?: string | null }) => post("/budget/projects", body),
   updateProject: (id: number, body: { name?: string; ownerName?: string | null }) => patch(`/budget/projects/${id}`, body),
   deleteProject: (id: number) => del(`/budget/projects/${id}`),
-  createLine: (projectId: number, body: NewLineBody) => post(`/budget/projects/${projectId}/lines`, body),
+  createLine: (projectId: number, body: NewLineBody) => post<{ id: number }>(`/budget/projects/${projectId}/lines`, body),
   updateLine: (id: number, body: LinePatch) => patch(`/budget/lines/${id}`, body),
   /** EXPECTED into ACTUAL, on the lines that are not bought yet. */
   copyToActual: (lineIds: number[]) => post<{ copied: number }>("/budget/lines/copy-to-actual", { lineIds }),

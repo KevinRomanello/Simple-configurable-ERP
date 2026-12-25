@@ -25,7 +25,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     reply.code(201).send(await createCategory(z.object({ name }).parse(request.body))),
   );
   app.patch("/settings/categories/:id", async (request, reply) => {
-    await updateCategory(idParam.parse(request.params).id, z.object({ name: name.optional() }).parse(request.body));
+    await updateCategory(idParam.parse(request.params).id, z.object({ name: name.optional(), onShelf: z.boolean().optional() }).parse(request.body));
     return reply.code(204).send();
   });
   app.delete("/settings/categories/:id", async (request, reply) => {

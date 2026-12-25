@@ -47,6 +47,7 @@ export function AreaPage() {
   const me = useMe();
   const sheet = useQuery({ queryKey: ["sheet", code], queryFn: () => budgetApi.sheet(code) });
   const categories = useQuery({ queryKey: ["categories"], queryFn: platformApi.categories });
+  const offShelf = useQuery({ queryKey: ["categories", "off-shelf"], queryFn: platformApi.offShelfCategories });
   const priorities = useQuery({ queryKey: ["priorities"], queryFn: budgetApi.priorities });
   const vatRates = useQuery({ queryKey: ["vat-rates"], queryFn: platformApi.vatRates });
   const fundsEstimate = useQuery({ queryKey: ["funds", "estimate"], queryFn: () => budgetApi.funds("estimate") });
@@ -82,11 +83,12 @@ export function AreaPage() {
   const drag = useDragOrder(shownIds, view.setOrder, { folds: true });
 
   const lookups = useMemo<GridLookups | null>(() => {
-    if (!categories.data || !priorities.data || !vatRates.data || !fundsEstimate.data || !fundsActual.data || !allFunds.data || !suppliers.data || !seasons.data || !season) {
+    if (!categories.data || !offShelf.data || !priorities.data || !vatRates.data || !fundsEstimate.data || !fundsActual.data || !allFunds.data || !suppliers.data || !seasons.data || !season) {
       return null;
     }
     return {
       categories: categories.data,
+      offShelf: offShelf.data,
       priorities: priorities.data,
       vatRates: vatRates.data,
       funds: { estimate: fundsEstimate.data, actual: fundsActual.data },
@@ -99,7 +101,7 @@ export function AreaPage() {
       labels,
       arrivals: knowsArrivals,
     };
-  }, [categories.data, priorities.data, vatRates.data, fundsEstimate.data, fundsActual.data, allFunds.data, suppliers.data, seasons.data, season, labels, knowsArrivals]);
+  }, [categories.data, offShelf.data, priorities.data, vatRates.data, fundsEstimate.data, fundsActual.data, allFunds.data, suppliers.data, seasons.data, season, labels, knowsArrivals]);
 
   const commit: Commit = (line, patch) => {
     void act(() => budgetApi.updateLine(line.id, { version: line.version, ...patch }));

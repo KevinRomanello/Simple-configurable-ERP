@@ -120,6 +120,8 @@ export interface BankInput {
 
 export interface Lookups {
   categories: string[];
+  /** The categories of what never goes on a shelf (a machining); none without. */
+  offShelf?: string[];
   /** The highest first. */
   priorities: readonly string[];
   vatRates: number[];

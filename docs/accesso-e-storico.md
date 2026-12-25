@@ -229,6 +229,7 @@ Per annullare con Ctrl+Z (§8.5 e §8.6) lo storico deve sapere quali righe sono
 | ponte tesoreria×budget | `cash_entry_line`, `inflow_receipt`, `category_voce` | `canManageCash`, stagione aperta della riga |
 | ponte tesoreria×budget | `purchase_order`, `order_line` | chi può raggruppare ogni riga dell'ordine, stagione aperta |
 | ponte inventario×budget | `receipt_line`, `movement_project`, `item_make_project` | `canManageInventory` |
+| ponte inventario×budget | `line_item` (l'articolo di una lavorazione) | chi può cambiare l'area della voce, in una stagione aperta |
 | non si annullano | `api_token` (nucleo), `item_datasheet` (inventario), `role_sync` (ponte anagrafiche×accesso) | — |
 
 **Limiti noti.** Un salvataggio che ha toccato anche righe che la persona non potrebbe cambiare oggi si annulla solo tutto o niente: per esempio uno User che rinomina una categoria cambia anche le righe del budget di altre aree che la usano, e quell'annullamento lo può fare solo chi può cambiarle tutte; un record delle anagrafiche cambiato con i ruoli dal registro accesi cambia anche gli account, e annullarlo chiede l'admin. I vincoli fra righe che il database non conosce li controllano i seguiti dei proprietari (i movimenti del registro e le righe che pagano) o i servizi la prossima volta che si scrive.

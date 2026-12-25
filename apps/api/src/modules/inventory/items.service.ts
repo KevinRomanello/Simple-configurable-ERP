@@ -12,7 +12,7 @@ import { componentPart, inventoryItem, itemDatasheet, itemImage, stockMovement }
 import { appUser, area } from "../../db/schema/platform";
 import { listCategories } from "../../platform/lookups/lookups.service";
 import { currentActive } from "../../platform/platform.public";
-import { keepMakeProject, knownProjects, makeProjects, movementTies } from "./inventory.ports";
+import { itemWorks, keepMakeProject, knownProjects, makeProjects, movementTies, type ItemWork } from "./inventory.ports";
 import { assertCanManageInventory } from "./access";
 import { listLocations, listUnits } from "./lists.service";
 import { IMAGE_LIMITS, type CreateItemInput, type ParamFilter, type PriceQuery, type UpdateItemInput } from "./inventory.schema";
@@ -277,6 +277,8 @@ export interface ItemDetail {
   unitE4: number | null;
   complete: boolean;
   history: PricePoint[];
+  /** What the budget had done on it (a machining): it moves nothing, but it is part of its history. */
+  works: ItemWork[];
   movements: MovementRow[];
   /** A made item: what it is made of, priced. */
   bom: Bom | null;
@@ -340,6 +342,7 @@ export async function getItem(itemId: number, query: PriceQuery): Promise<ItemDe
       builtBy: m.builtBy,
       note: m.note,
     })),
+    works: await contracts.ask(itemWorks, currentActive(), db, { itemId }),
     bom: made ? bom(itemId, ctx, query.method, on) : null,
     usedIn: data.parts
       .filter((p) => p.partId === itemId)

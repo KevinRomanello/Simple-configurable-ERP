@@ -40,8 +40,8 @@ const outflowColumn = (phase: Phase): CompactColumn => ({
 
 const COLUMNS: Record<CompactColumnId, CompactColumn> = {
   item: { header: "ITEM", text: (l) => l.item, sort: (l) => l.item },
-  brand: { header: "BRAND", text: (l) => l.brand ?? "", sort: (l) => l.brand },
-  model: { header: "MODEL", text: (l) => l.model ?? "", sort: (l) => l.model },
+  brand: { header: "BRAND", text: (l) => (l.offShelf ? "" : (l.brand ?? "")), sort: (l) => (l.offShelf ? null : l.brand) },
+  model: { header: "MODEL", text: (l) => (l.offShelf ? "" : (l.model ?? "")), sort: (l) => (l.offShelf ? null : l.model) },
   "estimate.quantity": quantityColumn("estimate"),
   "estimate.outflow": outflowColumn("estimate"),
   "actual.quantity": quantityColumn("actual"),

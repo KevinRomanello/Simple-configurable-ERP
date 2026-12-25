@@ -60,3 +60,19 @@ export const itemMakeProject = pgTable(
   },
   (t) => [index("item_make_project_project").on(t.projectId)],
 );
+
+/** The item of the inventory a line of the budget was done on (a machining of a piece): it shows in the history of the item. */
+export const lineItem = pgTable(
+  "line_item",
+  {
+    id: id(),
+    lineId: integer()
+      .notNull()
+      .unique()
+      .references(() => budgetLine.id, { onDelete: "cascade" }),
+    itemId: integer()
+      .notNull()
+      .references(() => inventoryItem.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("line_item_item").on(t.itemId)],
+);
